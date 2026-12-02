@@ -448,6 +448,23 @@ try {
     await context.close();
   });
 
+  await scenario('memoria do projeto persiste apos reload', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="consensus"]');
+    await page.waitForSelector('#memory-text');
+    await page.fill('#memory-text', 'usar Postgres e nunca fonte paga');
+    await page.selectOption('#memory-kind', 'restricao');
+    await page.click('[data-action="add-memory"]');
+    await page.waitForSelector('#memory-list li');
+    assert.match(await page.locator('#memory-list').innerText(), /Postgres/);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-nav="consensus"]');
+    await page.waitForSelector('#memory-list li');
+    assert.match(await page.locator('#memory-list').innerText(), /Postgres/);
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });

@@ -10,7 +10,7 @@ Data: 2026-12-02 · versão 4.22.0
 | `npm run typecheck` | tsc strict, 0 erro |
 | `npm test` | **231 testes, 231 pass, 0 fail** |
 | `npm run build` | dist/ 76 arquivos; dist-extension/ 127 entradas |
-| `node e2e/run.mjs` | **16/16** cenários do site |
+| `node e2e/run.mjs` | **17/17** cenários do site |
 | `node e2e/extension.mjs` | **10/10** cenários com extensão carregada |
 | `node e2e/live.mjs <url>` | **6/6** contra a produção |
 | CI (GitHub Actions) | verde nos commits da entrega |
@@ -24,7 +24,7 @@ Data: 2026-12-02 · versão 4.22.0
   retry de JSON, retomada, abort), orçamento (UNKNOWN/vencido/pago/reservas),
   checkpoint (passos, conflito, serialização), catálogo (export/import/merge),
   protocolo DZ23, adaptadores, manifesto/DNR/CSP, Vercel/Netlify/hospedagem.
-- **E2E site (16):** boot, rodada, captura, workspaces, tema, paleta, foco,
+- **E2E site (17):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso legado completo, exportação/importação, XSS,
   mobile, persistência, modo assistido sem token.
 - **E2E extensão (10):** Workspace com 3 provedores reais em iframe, layouts 1–9
