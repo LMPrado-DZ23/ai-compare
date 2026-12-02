@@ -160,6 +160,7 @@ export function renderWorkspace(ctx) {
         <button type="button" class="btn btn-quiet btn-sm" data-action="substitute-agent" disabled>Substituir</button>
       </div>
       <ol id="debate-chat" class="debate-chat" aria-live="polite"></ol>
+      <button type="button" class="btn btn-ghost btn-sm" data-action="copy-master">Copiar Prompt Master</button>
       <ul id="debate-objections" class="debate-objections"></ul>
       <details class="debate-trail">
         <summary>Trilha e síntese</summary>

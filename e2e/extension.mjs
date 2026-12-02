@@ -265,6 +265,7 @@ try {
     assert.equal(await page.locator('#substitute-agent').isDisabled(), true);
     assert.equal(await page.locator('#substitute-with').isDisabled(), true);
     assert.equal(await page.locator('#debate-requirement').count(), 1);
+    assert.equal(await page.locator('[data-action="copy-master"]').count(), 1);
   });
 
   assert.equal(errors.length, 0, `erros de página: ${errors.join(' | ')}`);

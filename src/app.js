@@ -16,6 +16,7 @@ import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
 import { substituteAgent } from './core/debate.js';
 import { addRequirement, applyRequirements } from './core/requirements.js';
+import { buildMasterPrompt } from './core/handoff.js';
 import { normalizeConfig, createTemplate, upsertTemplate, duplicateTemplate } from './core/team.js';
 import { compatibilityFor } from './data/compatibility.js';
 import { authFor, isNoLogin } from './data/auth.js';
@@ -1976,6 +1977,29 @@ async function handleAction(action, element, event) {
       case 'run-gateway-compare':
         await runGatewayCompare();
         return;
+
+      case 'copy-master': {
+        if (!runtime.debate?.synthesis) {
+          toast('Conclua a missão para gerar o Prompt Master.', 'error');
+          return;
+        }
+        const open = (runtime.debate.objections ?? []).filter((item) => item.status === 'open').map((item) => `${item.severity}: ${item.claim}`);
+        try {
+          const text = buildMasterPrompt({
+            goal: runtime.debate.goal,
+            synthesis: runtime.debate.synthesis,
+            status: runtime.debate.status,
+            agreement: runtime.debate.agreement,
+            openObjections: open,
+            decisions: runtime.extraRequirements,
+          });
+          await copyText(text);
+          toast('Prompt Master copiado.');
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+        return;
+      }
 
       case 'substitute-agent': {
         if (!runtime.debate || runtime.debate.status !== 'RUNNING') {
