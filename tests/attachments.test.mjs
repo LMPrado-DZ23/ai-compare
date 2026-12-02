@@ -29,7 +29,7 @@ test('truncamento respeita o teto exato, inclusive o aviso', () => {
   assert.ok(composed.length <= 120, `excedeu: ${composed.length}`);
   assert.ok(composed.endsWith('[... anexos truncados]'));
   const tiny = composeGoal('oi', [createAttachment('a.txt', 'y'.repeat(50))], 5);
-  assert.ok(tiny.length <= 5);
+  assert.equal(tiny.length, 5);
 });
 
 test('preparePrompt mantem anexo fora do draft persistido', () => {
