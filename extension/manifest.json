@@ -41,7 +41,8 @@
     "https://replit.com/*",
     "https://cursor.com/*",
     "https://manus.im/*",
-    "https://www.genspark.ai/*"
+    "https://www.genspark.ai/*",
+    "https://www.dola.com/*"
   ],
   "optional_host_permissions": [
     "https://openrouter.ai/*",
@@ -99,7 +100,8 @@
         "https://replit.com/*",
         "https://cursor.com/*",
         "https://manus.im/*",
-        "https://www.genspark.ai/*"
+        "https://www.genspark.ai/*",
+        "https://www.dola.com/*"
       ],
       "js": [
         "content.js"

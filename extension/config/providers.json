@@ -373,6 +373,19 @@
       "supportUrlQuery": false,
       "enabled": true,
       "hidden": false
+    },
+    {
+      "id": "dola",
+      "name": "Dola",
+      "company": "Dola",
+      "url": "https://www.dola.com/chat/",
+      "initial": "D",
+      "category": "chat",
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "enquadramento ainda não testado",
+      "enabled": true,
+      "hidden": false
     }
   ]
 }
