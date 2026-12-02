@@ -99,6 +99,7 @@ export async function boot() {
   runtime.storage.estimate = await storageEstimate();
   runtime.booted = true;
 
+  if (IS_EXTENSION) await enableFrameRules();
   mountShell();
   routeFromLocation({ replace: true });
   bindEvents();
@@ -563,6 +564,17 @@ function bindEvents() {
 /* ------------------------------------------------------------------ *
  * Ponte com os painéis embutidos (somente extensão)
  * ------------------------------------------------------------------ */
+
+/** Registra a regra de sessão que libera iframes só nesta aba. */
+async function enableFrameRules() {
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'DZ23_ENABLE_FRAMES' });
+    runtime.frameRules = Boolean(result?.ok);
+  } catch {
+    runtime.frameRules = false;
+  }
+  if (!runtime.frameRules) toast('Não foi possível liberar os iframes nesta aba; use Abrir original.', 'error');
+}
 
 function setupExtensionBridge() {
   window.addEventListener('message', (event) => {

@@ -97,9 +97,6 @@ const manifest = {
       all_frames: true,
     },
   ],
-  declarative_net_request: {
-    rule_resources: [{ id: 'frame_rules', enabled: true, path: 'rules.json' }],
-  },
   content_security_policy: {
     extension_pages: `script-src 'self'; object-src 'self'; style-src 'self'; frame-src ${frameHosts.join(' ')}; img-src 'self' data:; connect-src 'self' https://dz23-ai-compare.vercel.app`,
   },
@@ -112,36 +109,7 @@ const manifest = {
   key: publicKey,
 };
 
-const rules = [
-  {
-    id: 1,
-    priority: 1,
-    action: {
-      type: 'modifyHeaders',
-      requestHeaders: [
-        { header: 'Sec-Fetch-Dest', operation: 'set', value: 'document' },
-        { header: 'Sec-Fetch-Site', operation: 'set', value: 'same-origin' },
-        { header: 'Sec-Fetch-Mode', operation: 'set', value: 'navigate' },
-        { header: 'Sec-Fetch-User', operation: 'set', value: '?1' },
-        { header: 'Upgrade-Insecure-Requests', operation: 'set', value: '1' },
-      ],
-      responseHeaders: [
-        { header: 'x-frame-options', operation: 'remove' },
-        { header: 'content-security-policy', operation: 'remove' },
-        { header: 'content-security-policy-report-only', operation: 'remove' },
-      ],
-    },
-    condition: {
-      resourceTypes: ['sub_frame'],
-      requestDomains,
-      // Chrome não casa `initiatorDomains` com origens chrome-extension://;
-      // o escopo efetivo é requestDomains + sub_frame (main_frame intacto).
-    },
-  },
-];
-
 await writeFile(join(source, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-await writeFile(join(source, 'rules.json'), `${JSON.stringify(rules, null, 2)}\n`, 'utf8');
 
 /* ---------------------------------------------------------------- *
  * Montagem do pacote
@@ -159,7 +127,6 @@ await cp(join(source, 'config'), join(dist, 'config'), { recursive: true });
 await cp(join(source, 'compare.html'), join(dist, 'compare.html'));
 await cp(join(source, 'compare.css'), join(dist, 'compare.css'));
 await cp(join(source, 'manifest.json'), join(dist, 'manifest.json'));
-await cp(join(source, 'rules.json'), join(dist, 'rules.json'));
 await cp(join(source, 'adapters.json'), join(dist, 'adapters.json'));
 await cp(join(root, 'favicon.svg'), join(dist, 'favicon.svg'));
 await cp(join(root, 'manifest.webmanifest'), join(dist, 'manifest.webmanifest'));
@@ -192,8 +159,5 @@ if (!written.content_security_policy.extension_pages.includes('frame-src')) thro
 if (/unsafe-eval|unsafe-inline/.test(written.content_security_policy.extension_pages)) {
   throw new Error('CSP com unsafe-*');
 }
-const writtenRules = JSON.parse(await readFile(join(dist, 'rules.json'), 'utf8'));
-if (writtenRules[0].condition.resourceTypes.join() !== 'sub_frame') throw new Error('DNR deve ser sub_frame');
-
 const count = (await readdir(dist, { recursive: true })).length;
 console.log(`BUILD EXTENSION OK — ${count} entradas, id ${extensionId}, ${config.providers.length} provedores`);

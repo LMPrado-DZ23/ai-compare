@@ -5,9 +5,53 @@
  * A regra dinâmica tem o mesmo escopo da estática: apenas `sub_frame` do
  * domínio autorizado. Nada de `<all_urls>` e nada de `main_frame`.
  */
+import config from '../extension/config/providers.json' with { type: 'json' };
+
 const APP_PAGE = 'app.html';
 const ANSWERS_KEY = 'dz23Answers';
 const MAX_ANSWERS = 50;
+const FRAME_DOMAINS = [
+  ...new Set(config.providers.map((provider) => new URL(provider.url).hostname.replace(/^www\./, ''))),
+];
+
+/**
+ * Libera iframes SÓ na aba da extensão.
+ *
+ * `initiatorDomains` não casa com origens chrome-extension no Chrome atual;
+ * regras de sessão aceitam `tabIds`, então a remoção de XFO/CSP vale apenas para
+ * a aba registrada. Outra aba/página mantém as proteções. A regra morre quando
+ * a aba fecha.
+ */
+async function enableFrames(tabId: number): Promise<boolean> {
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [tabId],
+    addRules: [
+      {
+        id: tabId,
+        priority: 1,
+        action: {
+          type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
+          requestHeaders: [
+            { header: 'Sec-Fetch-Dest', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'document' },
+            { header: 'Sec-Fetch-Site', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'same-origin' },
+            { header: 'Sec-Fetch-Mode', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'navigate' },
+          ],
+          responseHeaders: [
+            { header: 'x-frame-options', operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
+            { header: 'content-security-policy', operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
+            { header: 'content-security-policy-report-only', operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
+          ],
+        },
+        condition: {
+          resourceTypes: [chrome.declarativeNetRequest.ResourceType.SUB_FRAME],
+          requestDomains: FRAME_DOMAINS,
+          tabIds: [tabId],
+        },
+      },
+    ],
+  });
+  return true;
+}
 
 interface StoreAnswerMessage {
   type: 'DZ23_STORE_ANSWER';
@@ -103,7 +147,26 @@ chrome.action.onClicked.addListener(() => {
   void chrome.tabs.create({ url: chrome.runtime.getURL(APP_PAGE) });
 });
 
-chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+interface EnableFramesMessage {
+  type: 'DZ23_ENABLE_FRAMES';
+}
+
+function isEnableFrames(value: unknown): value is EnableFramesMessage {
+  return typeof value === 'object' && value !== null && (value as Record<string, unknown>).type === 'DZ23_ENABLE_FRAMES';
+}
+
+chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (isEnableFrames(message)) {
+    const tabId = sender.tab?.id;
+    if (typeof tabId !== 'number') {
+      sendResponse({ ok: false, reason: 'sem aba' });
+      return false;
+    }
+    void enableFrames(tabId)
+      .then(() => sendResponse({ ok: true }))
+      .catch((error: unknown) => sendResponse({ ok: false, reason: String(error) }));
+    return true;
+  }
   if (isStoreAnswer(message)) {
     void storeAnswer(message).then(() => sendResponse({ ok: true }));
     return true;

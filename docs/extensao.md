@@ -25,16 +25,16 @@ O site na Vercel continua sem iframes: lá os painéis mantêm “Abrir chat”.
    mesmo arquivo de provedores — sem cópia manual, sem `<all_urls>`).
 2. A CSP da extensão lista `frame-src` apenas dos provedores com
    `supportIframe: true`.
-3. A regra `declarativeNetRequest` remove `X-Frame-Options` e
-   `Content-Security-Policy` e ajusta `Sec-Fetch-*`, **somente** para
-   `resourceTypes: ["sub_frame"]` e `requestDomains` do catálogo.
-   `main_frame` fica intacto — há teste negativo provando que o topo do ChatGPT
-   continua com XFO/CSP.
+3. A extensão registra uma **regra de sessão por aba** (`tabIds`) que remove
+   `X-Frame-Options` e `Content-Security-Policy` **somente** em `sub_frame` dos
+   domínios do catálogo, e apenas na aba do app/compare. `main_frame` intacto.
+   Outra aba ou página externa mantém todas as proteções (teste de ataque no
+   E2E). A regra morre quando a aba fecha.
 
-> **Desvio conhecido:** o Chrome não casa `initiatorDomains` com origens
-> `chrome-extension://`. Incluir o ID ali fez os frames deixarem de carregar, então
-> o escopo efetivo é `requestDomains` + `sub_frame`. O isolamento do topo é
-> verificado por teste.
+> **Por que não `initiatorDomains`:** o Chrome atual não casa
+> `initiatorDomains` com origens `chrome-extension://`; incluir o ID fez os
+> frames deixarem de carregar. `tabIds` (regra de sessão) é o mecanismo
+> suportado que dá o mesmo escopo prático: só a aba da extensão é afetada.
 
 ## Content script e protocolo
 

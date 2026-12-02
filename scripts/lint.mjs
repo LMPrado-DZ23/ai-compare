@@ -184,23 +184,22 @@ for (const provider of PROVIDERS.filter((item) => item.supportIframe)) {
   if (!extensionCsp.includes(origin)) problems.push(`extension/manifest.json: frame-src sem ${origin}.`);
 }
 
+if (extManifest.declarative_net_request) {
+  problems.push('extension/manifest.json: regra DNR estática proibida; use sessão por aba (tabIds).');
+}
+
 try {
-  const rules = JSON.parse(await readFile(join(extensionDir, 'rules.json'), 'utf8'));
-  const rule = rules[0] ?? {};
-  const removed = (rule.action?.responseHeaders ?? []).map((header) => header.header);
-  if (!removed.includes('x-frame-options')) problems.push('extension/rules.json: não remove x-frame-options.');
-  if (!removed.includes('content-security-policy')) problems.push('extension/rules.json: não remove CSP.');
-  if (JSON.stringify(rule.condition?.resourceTypes) !== '["sub_frame"]') {
-    problems.push('extension/rules.json: regra deve valer apenas para sub_frame.');
+  const background = await readFile(join(root, 'extension-src', 'background.ts'), 'utf8');
+  if (!background.includes('updateSessionRules')) problems.push('background.ts: falta updateSessionRules.');
+  if (!background.includes('tabIds')) problems.push('background.ts: falta tabIds (escopo por aba).');
+  if (!/x-frame-options/.test(background)) problems.push('background.ts: não remove x-frame-options.');
+  if (!/content-security-policy/.test(background)) problems.push('background.ts: não remove CSP.');
+  if (/cross-origin-(opener|embedder)-policy/.test(background)) {
+    problems.push('background.ts: COOP/COEP não devem ser removidos.');
   }
-  const domains = rule.condition?.requestDomains ?? [];
-  const expectedDomains = [...new Set(PROVIDERS.map(({ url }) => new URL(url).hostname.replace(/^www\./, '')))];
-  for (const domain of expectedDomains) {
-    if (!domains.includes(domain)) problems.push(`extension/rules.json: requestDomains sem ${domain}.`);
-  }
-  if (!(rule.condition?.requestDomains ?? []).length) problems.push('extension/rules.json: requestDomains ausente.');
+  if (/['"]main_frame['"]/.test(background)) problems.push('background.ts: main_frame proibido.');
 } catch {
-  problems.push('extension/rules.json: ausente ou inválido.');
+  problems.push('extension-src/background.ts: ausente.');
 }
 
 const config = JSON.parse(await readFile(join(extensionDir, 'config', 'providers.json'), 'utf8'));

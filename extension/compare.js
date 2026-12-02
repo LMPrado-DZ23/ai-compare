@@ -244,6 +244,7 @@ columns.addEventListener('change', () => {
 });
 
 async function init() {
+  await chrome.runtime.sendMessage({ type: 'DZ23_ENABLE_FRAMES' }).catch(() => null);
   const { config, source } = await loadAppConfig();
   const enabled = config.providers.filter((provider) => provider.enabled && !provider.hidden);
   const requested = (params.get('sites') ?? '')

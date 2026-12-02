@@ -186,6 +186,26 @@ try {
     await compare.close();
   });
 
+  await scenario('página externa não embute nem comanda provedores', async () => {
+    const malicious = await context.newPage();
+    await malicious.setContent(
+      '<!doctype html><title>maliciosa</title><iframe id="probe" src="https://chatgpt.com/" width="800" height="600"></iframe>',
+    );
+    await malicious.waitForTimeout(4000);
+    const loaded = malicious.frames().some((frame) => frame.url().startsWith('https://chatgpt.com'));
+    assert.equal(loaded, false, 'página externa conseguiu embutir o provedor');
+    await malicious.evaluate(() => {
+      const frame = document.getElementById('probe');
+      frame?.contentWindow?.postMessage(
+        { source: 'dz23-app', type: 'DZ23_ASK', id: 'attack-1234', provider: 'chatgpt', text: 'invasão', submit: true },
+        'https://chatgpt.com',
+      );
+    });
+    await malicious.waitForTimeout(800);
+    assert.equal(await malicious.evaluate(() => document.getElementById('probe')?.contentWindow?.length ?? 0), 0);
+    await malicious.close();
+  });
+
   await scenario('site na Vercel continua abrindo em aba sem erro', async () => {
     const site = await context.newPage();
     const siteErrors = [];

@@ -4,6 +4,26 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.4.0] — 2026-12-02
+
+### Segurança
+
+- **Iframes liberados apenas na aba da extensão**: a regra DNR estática deu
+  lugar a uma **regra de sessão com `tabIds`**, que remove
+  `X-Frame-Options`/`Content-Security-Policy` só em `sub_frame` dos domínios do
+  catálogo e só na aba do app/compare. Outra aba ou página externa mantém todas
+  as proteções; a regra morre quando a aba fecha.
+- **Teste de ataque E2E**: página externa tenta embutir ChatGPT e enviar
+  `DZ23_ASK` → não carrega e não comanda nada. O teste negativo de headers no
+  topo continua passando.
+- F1 fechado na prática: sem regra global, sem COOP/COEP e sem `main_frame`.
+
+### Notas
+
+- `initiatorDomains` não é suportado para origens `chrome-extension://` no Chrome
+  atual; `tabIds` é o mecanismo suportado com o mesmo escopo prático.
+- E2E da extensão: 8/8; site 13/13; 148 testes de unidade.
+
 ## [4.3.0] — 2026-12-02
 
 ### Adicionado

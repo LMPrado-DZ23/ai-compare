@@ -23,7 +23,6 @@ const ext = (file) => join(root, 'extension', file);
 const read = (file) => readFile(ext(file), 'utf8');
 
 const manifest = JSON.parse(await read('manifest.json'));
-const rules = JSON.parse(await read('rules.json'));
 const config = JSON.parse(await read('config/providers.json'));
 const compareHtml = await read('compare.html');
 const compareJs = await read('compare.js');
@@ -72,21 +71,15 @@ test('CSP libera frame-src só dos provedores embutíveis', () => {
   assert.ok(!csp.includes('*'), 'CSP não deve ter curinga');
 });
 
-test('regra DNR é sub_frame, com domínios do catálogo e sem COOP/COEP', () => {
-  const rule = rules[0];
-  assert.deepEqual(rule.condition.resourceTypes, ['sub_frame']);
-  const domains = new Set(rule.condition.requestDomains);
-  for (const provider of PROVIDER_METADATA) {
-    assert.ok(domains.has(new URL(provider.url).hostname.replace(/^www\./, '')), `sem ${provider.id}`);
-  }
-  const removed = rule.action.responseHeaders.map((header) => header.header);
-  assert.ok(removed.includes('x-frame-options'));
-  assert.ok(removed.includes('content-security-policy'));
-  assert.ok(!removed.some((header) => header.startsWith('cross-origin-')), 'COOP/COEP não devem ser removidos');
-  const setHeaders = rule.action.requestHeaders.map((header) => header.header);
-  for (const header of ['Sec-Fetch-Dest', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Sec-Fetch-User']) {
-    assert.ok(setHeaders.includes(header), `sem ${header}`);
-  }
+test('iframes são liberados por regra de sessão limitada à aba (tabIds)', async () => {
+  assert.equal(manifest.declarative_net_request, undefined, 'regra estática não deve existir');
+  const background = await readFile(join(root, 'extension-src', 'background.ts'), 'utf8');
+  assert.match(background, /updateSessionRules/);
+  assert.match(background, /tabIds/);
+  assert.match(background, /x-frame-options/);
+  assert.match(background, /content-security-policy/);
+  assert.ok(!/cross-origin-(opener|embedder)-policy/.test(background), 'COOP/COEP não podem ser removidos');
+  assert.ok(!/['"]main_frame['"]/.test(background), 'main_frame proibido');
 });
 
 /* ------------------------------------------------------------------ *
