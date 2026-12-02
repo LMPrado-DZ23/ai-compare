@@ -898,6 +898,10 @@ svg.icon {
 [data-brand='cursor'] { --brand: #2a2d34; }
 [data-brand='manus'] { --brand: #2b2f3a; }
 [data-brand='genspark'] { --brand: #0b7f75; }
+[data-brand='dola'] { --brand: #7c3aed; }
+[data-brand='duckai'] { --brand: #de5833; }
+[data-brand='deepai'] { --brand: #2563eb; }
+[data-brand='mimo'] { --brand: #ff6900; }
 [data-brand='custom'] { --brand: #5e7469; }
 
 /* --------------------------------------------------------------------------
