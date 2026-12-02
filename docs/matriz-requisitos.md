@@ -80,7 +80,7 @@ externa), **N/A**.
 | 6.3 | Verificação de fatos com fonte | não implementada | NOT_TESTED |
 | 6.4 | Qualidade do consenso | auto-voto sinalizado, objeções abertas; resto pendente | PARTIAL |
 | 6.5 | 10 modos com prompts distintos | teste compara os 10 | PASS |
-| 6.6 | Time até 24 + concorrência 1–12 | `createDebate` + teste | PASS |
+| 6.6 | Time até 64 + concorrência 1–12 | `createDebate` + teste | PASS |
 | 6.7 | Placar ponderado | `scoreProposals` + teste | PASS |
 | 6.8 | Contexto enxuto | `truncateAll` + teste 8k×3 | PASS |
 | 6.9 | CONSENSUS/PARTIAL/DEADLOCK/ABORTED | testes | PASS |

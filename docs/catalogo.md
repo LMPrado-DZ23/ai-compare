@@ -58,9 +58,9 @@ integração; ele classifica.
 
 - **Catálogo:** sem teto fixo de produto. O schema guarda até 5000 provedores
   personalizados apenas como proteção de armazenamento.
-- **Workspace:** até 24 participantes; o recorte de **9 painéis simultâneos é
+- **Workspace:** até 64 participantes; o recorte de **9 painéis simultâneos é
   visual** (layout), não do motor.
-- **Orquestrador:** time até 24, com `concurrency` configurável (1–12, padrão 4)
+- **Orquestrador:** time até 64, com `concurrency` configurável (1–12, padrão 4)
   para controlar recursos.
 - Adicionar provedor pela interface não pede código: nome + URL HTTPS; na
   extensão o host é pedido em runtime e o novo provedor nasce `not-tested`.

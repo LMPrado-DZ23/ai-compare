@@ -15,7 +15,7 @@ Data: 2026-12-02 · `src/core/debate.js`, `src/core/budget.js`
 | 6.3 | Verificação de fatos com fonte/data | não implementada | NOT_TESTED |
 | 6.4 | Avaliação independente, consenso falso, fontes | detecção de auto-voto e objeções abertas; resto depende da UI | PARTIAL |
 | 6.5 | 10 modos com prompts distintos | `DEBATE_MODES` + `MODE_RULES`; teste compara 10 prompts | PASS (efeito no fluxo: brainstorming/competição testados; demais só prompt) |
-| 6.6 | Configurável: time até 24, meta, rodadas, papéis, pesos | `createDebate` valida; teste time 12 + concorrência | PASS |
+| 6.6 | Configurável: time até 64, meta, rodadas, papéis, pesos | `createDebate` valida; teste time 32 + concorrência | PASS |
 | 6.7 | Placar ponderado por critério e por rodada | `scoreProposals`; teste precisão 80 | PASS (desvio entre avaliadores/evolução: PARTIAL) |
 | 6.8 | Contexto enxuto com teto e resumo | `truncateAll`; teste 8k × 3 | PASS |
 | 6.9 | Parada CONSENSUS / PARTIAL / DEADLOCK | testes de consenso e deadlock | PASS (BUDGET_EXCEEDED/ABORTED: funções existem; teste de abort ausente) |
