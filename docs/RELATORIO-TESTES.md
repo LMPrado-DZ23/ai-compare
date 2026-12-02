@@ -6,7 +6,7 @@ Data: 2026-12-02 · versão 4.20.0
 
 | Comando | Resultado |
 |---|---|
-| `npm run lint` | LINT OK — 27 arquivos, 0 aviso |
+| `npm run lint` | LINT OK — 41 arquivos, 0 aviso |
 | `npm run typecheck` | tsc strict, 0 erro |
 | `npm test` | **214 testes, 214 pass, 0 fail** |
 | `npm run build` | dist/ 76 arquivos; dist-extension/ 127 entradas |
