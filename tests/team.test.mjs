@@ -49,12 +49,18 @@ test('equipes nomeadas: cria, substitui por nome, duplica e limita', () => {
   assert.equal(template.name, 'CRM');
   assert.equal(template.members[1].modality, 'api-local');
   assert.throws(() => createTemplate({ name: 'x', members }), /muito curto/);
+  assert.throws(() => createTemplate({ name: 'x'.repeat(41), members }), /acima de 40/);
   assert.throws(() => createTemplate({ name: 'So um', members: [normalizeMember({ id: 'a' })] }), /2 participantes/);
   const replaced = upsertTemplate([template], createTemplate({ name: 'CRM', members }, { at: 2 }));
   assert.equal(replaced.length, 1);
   assert.equal(replaced[0].at, 2);
   const copy = duplicateTemplate(template, { at: 3 });
   assert.equal(copy.name, 'CRM (cópia)');
+  const long = createTemplate({ name: 'E'.repeat(40), members }, { at: 4 });
+  const longCopy = duplicateTemplate(long, { at: 5 });
+  assert.notEqual(longCopy.name, long.name);
+  assert.ok(longCopy.name.length <= 40);
+  assert.equal(upsertTemplate([long], longCopy).length, 2);
   let many = [];
   for (let index = 0; index < 25; index += 1) {
     many = upsertTemplate(many, createTemplate({ name: `eq${index}`, members }, { at: index }));

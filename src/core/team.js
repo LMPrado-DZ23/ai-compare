@@ -82,7 +82,9 @@ export function normalizeConfig(config = {}, { max = 64 } = {}) {
 }
 
 export function createTemplate({ name, mode = 'manual', members = [] } = {}, { at = Date.now() } = {}) {
-  const label = String(name ?? '').trim().slice(0, 40);
+  const raw = String(name ?? '').trim();
+  if (raw.length > 40) throw new Error('Nome da equipe acima de 40 caracteres.');
+  const label = raw;
   if (label.length < 2) throw new Error('Nome da equipe muito curto.');
   const config = normalizeConfig({ mode, members });
   if (config.members.length < 2) throw new Error('Equipe precisa de ao menos 2 participantes.');
@@ -95,7 +97,10 @@ export function upsertTemplate(templates, template) {
 }
 
 export function duplicateTemplate(template, { at = Date.now() } = {}) {
-  return createTemplate({ name: `${template.name} (cópia)`.slice(0, 40), mode: template.mode, members: template.members }, { at });
+  const base = String(template?.name ?? '');
+  const suffix = ' (cópia)';
+  const name = base.length + suffix.length <= 40 ? `${base}${suffix}` : `${base.slice(0, 40 - suffix.length).trimEnd()}${suffix}`;
+  return createTemplate({ name, mode: template.mode, members: template.members }, { at });
 }
 
 export function resolveTeam(mode, { auto = [], manual = [], all = [] } = {}, { max = 64 } = {}) {
