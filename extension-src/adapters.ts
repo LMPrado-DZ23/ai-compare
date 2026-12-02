@@ -140,6 +140,30 @@ export function dismissOverlays(adapter: Adapter): void {
   }
 }
 
+const REJECT_TEXT = /^(rejeitar|recusar|reject|decline|recusar todos|rejeitar todos)$/i;
+const ACCEPT_TEXT = /^(aceitar|aceito|accept|concordar|concordo|got it|entendi|ok)$/i;
+
+/**
+ * Fecha banners de consentimento por texto (Claude/ChatGPT variam o DOM).
+ * Prefere recusar não essenciais; nunca toca em login.
+ */
+export function dismissConsent(): number {
+  let closed = 0;
+  const buttons = [...document.querySelectorAll('button, [role="button"]')].filter(
+    (node): node is HTMLElement => node instanceof HTMLElement && node.offsetParent !== null,
+  );
+  for (const button of buttons) {
+    const label = (button.innerText || button.getAttribute('aria-label') || '').trim();
+    if (!label || label.length > 40) continue;
+    if (REJECT_TEXT.test(label) || ACCEPT_TEXT.test(label)) {
+      button.click();
+      closed += 1;
+      if (closed >= 4) break;
+    }
+  }
+  return closed;
+}
+
 /** Sinal de que a página pede login (não tentamos autenticar). */
 export function needsLogin(adapter: Adapter): boolean {
   return adapter.loginMarker.some((selector) => document.querySelector(selector) !== null);

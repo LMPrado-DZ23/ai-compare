@@ -10,6 +10,7 @@
 import {
   adapterFor,
   adapterForHost,
+  dismissConsent,
   dismissOverlays,
   findElement,
   hitLimit,
@@ -67,6 +68,7 @@ async function handleAsk(id: string, provider: string, text: string, submit: boo
   const adapter: Adapter = selectors ? { ...base, input: selectors.input, send: selectors.send, response: selectors.response } : base;
 
   dismissOverlays(adapter);
+  dismissConsent();
   if (needsLogin(adapter)) {
     post(statusMessage(id, 'failed', 'precisa de login nesta IA'));
     return;
@@ -128,6 +130,11 @@ function main(): void {
   });
 
   post(readyMessage(location.host));
+
+  // Fecha banners de consentimento cedo, para não cobrirem o chat na captura.
+  setTimeout(() => {
+    dismissConsent();
+  }, 1800);
 }
 
 main();
