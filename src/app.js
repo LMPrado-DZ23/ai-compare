@@ -383,6 +383,15 @@ function renderView() {
   const view = ROUTES.includes(state.activeView) ? state.activeView : 'workspace';
   setHtml(document.getElementById('main'), roots[view](ctx));
 
+  if (IS_EXTENSION) {
+    if (runtime.layoutWorkspace !== workspace.id) {
+      runtime.layoutWorkspace = workspace.id;
+      const saved = Number(localStorage.getItem(`dz23.layout.${workspace.id}`));
+      runtime.layout = [1, 2, 3, 4, 6, 9].includes(saved) ? saved : null;
+    }
+    armFrameTimeouts();
+  }
+
   document.querySelectorAll('[data-route]').forEach((link) => {
     const active = link.dataset.route === view;
     link.classList.toggle('is-active', active);
@@ -495,8 +504,7 @@ function bindEvents() {
   });
 
   document.body.addEventListener('keydown', (event) => {
-    const meta = event.metaKey || event.ctrlKey;
-    if (meta && event.key.toLowerCase() === 'k') {
+    const meta = event.metaKey || event.ctrlKey;    if (meta && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       openPalette();
       return;
@@ -508,7 +516,13 @@ function bindEvents() {
     }
     if (event.key === 'Enter' && meta && event.target?.id === 'prompt-main') {
       event.preventDefault();
-      void createSession();
+      if (IS_EXTENSION) askPanels();
+      else void createSession();
+    }
+    if (event.key === 'Escape' && document.body.classList.contains('has-expanded')) {
+      event.preventDefault();
+      closeExpandedPanel();
+      return;
     }
     if (event.key === '/' && !isTypingTarget(event.target) && !isModalOpen()) {
       event.preventDefault();
@@ -542,6 +556,8 @@ function bindEvents() {
     },
     true,
   );
+
+  setupPanelDrag();
 }
 
 /* ------------------------------------------------------------------ *
@@ -564,6 +580,9 @@ function setupExtensionBridge() {
 
 function handleFrameMessage(providerId, data) {
   if (data.type === 'DZ23_READY') {
+    const frame = document.querySelector(`iframe[data-frame="${providerId}"]`);
+    if (frame) clearTimeout(frame._dzTimeout);
+    frame?.closest('article')?.classList.remove('is-refused');
     setFrameStatus(providerId, 'pronto', 'ok');
     return;
   }
@@ -593,6 +612,79 @@ function setFrameStatus(providerId, label, tone = '') {
   if (!node) return;
   node.textContent = label;
   node.className = `frame-status ${tone}`;
+}
+
+/** Se o content script não der handshake em 10s, o painel declara recusa. */
+function armFrameTimeout(providerId) {
+  const frame = document.querySelector(`iframe[data-frame="${providerId}"]`);
+  if (!frame) return;
+  clearTimeout(frame._dzTimeout);
+  frame._dzTimeout = setTimeout(() => {
+    const status = runtime.frameStatus[providerId];
+    if (status && /pronto|carregado|resposta capturada/.test(status.label)) return;
+    setFrameStatus(providerId, 'recusou iframe — use Abrir original', 'error');
+    frame.closest('article')?.classList.add('is-refused');
+  }, 10000);
+}
+
+function armFrameTimeouts() {
+  document.querySelectorAll('iframe[data-frame]').forEach((frame) => armFrameTimeout(frame.dataset.frame));
+}
+
+function closeExpandedPanel() {
+  document.querySelectorAll('article.panel-frame.is-expanded').forEach((panel) => {
+    panel.classList.remove('is-expanded');
+    panel.setAttribute('aria-expanded', 'false');
+  });
+  document.body.classList.remove('has-expanded');
+}
+
+function setupPanelDrag() {
+  const cleanup = () => {
+    runtime.dragProvider = null;
+    document.querySelectorAll('.is-dragging, .drop-target').forEach((node) => node.classList.remove('is-dragging', 'drop-target'));
+  };
+  document.addEventListener('dragstart', (event) => {
+    const panel = event.target.closest?.('article.panel-frame');
+    if (!panel || !event.target.closest('[data-drag-handle]')) return;
+    runtime.dragProvider = panel.dataset.provider;
+    panel.classList.add('is-dragging');
+    event.dataTransfer.effectAllowed = 'move';
+    try {
+      event.dataTransfer.setData('text/plain', panel.dataset.provider);
+    } catch {
+      /* alguns navegadores bloqueiam; o estado interno basta */
+    }
+  });
+  document.addEventListener('dragover', (event) => {
+    if (!runtime.dragProvider) return;
+    const panel = event.target.closest?.('article.panel-frame');
+    if (!panel || panel.dataset.provider === runtime.dragProvider) return;
+    event.preventDefault();
+    panel.classList.add('drop-target');
+  });
+  document.addEventListener('dragleave', (event) => {
+    event.target.closest?.('article.panel-frame')?.classList.remove('drop-target');
+  });
+  document.addEventListener('drop', (event) => {
+    const target = event.target.closest?.('article.panel-frame');
+    const sourceId = runtime.dragProvider;
+    if (!target || !sourceId) return;
+    event.preventDefault();
+    const grid = document.querySelector('.panel-grid');
+    const source = grid?.querySelector(`article.panel-frame[data-provider="${sourceId}"]`);
+    if (!grid || !source || target === source) {
+      cleanup();
+      return;
+    }
+    grid.insertBefore(source, target.nextSibling);
+    const frames = [...grid.querySelectorAll('article.panel-frame')].map((panel) => panel.dataset.provider);
+    const workspace = currentWorkspace(store.getState());
+    const rest = workspace.providerIds.filter((id) => !frames.includes(id));
+    store.update((state) => withWorkspace(state, workspace.id, { providerIds: [...frames, ...rest] }), 'silent');
+    cleanup();
+  });
+  document.addEventListener('dragend', cleanup);
 }
 
 function markPanelAnswered(providerId) {
@@ -762,19 +854,58 @@ async function handleAction(action, element, event) {
         openComparePage();
         return;
 
+      case 'set-layout': {
+        const layout = Number(element.dataset.layout);
+        if (![1, 2, 3, 4, 6, 9].includes(layout)) return;
+        runtime.layout = layout;
+        const workspace = currentWorkspace(store.getState());
+        localStorage.setItem(`dz23.layout.${workspace.id}`, String(layout));
+        const grid = document.querySelector('.panel-grid[data-layout]');
+        if (grid) {
+          grid.dataset.layout = String(layout);
+          grid.className = grid.className.replace(/layout-\d+/g, `layout-${layout}`);
+        }
+        document.querySelectorAll('[data-action="set-layout"]').forEach((button) => {
+          const active = Number(button.dataset.layout) === layout;
+          button.classList.toggle('is-active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        return;
+      }
+
+      case 'new-chat': {
+        const frame = document.querySelector(`iframe[data-frame="${id}"]`);
+        const provider = providerById(store.getState(), id);
+        if (frame && provider) {
+          frame.src = provider.url;
+          frame.closest('article')?.classList.remove('is-expanded');
+          setFrameStatus(id, 'nova conversa…', '');
+          armFrameTimeout(id);
+        }
+        return;
+      }
+
       case 'reload-frame': {
         const frame = document.querySelector(`iframe[data-frame="${id}"]`);
         const provider = providerById(store.getState(), id);
         if (frame && provider) {
           frame.src = provider.url;
           setFrameStatus(id, 'recarregando…', '');
+          armFrameTimeout(id);
         }
         return;
       }
 
-      case 'expand-frame':
-        openComparePage(id);
+      case 'expand-frame': {
+        const panel = document.querySelector(`article.panel-frame[data-provider="${id}"]`);
+        if (!panel) return;
+        const open = !panel.classList.contains('is-expanded');
+        closeExpandedPanel();
+        panel.classList.toggle('is-expanded', open);
+        document.body.classList.toggle('has-expanded', open);
+        panel.setAttribute('aria-expanded', String(open));
         return;
+      }
 
       case 'capture':
         openCaptureModal(id, sessionId ?? runtime.sessionId);

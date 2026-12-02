@@ -4,6 +4,28 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.1.0] — 2026-12-02
+
+### Adicionado
+
+- **Workspace multi-IA**: layouts 1, 2, 3, 4, 6 e 9 (6/9 a partir de 1920px),
+  persistidos por workspace; expandir painel em tela cheia com **Esc** para
+  voltar; reordenar painéis arrastando o cabeçalho (persistido sem recarregar os
+  iframes); “Nova conversa” por painel.
+- **Barra de prompt flutuante** (sticky) com “Enviar a todos”, “Grade” e atalho
+  **Ctrl+Enter** para enviar aos painéis.
+- **Faixa de veredito** no topo: quantas IAs responderam, total de caracteres e
+  prévia local (rotulada como heurística) com link para a comparação detalhada.
+- **Handshake de 10 s**: se o content script não responder, o painel declara
+  “recusou iframe — use Abrir original”, nunca fica em branco sem explicação.
+- Cabeçalho de 36px por painel com estado real e ações (nova conversa, recarregar,
+  expandir, abrir original, remover).
+
+### Corrigido
+
+- Botões de layout renderizavam como texto (interpolação de array sem `html`).
+- Ação de layout usava variável inexistente e caía no catch.
+
 ## [4.0.0] — 2026-12-02
 
 ### Adicionado

@@ -92,6 +92,32 @@ try {
     await page.screenshot({ path: `${artifacts}09-app-extension.png`, fullPage: true });
   });
 
+  await scenario('layouts 1–9, expandir com Esc e screenshots em três larguras', async () => {
+    assert.equal(await page.locator('.layout-btn').count(), 6, 'faltam os botões de layout');
+    await page.click('[data-action="set-layout"][data-layout="4"]');
+    assert.match(await page.locator('.panel-grid').getAttribute('data-layout'), /^4$/);
+    assert.ok((await page.locator('.panel-grid').getAttribute('class')).includes('layout-4'));
+
+    const firstPanel = page.locator('article.panel-frame').first();
+    const provider = await firstPanel.getAttribute('data-provider');
+    await page.click(`article.panel-frame[data-provider="${provider}"] [data-action="expand-frame"]`);
+    assert.equal(await firstPanel.evaluate((node) => node.classList.contains('is-expanded')), true);
+    assert.equal(await page.evaluate(() => document.body.classList.contains('has-expanded')), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await firstPanel.evaluate((node) => node.classList.contains('is-expanded')), false);
+
+    for (const [width, height, name] of [
+      [1366, 900, '11-workspace-1366.png'],
+      [1920, 1080, '12-workspace-1920.png'],
+      [2560, 1440, '13-workspace-2560.png'],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${artifacts}${name}`, fullPage: false });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+  });
+
   await scenario('content script responde pronto em ao menos um iframe real', async () => {
     const loaded = await page
       .waitForFunction(
