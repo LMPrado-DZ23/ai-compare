@@ -1,8 +1,8 @@
 import { html } from '../../lib/dom.js';
 import { icon } from '../../lib/icons.js';
 import { formatDateTime, number, relativeTime, truncate } from '../../lib/format.js';
-import { allSessions, answeredCount, matchesSearch, providerById, providersOf } from '../context.js';
-import { avatar, badge, emptyState } from '../components.js';
+import { allSessions, answeredCount, matchesSearch, providersOf } from '../context.js';
+import { avatar, badge } from '../components.js';
 import { CATEGORIES, PROVIDERS } from '../../data/providers.js';
 import { PROMPT_PACKS, TEMPLATES } from '../../data/templates.js';
 

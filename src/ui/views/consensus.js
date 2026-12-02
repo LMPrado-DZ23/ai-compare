@@ -3,7 +3,7 @@ import { icon } from '../../lib/icons.js';
 import { formatDateTime, number } from '../../lib/format.js';
 import { providerById } from '../context.js';
 import { avatar, badge, emptyState, progressBar } from '../components.js';
-import { STAGE_LABELS, ROLES, MODES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
+import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
 import { CONSENSUS_MODES } from '../../data/policy.js';
 
 const STATUS_LABEL = {

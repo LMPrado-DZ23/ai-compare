@@ -11,7 +11,7 @@ import {
   text,
 } from './core/schema.js';
 import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
-import { GatewayError, generate, listModels, mapLimit } from './core/gateway-client.js';
+import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import {
   ROLES,
   advance as advanceMission,
@@ -22,14 +22,14 @@ import {
   promptFor,
   record as recordAnswer,
 } from './core/consensus.js';
-import { PROVIDERS, PROVIDER_BY_ID } from './data/providers.js';
+import { PROVIDERS } from './data/providers.js';
 import { PROMPT_PACKS, TEMPLATES, debatePrompt } from './data/templates.js';
 import { QUALITY_PROTOCOL } from './data/policy.js';
-import { $, debounce, delegate, html, scrollTop, setHtml } from './lib/dom.js';
+import { debounce, delegate, html, scrollTop, setHtml } from './lib/dom.js';
 import { icon } from './lib/icons.js';
 import { formatDateTime } from './lib/format.js';
 import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
-import { avatar, badge, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
+import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
 import { renderCompare } from './ui/views/compare.js';
