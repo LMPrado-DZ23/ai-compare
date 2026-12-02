@@ -37,5 +37,8 @@ export const LOGOS = {
   replit: { file: 'replit.svg', kind: 'mask' },
   v0: { file: 'v0.svg', kind: 'mask' },
   zai: { file: 'zai.png', kind: 'color' },
-  dola: { file: 'dola.svg', kind: 'mask' },
+  dola: { file: 'dola.png', kind: 'color' },
+  duckai: { file: 'duckai.svg', kind: 'mask' },
+  deepai: { file: 'deepai.svg', kind: 'mask' },
+  mimo: { file: 'mimo.svg', kind: 'mask' },
 };

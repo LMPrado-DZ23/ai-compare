@@ -386,6 +386,45 @@
       "blockedReason": "enquadramento ainda não testado",
       "enabled": true,
       "hidden": false
+    },
+    {
+      "id": "duckai",
+      "name": "Duck.ai",
+      "company": "DuckDuckGo",
+      "url": "https://duck.ai/",
+      "initial": "D",
+      "category": "chat",
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "consentimento/cookies bloqueiam iframe",
+      "enabled": true,
+      "hidden": false
+    },
+    {
+      "id": "deepai",
+      "name": "DeepAI",
+      "company": "DeepAI",
+      "url": "https://deepai.org/chat",
+      "initial": "D",
+      "category": "chat",
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "enquadramento não testado; use atalho",
+      "enabled": true,
+      "hidden": false
+    },
+    {
+      "id": "mimo",
+      "name": "MiMo Studio",
+      "company": "Xiaomi",
+      "url": "https://aistudio.xiaomimimo.com/#/c",
+      "initial": "M",
+      "category": "chat",
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "enquadramento não testado; use atalho",
+      "enabled": true,
+      "hidden": false
     }
   ]
 }

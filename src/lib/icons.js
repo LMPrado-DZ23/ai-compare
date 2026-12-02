@@ -105,5 +105,8 @@ export const BRAND_COLORS = {
   cursor: '#2a2d34',
   manus: '#2b2f3a',
   genspark: '#0e9488',
-  dola: '#f4b400',
+  dola: '#7c3aed',
+  duckai: '#de5833',
+  deepai: '#2563eb',
+  mimo: '#ff6900',
 };

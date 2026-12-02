@@ -302,8 +302,35 @@ const BASE_PROVIDERS = [
     name: 'Dola',
     company: 'Dola',
     url: 'https://www.dola.com/chat/',
-    color: '#f4b400',
+    color: '#7c3aed',
     initial: 'D',
+    category: 'chat',
+  },
+  {
+    id: 'duckai',
+    name: 'Duck.ai',
+    company: 'DuckDuckGo',
+    url: 'https://duck.ai/',
+    color: '#de5833',
+    initial: 'D',
+    category: 'chat',
+  },
+  {
+    id: 'deepai',
+    name: 'DeepAI',
+    company: 'DeepAI',
+    url: 'https://deepai.org/chat',
+    color: '#2563eb',
+    initial: 'D',
+    category: 'chat',
+  },
+  {
+    id: 'mimo',
+    name: 'MiMo Studio',
+    company: 'Xiaomi',
+    url: 'https://aistudio.xiaomimimo.com/#/c',
+    color: '#ff6900',
+    initial: 'M',
     category: 'chat',
   },
 ];
@@ -355,6 +382,9 @@ const PROVIDER_FLAGS = {
   manus: { supportIframe: true, supportUrlQuery: false },
   genspark: { supportIframe: true, supportUrlQuery: false },
   dola: { supportIframe: false, blockedReason: 'enquadramento ainda não testado' },
+  duckai: { supportIframe: false, blockedReason: 'consentimento/cookies bloqueiam iframe' },
+  deepai: { supportIframe: false, blockedReason: 'enquadramento não testado; use atalho' },
+  mimo: { supportIframe: false, blockedReason: 'enquadramento não testado; use atalho' },
 };
 
 const DEFAULTS = { supportIframe: true, supportUrlQuery: false, enabled: true, hidden: false };

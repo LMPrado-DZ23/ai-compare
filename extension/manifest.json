@@ -42,7 +42,10 @@
     "https://cursor.com/*",
     "https://manus.im/*",
     "https://www.genspark.ai/*",
-    "https://www.dola.com/*"
+    "https://www.dola.com/*",
+    "https://duck.ai/*",
+    "https://deepai.org/*",
+    "https://aistudio.xiaomimimo.com/*"
   ],
   "optional_host_permissions": [
     "https://openrouter.ai/*",
@@ -101,7 +104,10 @@
         "https://cursor.com/*",
         "https://manus.im/*",
         "https://www.genspark.ai/*",
-        "https://www.dola.com/*"
+        "https://www.dola.com/*",
+        "https://duck.ai/*",
+        "https://deepai.org/*",
+        "https://aistudio.xiaomimimo.com/*"
       ],
       "js": [
         "content.js"
