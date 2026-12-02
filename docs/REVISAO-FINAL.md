@@ -1,6 +1,6 @@
 # Revisão final (Fase 10)
 
-Data: 2026-12-02 · versão 4.18.0 · modalidade: **AUTO-REVISÃO** (sem subagente
+Data: 2026-12-02 · versão 4.23.0 · modalidade: **AUTO-REVISÃO** (sem subagente
 independente nesta sessão). Cada item traz o comando e a saída.
 
 ## Evidência executada
