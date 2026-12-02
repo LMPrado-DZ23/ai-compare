@@ -117,6 +117,23 @@ test('retomada recusa avançar com passo enviado sem resposta', async () => {
   );
 });
 
+test('registra latência de cada resposta com relógio injetado', async () => {
+  let clock = 1_000;
+  const debate = await runDebate({
+    goal: 'Objetivo',
+    team: TEAM,
+    transport: scripted(),
+    now: () => {
+      clock += 25;
+      return clock;
+    },
+  });
+  assert.equal(debate.status, DEBATE_STATUS.CONSENSUS);
+  const withLatency = debate.records.filter((record) => Number.isFinite(record.elapsedMs));
+  assert.ok(withLatency.length >= 3);
+  for (const record of withLatency) assert.equal(record.elapsedMs, 25);
+});
+
 test('abortar antes da segunda resposta encerra como ABORTED', async () => {
   const controller = { aborted: false };
   const transport = async (request) => {

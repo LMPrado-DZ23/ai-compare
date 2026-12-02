@@ -58,6 +58,7 @@ export async function runDebate(options) {
     correctionRetries = 1,
     debate: initialDebate,
     checkpoint,
+    now = Date.now,
   } = options ?? {};
 
   if (typeof transport !== 'function') throw new Error('Transporte obrigatório.');
@@ -85,6 +86,7 @@ export async function runDebate(options) {
       const prompt = promptFor(debate, agentId);
       let correction = false;
       let raw;
+      const startedAt = now();
       try {
         raw = await transport({ agentId, prompt, stage: debate.stage, round: debate.round, debate, correction });
       } catch (error) {
@@ -118,7 +120,7 @@ export async function runDebate(options) {
         }
       }
 
-      debate = record(debate, agentId, raw, { source: 'web' });
+      debate = record(debate, agentId, raw, { source: 'web', elapsedMs: Math.max(0, now() - startedAt) });
       onEvent({ type: 'recorded', agentId, stage: debate.stage, round: debate.round });
     }
 

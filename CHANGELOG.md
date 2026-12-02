@@ -4,6 +4,19 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.16.0] — 2026-12-02
+
+### Adicionado
+
+- **Latência por resposta no debate**: o orquestrador mede o tempo de cada
+  transporte (relógio injetável nos testes) e grava `elapsedMs` no registro; o
+  painel de debate mostra a média em ms por resposta.
+- Teste com relógio controlado (25 ms por chamada) sem depender de tempo real.
+
+### Testes
+
+- 186 testes de unidade; E2E site 13/13; extensão 9/9.
+
 ## [4.15.0] — 2026-12-02
 
 ### Adicionado

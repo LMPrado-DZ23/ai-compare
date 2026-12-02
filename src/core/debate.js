@@ -257,6 +257,7 @@ export function record(debate, agentId, raw, options = {}) {
     at: options.now ?? Date.now(),
     source: options.source ?? 'web',
   };
+  if (Number.isFinite(options.elapsedMs)) entry.elapsedMs = Math.max(0, Math.round(options.elapsedMs));
   const records = debate.records.filter(
     (item) => !(item.round === debate.round && item.stage === debate.stage && item.agent === agentId),
   );
