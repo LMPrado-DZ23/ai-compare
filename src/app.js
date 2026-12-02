@@ -1222,6 +1222,17 @@ async function handleAction(action, element, event) {
           toast('Adicione pelo menos duas IAs no workspace primeiro.', 'error');
           return;
         }
+        // Com IAs no workspace, o orquestrador leva o texto para lá e inicia o
+        // debate dos painéis; sem isso, cai na missão manual.
+        const workspace = currentWorkspace(store.getState());
+        if (workspace.providerIds.length >= 2) {
+          updateWorkspace(workspace.id, () => ({ draft: text }));
+          document.getElementById('orchestrator-input').value = '';
+          navigate('workspace');
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          await startDebate();
+          return;
+        }
         goal.value = text;
         await createMissionFromForm(form);
         if (runtime.mission && !runtime.busy) await runMission();

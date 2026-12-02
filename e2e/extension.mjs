@@ -247,6 +247,18 @@ try {
     assert.ok(hasXfo || hasCsp, 'headers de proteção desapareceram do site');
   });
 
+  await scenario('compositor do orquestrador inicia o debate dos paineis', async () => {
+    await page.goto(`chrome-extension://${extensionId}/app.html#/consensus`);
+    await page.waitForSelector('#orchestrator-input');
+    await page.fill('#orchestrator-input', 'Comparar arquitetura de checkout');
+    await page.click('[data-action="ask-orchestrator"]');
+    await page.waitForSelector('.view-workspace');
+    await page.waitForSelector('#debate-panel:not([hidden])', { timeout: 20000 });
+    const summary = await page.locator('#debate-summary').innerText();
+    assert.match(summary, /Modo|rodada|etapa/i);
+    await page.click('[data-action="cancel-run"]').catch(() => {});
+  });
+
   assert.equal(errors.length, 0, `erros de página: ${errors.join(' | ')}`);
   await page.close();
 } catch (error) {
