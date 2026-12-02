@@ -1,6 +1,6 @@
 # Auditoria externa — confronto com o HEAD
 
-Data: 2026-12-02 · HEAD auditado originalmente: `2a5f185` (antigo) · HEAD atual: `13aca96`.
+Data: 2026-12-02 · commit de código auditado: `13aca96` · commits posteriores são documentais.
 
 ## Classificação
 
