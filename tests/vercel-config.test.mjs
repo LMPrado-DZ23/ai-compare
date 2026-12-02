@@ -15,7 +15,7 @@ function rewriteFor(path) {
 }
 
 test('vercel.json aponta para o build estático correto', () => {
-  assert.equal(vercel.buildCommand, 'npm run build');
+  assert.equal(vercel.buildCommand, 'npm run build:web', 'Vercel instala só produção; o build da extensão exigiria esbuild');
   assert.equal(vercel.outputDirectory, 'dist');
   assert.equal(vercel.framework, null);
   assert.equal(vercel.cleanUrls, false, 'cleanUrls precisa ficar false para o rewrite /index.html funcionar');
