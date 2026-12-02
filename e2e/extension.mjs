@@ -73,11 +73,10 @@ try {
   await page.goto(`chrome-extension://${extensionId}/app.html`);
   await page.waitForSelector('#main .view');
 
-  await scenario('workspace embute provedores em iframes e mantém os demais em aba', async () => {
+  await scenario('padrão embute os chats reais; abas orquestradas ficam opcionais', async () => {
     assert.equal(await page.locator('article.panel').count(), 4);
-    assert.equal(await page.locator('iframe[data-frame]').count(), 3, 'chatgpt, claude e deepseek devem ser iframes');
-    assert.equal(await page.locator('#debate-mode option').count(), 10, 'faltam os 10 modos de debate');
-    assert.equal(await page.locator('[data-action="start-debate"]').count(), 1);
+    assert.equal(await page.locator('iframe[data-frame]').count(), 3, 'chatgpt, claude e deepseek devem ser iframes no padrão');
+    assert.equal(await page.locator('#execution-mode').inputValue(), 'embeds');
     const frames = await page.evaluate(() =>
       [...document.querySelectorAll('iframe[data-frame]')].map((frame) => ({
         provider: frame.dataset.frame,
@@ -91,10 +90,77 @@ try {
     const geminiPanel = page.locator('.panel', { hasText: 'Gemini' }).first();
     assert.match(await geminiPanel.innerText(), /só em aba/i, 'Gemini deve abrir em aba e explicar o motivo');
     assert.equal(await page.locator('iframe[data-frame="gemini"]').count(), 0);
+    assert.ok((await page.locator('[data-action="connect-provider"]').count()) >= 3, 'cada painel precisa de Conectar');
+    assert.equal(await page.locator('#debate-mode option').count(), 10, 'faltam os 10 modos de debate');
+    assert.equal(await page.locator('[data-action="start-debate"]').count(), 1);
     await page.screenshot({ path: `${artifacts}09-app-extension.png`, fullPage: true });
+
+    await page.selectOption('#execution-mode', 'tabs');
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('iframe[data-frame]').count(), 0, 'aba orquestrada não carrega iframe');
+    assert.equal(await page.locator('article.panel[data-mode="tabs"]').count(), 4);
+    await page.selectOption('#execution-mode', 'embeds');
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('iframe[data-frame]').count(), 3);
+  });
+
+  await scenario('aba orquestrada real abre e devolve falha tipada quando não há sessão', async () => {
+    const reply = await page.evaluate(async () => {
+      const opened = await chrome.runtime.sendMessage({
+        type: 'DZ23_OPEN_TAB',
+        missionId: 'e2e-mission',
+        providerId: 'chatgpt',
+        url: 'https://chatgpt.com/',
+      });
+      if (!opened?.ok) return { opened };
+      const asked = await chrome.runtime.sendMessage({
+        type: 'DZ23_TAB_ASK',
+        missionId: 'e2e-mission',
+        providerId: 'chatgpt',
+        text: 'teste de fumaça (não deve enviar sem sessão)',
+      });
+      return { opened, asked };
+    });
+    assert.equal(reply.opened.ok, true, `aba não abriu: ${JSON.stringify(reply.opened)}`);
+    assert.equal(typeof reply.opened.tabId, 'number');
+    assert.equal(reply.asked.ok, false, 'sem sessão a resposta tem de ser falha tipada');
+    assert.match(String(reply.asked.reason ?? ''), /login|aba não|tempo|sem resposta|campo|recus/i);
+    await page.evaluate(() =>
+      chrome.runtime.sendMessage({ type: 'DZ23_CLOSE_TABS', missionId: 'e2e-mission' }),
+    );
+  });
+
+  await scenario('Minhas conexões verifica sessão real por provedor', async () => {
+    await page.click('[data-nav="directory"]');
+    await page.waitForSelector('#connections .connection-row');
+    assert.equal(await page.locator('#connections .connection-row').count(), 37, 'catálogo precisa seguir com 37 plataformas');
+    assert.equal(await page.locator('#connections [data-action="check-connections"]').count(), 1);
+    await page.click('#connections [data-action="check-connections"]');
+    await page.waitForFunction(
+      () => {
+        const rows = [...document.querySelectorAll('#connections .connection-row')];
+        return rows.length > 0 && rows.every((row) => row.dataset.state && row.dataset.state !== 'checking');
+      },
+      null,
+      { timeout: 120000 },
+    );
+    const chatgpt = await page.getAttribute('#connections [data-connection="chatgpt"]', 'data-state');
+    assert.ok(
+      ['login', 'expired', 'connected', 'unavailable'].includes(chatgpt),
+      `estado inesperado para chatgpt: ${chatgpt}`,
+    );
+    const states = await page.$$eval('#connections .connection-row', (rows) => rows.map((row) => row.dataset.state));
+    assert.ok(states.includes('untested'), 'provedores não verificados devem aparecer como não testados');
+    await page.screenshot({ path: `${artifacts}14-minhas-conexoes.png`, fullPage: true });
+    await page.click('[data-nav="workspace"]');
+    await page.waitForSelector('#main .view');
   });
 
   await scenario('layouts 1–9, expandir com Esc e screenshots em três larguras', async () => {
+    if ((await page.locator('iframe[data-frame]').count()) === 0) {
+      await page.selectOption('#execution-mode', 'embeds');
+      await page.waitForTimeout(400);
+    }
     assert.equal(await page.locator('.layout-btn').count(), 6, 'faltam os botões de layout');
     await page.click('[data-action="set-layout"][data-layout="4"]');
     assert.match(await page.locator('.panel-grid').getAttribute('data-layout'), /^4$/);

@@ -7,6 +7,51 @@ import { compatibilityFor } from '../../data/compatibility.js';
 import { authFor, isFreeTier } from '../../data/auth.js';
 import { CATEGORIES, PROVIDERS } from '../../data/providers.js';
 import { PROMPT_PACKS, TEMPLATES } from '../../data/templates.js';
+import { CONNECTION_STATES, connectionLabel } from '../../core/connections.js';
+
+/**
+ * Minhas conexões: estado real por provedor, com verificação e login oficial.
+ * Iframe carregado não é sessão; por isso o estado vem de sonda de aba.
+ */
+export function connectionsSection(ctx) {
+  const { runtime, state } = ctx;
+  const providers = providersOf(state);
+  const connections = runtime.connections ?? {};
+  const operational = providers.filter((provider) => CONNECTION_STATES[connections[provider.id]?.state]?.operational).length;
+  return html`<section class="section connections" id="connections" aria-labelledby="connections-title">
+    <div class="section-head">
+      <div>
+        <h2 id="connections-title">Minhas conexões</h2>
+        <p>${number(operational)} de ${number(providers.length)} prontas para o orquestrador. Estado vem da aba real, não do iframe.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-action="check-connections">${icon('refresh', 16)} Verificar todas</button>
+    </div>
+    <ul class="connection-list">
+      ${providers.map((provider) => {
+        const entry = connections[provider.id];
+        const stateId = entry?.state ?? 'untested';
+        const meta = CONNECTION_STATES[stateId] ?? CONNECTION_STATES.untested;
+        const checked = entry?.checkedAt ? relativeTime(entry.checkedAt) : 'nunca';
+        const needsLogin = stateId === 'login' || stateId === 'expired';
+        return html`<li class="connection-row" data-connection="${provider.id}" data-state="${stateId}">
+          ${avatar(provider, 'sm')}
+          <div class="connection-id">
+            <strong>${provider.name}</strong>
+            <span>${provider.company}${provider.supportIframe ? '' : ' · só em aba'}${authFor(provider.id) === 'none' ? ' · sem login' : ''}</span>
+          </div>
+          <span class="connection-state ${meta.tone}" data-connection-state="${provider.id}">${connectionLabel(entry)}</span>
+          <span class="connection-detail">${entry?.detail ?? 'ainda não verificado'}</span>
+          <span class="connection-time">${checked}</span>
+          <div class="connection-actions">
+            <button type="button" class="btn btn-quiet btn-sm" data-action="check-connection" data-id="${provider.id}">Verificar</button>
+            ${needsLogin ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="connect-provider" data-id="${provider.id}">Conectar</button>` : ''}
+            <a class="btn btn-ghost btn-sm" href="${provider.url}" target="_blank" rel="noopener noreferrer">Abrir</a>
+          </div>
+        </li>`;
+      })}
+    </ul>
+  </section>`;
+}
 
 /* ------------------------------------------------------------------ *
  * Histórico
@@ -99,6 +144,8 @@ export function renderDirectory(ctx) {
         <button type="button" class="btn btn-primary" data-action="new-custom-provider">${icon('plus', 16)} Provedor personalizado</button>
       </div>
     </header>
+
+    ${connectionsSection(ctx)}
 
     <div class="toolbar">
       <div class="search-field">
@@ -297,6 +344,8 @@ export function renderSettings(ctx) {
         <p>Aparência, gateway de IA e seus dados.</p>
       </div>
     </header>
+
+    ${connectionsSection(ctx)}
 
     <section class="settings-card">
       <div class="settings-head">

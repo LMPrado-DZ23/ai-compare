@@ -129,6 +129,12 @@ export function renderWorkspace(ctx) {
         ${
           IS_EXTENSION
             ? html`<button type="button" class="btn btn-ghost" data-action="open-compare-page">${icon('columns', 16)} Grade</button>
+                <label class="sr-only" for="execution-mode">Modo de execução</label>
+                <select id="execution-mode" class="debate-mode" aria-label="Modo de execução" title="Abas usam a sessão real do navegador; painéis embutidos podem ser recusados pelo provedor">
+                  <option value="tabs" ${ctx.runtime?.executionMode === 'tabs' ? 'selected' : ''}>Abas orquestradas</option>
+                  <option value="embeds" ${ctx.runtime?.executionMode === 'embeds' ? 'selected' : ''}>Painéis embutidos</option>
+                </select>
+                <button type="button" class="btn btn-ghost" data-action="open-provider-tabs" title="Abre as abas para você entrar na conta">${icon('external', 16)} Abrir abas</button>
                 <label class="sr-only" for="debate-mode">Modo de debate</label>
                 <select id="debate-mode" class="debate-mode" aria-label="Modo de debate">
                   ${DEBATE_MODES.map((mode) => html`<option value="${mode}">${DEBATE_MODE_LABELS[mode] ?? mode}</option>`)}
@@ -198,8 +204,41 @@ export function renderWorkspace(ctx) {
 
 function panelCard(ctx, provider, index) {  const { lastSession, workspace } = ctx;
   const answer = lastSession?.responses?.[provider.id];
-  const canFrame = IS_EXTENSION && provider.supportIframe;
+  const useTabs = IS_EXTENSION && ctx.runtime?.executionMode === 'tabs';
+  const canFrame = IS_EXTENSION && provider.supportIframe && !useTabs;
   const frameStatus = ctx.runtime?.frameStatus?.[provider.id];
+
+  if (useTabs) {
+    return html`<article class="panel" data-provider="${provider.id}" data-mode="tabs">
+      <div class="panel-top">
+        <span class="panel-index">${String(index + 1).padStart(2, '0')}</span>
+        ${answer ? badge('respondido', 'ok') : badge('aba orquestrada', 'info')}
+        <span class="frame-status ${frameStatus?.tone ?? ''}" data-frame-status="${provider.id}" role="status">
+          ${frameStatus?.label ?? 'aguardando envio'}
+        </span>
+        <button type="button" class="icon-btn icon-btn-sm" data-action="focus-tab" data-id="${provider.id}"
+          aria-label="Focar aba de ${provider.name}" title="Focar aba">${icon('external', 14)}</button>
+        <button type="button" class="icon-btn icon-btn-sm" data-action="remove-provider" data-id="${provider.id}"
+          aria-label="Remover ${provider.name}" title="Remover painel">${icon('x', 14)}</button>
+      </div>
+      <div class="panel-id compact">
+        ${avatar(provider, 'sm')}
+        <div>
+          <h3>${provider.name}</h3>
+          <span>${provider.company} · web</span>
+        </div>
+      </div>
+      <p class="panel-note">${answer ? answer.slice(0, 240) : 'A resposta chega da aba real, com a sua sessão do navegador.'}</p>
+      <div class="panel-foot">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="focus-tab" data-id="${provider.id}">
+          ${icon('external', 15)} Focar aba
+        </button>
+        <button type="button" class="btn btn-quiet btn-sm" data-action="capture" data-id="${provider.id}">
+          ${icon('edit', 15)} ${answer ? 'Editar resposta' : 'Registrar resposta'}
+        </button>
+      </div>
+    </article>`;
+  }
 
   if (canFrame) {
     return html`<article class="panel panel-frame" data-provider="${provider.id}" draggable="true">
@@ -209,6 +248,8 @@ function panelCard(ctx, provider, index) {  const { lastSession, workspace } = c
         <span class="frame-status ${frameStatus?.tone ?? ''}" data-frame-status="${provider.id}" role="status">
           ${frameStatus?.label ?? 'carregando…'}
         </span>
+        <button type="button" class="icon-btn icon-btn-sm" data-action="connect-provider" data-id="${provider.id}"
+          aria-label="Entrar na conta de ${provider.name}" title="Entrar na conta (abre aba oficial)">${icon('external', 14)}</button>
         <button type="button" class="icon-btn icon-btn-sm" data-action="new-chat" data-id="${provider.id}"
           aria-label="Nova conversa em ${provider.name}" title="Nova conversa">${icon('plus', 14)}</button>
         <button type="button" class="icon-btn icon-btn-sm" data-action="reload-frame" data-id="${provider.id}"

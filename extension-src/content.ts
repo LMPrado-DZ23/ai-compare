@@ -1,11 +1,14 @@
 /**
- * Content script: roda dentro do iframe do provedor.
+ * Content script: roda na aba do provedor (modo abas) ou no iframe (modo painéis).
  *
- * Só age quando:
- * - está em um iframe (`window.top !== window.self`), e
- * - a mensagem vem da página da extensão (origem exata e `event.source` pai).
+ * Regras de segurança:
+ * - no iframe, só aceita `postMessage` da origem exata da extensão e do `window.parent`;
+ * - na aba, só aceita mensagem de runtime com `sender.id === chrome.runtime.id`,
+ *   enviada pelo service worker para uma aba que ELE registrou na missão;
+ * - sem missão, o script não faz nada (nenhum observador global, nenhum clique).
  *
- * Protocolo: DZ23_ASK → DZ23_STATUS (typed/sent/failed) → DZ23_ANSWER.
+ * Protocolo: DZ23_ASK → DZ23_STATUS (typed/sent/failed) → DZ23_ANSWER (iframe) e,
+ * no modo abas, a resposta volta pelo retorno de `sendMessage`.
  */
 import {
   adapterFor,
@@ -24,6 +27,9 @@ const PARENT_ORIGIN = `chrome-extension://${chrome.runtime.id}`;
 const INPUT_TIMEOUT_MS = 8000;
 const ANSWER_TIMEOUT_MS = 120000;
 const POLL_MS = 700;
+
+type Result = { ok: true; text: string } | { ok: false; reason: string };
+type StatusSink = (state: 'typed' | 'sent', reason?: string) => void;
 
 function post(message: unknown): void {
   window.parent.postMessage(message, PARENT_ORIGIN);
@@ -63,78 +69,92 @@ async function waitForAnswer(adapter: Adapter): Promise<string | null> {
   return previous;
 }
 
-async function handleAsk(id: string, provider: string, text: string, submit: boolean, selectors?: Adapter): Promise<void> {
-  const base = adapterForHost(location.host) ?? adapterFor(provider);
-  const adapter: Adapter = selectors ? { ...base, input: selectors.input, send: selectors.send, response: selectors.response } : base;
-
+/**
+ * Ciclo comum: fecha overlays, checa login/limite, digita, envia e lê.
+ * Retorna o texto ou o motivo da falha — quem chama decide como reportar.
+ */
+async function runAsk(adapter: Adapter, text: string, submit: boolean, onStatus: StatusSink): Promise<Result> {
   dismissOverlays(adapter);
   dismissConsent();
-  if (needsLogin(adapter)) {
-    post(statusMessage(id, 'failed', 'precisa de login nesta IA'));
-    return;
-  }
-  if (hitLimit(adapter)) {
-    post(statusMessage(id, 'failed', 'limite de uso ou captcha; use o envio manual'));
-    return;
-  }
+  if (needsLogin(adapter)) return { ok: false, reason: 'precisa de login nesta IA' };
+  if (hitLimit(adapter)) return { ok: false, reason: 'limite de uso ou captcha; use o envio manual' };
 
   const input = await waitForInput(adapter);
-  if (!input) {
-    post(statusMessage(id, 'failed', 'campo de mensagem não encontrado'));
-    return;
-  }
-  if (!setFieldText(input, text)) {
-    post(statusMessage(id, 'failed', 'campo não aceitou o texto'));
-    return;
-  }
-  post(statusMessage(id, 'typed'));
+  if (!input) return { ok: false, reason: 'campo de mensagem não encontrado' };
+  if (!setFieldText(input, text)) return { ok: false, reason: 'campo não aceitou o texto' };
+  onStatus('typed');
 
-  if (!submit) return;
+  if (!submit) return { ok: false, reason: 'texto digitado sem envio' };
   const send = findElement(document, adapter.send);
-  if (!send) {
-    post(statusMessage(id, 'failed', 'botão de enviar não encontrado'));
-    return;
-  }
+  if (!send) return { ok: false, reason: 'botão de enviar não encontrado' };
   if (send.hasAttribute('disabled') || send.getAttribute('aria-disabled') === 'true') {
-    post(statusMessage(id, 'failed', 'botão de envio indisponível; verifique o chat'));
-    return;
+    return { ok: false, reason: 'botão de envio indisponível; verifique o chat' };
   }
   send.click();
-  post(statusMessage(id, 'sent'));
+  onStatus('sent');
 
   const answer = await waitForAnswer(adapter);
-  if (answer) {
-    post(answerMessage(id, answer));
-  } else {
-    post(statusMessage(id, 'failed', 'resposta não apareceu dentro do tempo'));
-  }
+  if (!answer || !answer.trim()) return { ok: false, reason: 'resposta não apareceu dentro do tempo' };
+  return { ok: true, text: answer.trim() };
+}
+
+/** Caminho do iframe: reporta por postMessage para a página da extensão. */
+async function handleFrameAsk(id: string, provider: string, text: string, submit: boolean, selectors?: Adapter): Promise<void> {
+  const base = adapterForHost(location.host) ?? adapterFor(provider);
+  const adapter: Adapter = selectors ? { ...base, input: selectors.input, send: selectors.send, response: selectors.response } : base;
+  const result = await runAsk(adapter, text, submit, (state) => post(statusMessage(id, state)));
+  if (result.ok) post(answerMessage(id, result.text));
+  else post(statusMessage(id, 'failed', result.reason));
 }
 
 function main(): void {
-  if (window.top === window.self) return; // nunca na aba principal do site
+  const isTop = window.top === window.self;
 
-  window.addEventListener('message', (event: MessageEvent) => {
-    if (event.origin !== PARENT_ORIGIN) return;
-    if (event.source !== window.parent) return;
-    const ask = parseAsk(event.data);
-    if (!ask) return;
-    const selectors: Adapter | undefined = ask.selectors
-      ? {
-          ...(adapterForHost(location.host) ?? adapterFor(ask.provider)),
-          input: ask.selectors.input,
-          send: ask.selectors.send,
-          response: ask.selectors.answer,
-        }
-      : undefined;
-    void handleAsk(ask.id, ask.provider, ask.text, ask.submit, selectors);
+  if (!isTop) {
+    window.addEventListener('message', (event: MessageEvent) => {
+      if (event.origin !== PARENT_ORIGIN) return;
+      if (event.source !== window.parent) return;
+      const ask = parseAsk(event.data);
+      if (!ask) return;
+      const selectors: Adapter | undefined = ask.selectors
+        ? {
+            ...(adapterForHost(location.host) ?? adapterFor(ask.provider)),
+            input: ask.selectors.input,
+            send: ask.selectors.send,
+            response: ask.selectors.answer,
+          }
+        : undefined;
+      void handleFrameAsk(ask.id, ask.provider, ask.text, ask.submit, selectors);
+    });
+    post(readyMessage(location.host));
+    setTimeout(() => dismissConsent(), 1800);
+    return;
+  }
+
+  // Aba orquestrada: só o service worker da própria extensão fala aqui.
+  chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+    if (sender.id !== chrome.runtime.id) return false;
+    if (typeof message !== 'object' || message === null) return false;
+    const data = message as Record<string, unknown>;
+    if (typeof data.missionId !== 'string' || typeof data.providerId !== 'string') return false;
+    const adapter = adapterForHost(location.host) ?? adapterFor(data.providerId);
+    if (data.type === 'DZ23_TAB_PROBE') {
+      sendResponse({
+        ok: true,
+        hasInput: findElement(document, adapter.input) !== null,
+        needsLogin: needsLogin(adapter),
+        limit: hitLimit(adapter),
+        host: location.host,
+      });
+      return false;
+    }
+    if (data.type !== 'DZ23_TAB_ASK') return false;
+    if (typeof data.text !== 'string' || data.text.length > 20000) return false;
+    void runAsk(adapter, data.text, data.submit !== false, () => undefined).then(sendResponse, (error: unknown) =>
+      sendResponse({ ok: false, reason: String(error) }),
+    );
+    return true;
   });
-
-  post(readyMessage(location.host));
-
-  // Fecha banners de consentimento cedo, para não cobrirem o chat na captura.
-  setTimeout(() => {
-    dismissConsent();
-  }, 1800);
 }
 
 main();

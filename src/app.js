@@ -46,6 +46,7 @@ import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js'
 import { runDebate } from './core/orchestrator.js';
 import { createCheckpoint, parseCheckpoint, conflicts, resolveConflict } from './core/checkpoint.js';
 import { serializeCustomProviders, parseCatalog, mergeCatalog } from './core/catalog.js';
+import { CONNECTION_STATES, classifyProbe, connectionLabel, connectionRecord, connectionsSummary, operationalIds } from './core/connections.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -84,6 +85,13 @@ const runtime = {
   runs: {},
   frameStatus: {},
   pendingAsks: new Map(),
+  /** 'tabs' = abas orquestradas (sessão real, padrão na extensão) | 'embeds' = painéis embutidos. */
+  executionMode: 'embeds',
+  missionId: '',
+  /** @type {Map<string, number>} providerId para tabId devolvido pelo service worker */
+  missionTabs: new Map(),
+  /** @type {Record<string, {state: string, detail: string, checkedAt: number, source: string}>} */
+  connections: {},
   /** @type {string[]} */
   extraRequirements: [],
   /** @type {Array<{name: string, text: string, chars: number}>} */
@@ -142,10 +150,26 @@ export async function boot() {
   }
 
   if (IS_EXTENSION) await enableFrameRules();
+  try {
+    const storedMode = localStorage.getItem(EXECUTION_KEY);
+    runtime.executionMode = storedMode === 'tabs' ? 'tabs' : 'embeds';
+  } catch {
+    runtime.executionMode = 'embeds';
+  }
   mountShell();
   routeFromLocation({ replace: true });
   bindEvents();
   if (IS_EXTENSION) setupExtensionBridge();
+  try {
+    const savedConnections = await getItem(CONNECTIONS_KEY);
+    if (savedConnections && typeof savedConnections === 'object') runtime.connections = savedConnections;
+  } catch {
+    /* segue sem histórico de conexões */
+  }
+  if (IS_EXTENSION) {
+    const bootWorkspace = currentWorkspace(store.getState());
+    void checkConnections(bootWorkspace?.providerIds ?? [], { silent: true }).catch(() => undefined);
+  }
 
   store.subscribe((next, reason) => {
     const workspace = currentWorkspace(next);
@@ -322,9 +346,10 @@ function mountShell() {
     document.getElementById('app'),
     html`<div class="shell">
       <aside class="rail" id="rail" aria-label="Navegação principal">
-        <a class="brand" href="${navHref('workspace')}" data-nav="workspace" aria-label="DZ23 AI Compare — início">
+        <a class="brand" href="${navHref('workspace')}" data-nav="workspace">
           <span class="brand-mark" aria-hidden="true">D<span class="brand-dot"></span></span>
           <span class="brand-text">DZ23<em>AI COMPARE</em></span>
+          <span class="sr-only">— página inicial</span>
         </a>
         <nav class="rail-nav">
           ${NAV.map(
@@ -750,6 +775,10 @@ async function enableFrameRules() {
 }
 
 function setupExtensionBridge() {
+  document.addEventListener('change', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLSelectElement && target.id === 'execution-mode') setExecutionMode(target.value);
+  });
   window.addEventListener('message', (event) => {
     const data = event.data;
     if (!data || typeof data.type !== 'string' || !data.type.startsWith('DZ23_')) return;
@@ -938,6 +967,31 @@ function askPanels() {
     return;
   }
   const frames = [...document.querySelectorAll('iframe[data-frame]')];
+  if (runtime.executionMode === 'tabs' && IS_EXTENSION) {
+    const providers = currentWorkspace(store.getState()).providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean);
+    if (!providers.length) {
+      toast('Nenhuma IA no workspace.', 'info');
+      return;
+    }
+    ensureSessionForPrompt(text);
+    void openMissionTabs(providers).then(async () => {
+      for (const provider of providers) {
+        setFrameStatus(provider.id, 'enviando na aba.', 'info');
+        try {
+          const answer = await askTab(provider.id, text);
+          const workspaceNow = currentWorkspace(store.getState());
+          const session = ensureSessionForPrompt(text);
+          setResponseSilent(workspaceNow.id, session.id, provider.id, answer);
+          setFrameStatus(provider.id, 'resposta capturada', 'ok');
+          markPanelAnswered(provider.id);
+        } catch (error) {
+          setFrameStatus(provider.id, `falhou: ${String(error?.message ?? error).slice(0, 60)}`, 'error');
+        }
+      }
+      toast('Prompt enviado para as abas orquestradas.');
+    });
+    return;
+  }
   if (!frames.length) {
     toast('Nenhum painel embutido neste workspace.', 'info');
     return;
@@ -1001,8 +1055,167 @@ function askPanel(providerId, text) {
   });
 }
 
-async function startDebate(goalOverride) {
-  if (runtime.debateRunning) {
+const EXECUTION_KEY = 'dz23-execution-mode';
+
+/** Abas orquestradas (padrão na extensão) ou painéis embutidos (opcional). */
+export function currentExecutionMode() {
+  return runtime.executionMode;
+}
+
+function setExecutionMode(mode) {
+  runtime.executionMode = mode === 'tabs' ? 'tabs' : 'embeds';
+  try {
+    localStorage.setItem(EXECUTION_KEY, runtime.executionMode);
+  } catch {
+    /* sem storage persistente: vale só nesta sessão */
+  }
+  renderView();
+}
+
+function ensureMissionId() {
+  if (!runtime.missionId) runtime.missionId = `m-${globalThis.crypto.randomUUID()}`;
+  return runtime.missionId;
+}
+
+/** Abre uma aba real por participante (sessão normal do navegador) e registra no service worker. */
+async function openMissionTabs(providers, { focus = false } = {}) {
+  if (!IS_EXTENSION || !providers.length) return runtime.missionTabs;
+  const missionId = ensureMissionId();
+  for (const provider of providers) {
+    try {
+      const reply = await chrome.runtime.sendMessage({
+        type: 'DZ23_OPEN_TAB',
+        missionId,
+        providerId: provider.id,
+        url: provider.url,
+        focus: focus && !runtime.missionTabs.has(provider.id),
+      });
+      if (reply?.ok && typeof reply.tabId === 'number') runtime.missionTabs.set(provider.id, reply.tabId);
+    } catch {
+      /* provedor sem permissão de host: a falha aparece no painel */
+    }
+  }
+  return runtime.missionTabs;
+}
+
+async function focusMissionTab(providerId) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider || !IS_EXTENSION) return;
+  if (!runtime.missionTabs.has(providerId)) await openMissionTabs([provider], { focus: true });
+  const missionId = ensureMissionId();
+  await chrome.runtime.sendMessage({ type: 'DZ23_FOCUS_TAB', missionId, providerId }).catch(() => undefined);
+}
+
+/** Envia o prompt para a aba registrada e espera o texto final. */
+async function askTab(providerId, text) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider) throw new Error(`provedor ${providerId} desconhecido`);
+  const missionId = ensureMissionId();
+  if (!runtime.missionTabs.has(providerId)) await openMissionTabs([provider]);
+  const reply = await chrome.runtime.sendMessage({ type: 'DZ23_TAB_ASK', missionId, providerId, text });
+  if (!reply?.ok) throw new Error(reply?.reason ?? `falha em ${provider.name}`);
+  return String(reply.text ?? '');
+}
+
+/** Transporte único: aba orquestrada quando disponível, senão painel embutido. */
+function askProvider(providerId, text) {
+  if (runtime.executionMode === 'tabs' && IS_EXTENSION) return askTab(providerId, text);
+  return askPanel(providerId, text);
+}
+
+/** Pré-checagem por aba: campo presente, login pendente ou limite. */
+const CONNECTIONS_KEY = 'connections';
+
+async function persistConnections() {
+  if (!IS_EXTENSION) return;
+  await setItem(CONNECTIONS_KEY, runtime.connections).catch(() => undefined);
+}
+
+async function probeProvider(providerId) {
+  const missionId = ensureMissionId();
+  return chrome.runtime.sendMessage({ type: 'DZ23_TAB_PROBE', missionId, providerId }).catch(() => null);
+}
+
+/**
+ * Verifica sessões reais nas abas: abre (ou reaproveita) uma aba por provedor,
+ * pergunta ao content script e classifica. Nunca trata iframe como sessao.
+ */
+async function checkConnections(providerIds, { focus = false, silent = false } = {}) {
+  if (!IS_EXTENSION) return {};
+  const providers = providerIds.map((providerId) => providerById(store.getState(), providerId)).filter(Boolean);
+  if (!providers.length) return {};
+  await openMissionTabs(providers, { focus });
+  const results = {};
+  for (const provider of providers) {
+    const previous = runtime.connections[provider.id]?.state;
+    runtime.connections[provider.id] = {
+      state: 'checking',
+      detail: 'verificando a aba',
+      checkedAt: runtime.connections[provider.id]?.checkedAt ?? 0,
+      source: 'probe',
+    };
+    if (!silent) renderView();
+    const probe = await probeProvider(provider.id);
+    const classified = classifyProbe(probe, provider, previous);
+    runtime.connections[provider.id] = connectionRecord(classified, Date.now());
+    results[provider.id] = runtime.connections[provider.id];
+    setFrameStatus(provider.id, connectionLabel(runtime.connections[provider.id]), CONNECTION_STATES[classified.state]?.tone ?? '');
+  }
+  await persistConnections();
+  renderView();
+  if (!silent) {
+    const operational = providers.filter((provider) => CONNECTION_STATES[runtime.connections[provider.id]?.state]?.operational).length;
+    toast(`Conexões verificadas: ${operational} de ${providers.length} operacionais.`);
+  }
+  return results;
+}
+
+/** Conectar = abrir a aba oficial focada e verificar de novo ate autenticar. */
+async function connectProvider(providerId) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider || !IS_EXTENSION) return;
+  await openMissionTabs([provider], { focus: true });
+  toast(`Conclua o login de ${provider.name} na aba aberta. A verificação é automática.`);
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const results = await checkConnections([providerId], { silent: true });
+    if (CONNECTION_STATES[results?.[providerId]?.state]?.operational) {
+      toast(`${provider.name} conectado.`);
+      const frame = document.querySelector(`iframe[data-frame="${providerId}"]`);
+      if (frame) {
+        frame.src = provider.url;
+        setFrameStatus(providerId, 'recarregando com a sessão…', 'info');
+        armFrameTimeout(providerId);
+      }
+      return;
+    }
+  }
+  toast(`${provider.name}: login não concluído a tempo.`, 'error');
+}
+
+async function preflightTabs(participants) {
+  const ready = [];
+  const problems = [];
+  for (const provider of participants) {
+    const previous = runtime.connections[provider.id]?.state;
+    const probe = await probeProvider(provider.id);
+    const classified = classifyProbe(probe, provider, previous);
+    runtime.connections[provider.id] = connectionRecord(classified, Date.now());
+    setFrameStatus(
+      provider.id,
+      connectionLabel(runtime.connections[provider.id]),
+      CONNECTION_STATES[classified.state]?.tone ?? '',
+    );
+    if (CONNECTION_STATES[classified.state]?.operational) ready.push(provider);
+    else problems.push(`${provider.name}: ${CONNECTION_STATES[classified.state]?.label ?? classified.state}`);
+  }
+  await persistConnections();
+  if (problems.length && ready.length >= 2) toast(`Fora desta missão: ${problems.join(' / ')}`, 'info');
+  if (ready.length < 2) toast(`Conecte as IAs em Minhas conexões: ${problems.join(' / ')}`, 'error');
+  return ready;
+}
+
+async function startDebate(goalOverride) {  if (runtime.debateRunning) {
     toast('Já existe um debate em andamento.', 'info');
     return;
   }
@@ -1014,14 +1227,20 @@ async function startDebate(goalOverride) {
     toast('Escreva o objetivo do debate no prompt.', 'error');
     return;
   }
-  const frames = [...document.querySelectorAll('iframe[data-frame]')];
-  if (frames.length < 2) {
-    toast('O debate precisa de ao menos 2 painéis embutidos.', 'error');
+  const mode = document.getElementById('debate-mode')?.value || 'consensus';
+  const useTabs = runtime.executionMode === 'tabs' && IS_EXTENSION;
+  const participants = useTabs
+    ? workspace.providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean)
+    : [...document.querySelectorAll('iframe[data-frame]')].map((frame) => providerById(store.getState(), frame.dataset.frame)).filter(Boolean);
+  if (participants.length < 2) {
+    toast(useTabs ? 'O debate precisa de ao menos 2 IAs no workspace.' : 'O debate precisa de ao menos 2 painéis embutidos.', 'error');
     return;
   }
-  const mode = document.getElementById('debate-mode')?.value || 'consensus';
-  const team = frames.map((frame, index) => ({
-    id: frame.dataset.frame,
+  if (useTabs) await openMissionTabs(participants);
+  const active = useTabs ? await preflightTabs(participants) : participants;
+  if (active.length < 2) return;
+  const team = active.map((provider, index) => ({
+    id: provider.id,
     role: ROLES[Math.min(index + 1, ROLES.length - 1)],
     modality: 'web',
   }));
@@ -1044,7 +1263,7 @@ async function startDebate(goalOverride) {
       goal,
       team,
       mode,
-      transport: ({ agentId, prompt }) => askPanel(agentId, applyRequirements(prompt, runtime.extraRequirements)),
+      transport: ({ agentId, prompt }) => askProvider(agentId, applyRequirements(prompt, runtime.extraRequirements)),
       onAgentFailure: makeFallbackHandler(team, fallbackOf),
       onEvent: (event) => {
         updateDebateUI(event);
@@ -1270,7 +1489,7 @@ function updateDebateUI(event) {
     }
   }
   if (trail) {
-    const history = (debate.history ?? []).map((entry) => `r${entry.round}/${entry.stage}`).join(' → ');
+    const history = (debate.history ?? []).map((entry) => `r${entry.round}/${entry.stage}`).join(' · ');
     trail.textContent = `${debate.synthesis ?? ''}${history ? `\n\nEtapas: ${history}` : ''}`;
   }
   const chat = document.getElementById('debate-chat');
@@ -1333,7 +1552,7 @@ async function continueDebate(checkpoint) {
       synthesizerId: checkpoint.debate.synthesizerId,
       debate: checkpoint.debate,
       checkpoint,
-      transport: ({ agentId, prompt }) => askPanel(agentId, applyRequirements(prompt, runtime.extraRequirements)),
+      transport: ({ agentId, prompt }) => askProvider(agentId, applyRequirements(prompt, runtime.extraRequirements)),
       onAgentFailure: makeFallbackHandler(checkpoint.debate.team, resumeFallback),
       onEvent: (event) => {
         updateDebateUI(event);
@@ -1735,6 +1954,43 @@ async function handleAction(action, element, event) {
         return;
       }
 
+      case 'check-connections': {
+        if (!IS_EXTENSION) {
+          toast('A verificação de sessões só roda na extensão.', 'info');
+          return;
+        }
+        await checkConnections(currentWorkspace(store.getState()).providerIds);
+        return;
+      }
+
+      case 'check-connection': {
+        if (!IS_EXTENSION) return;
+        await checkConnections([id]);
+        return;
+      }
+
+      case 'connect-provider': {
+        if (!IS_EXTENSION) return;
+        void connectProvider(id);
+        return;
+      }
+
+      case 'open-provider-tabs': {
+        if (!IS_EXTENSION) return;
+        const providers = currentWorkspace(store.getState()).providerIds.map((providerId) => providerById(store.getState(), providerId)).filter(Boolean);
+        if (!providers.length) {
+          toast('Nenhuma IA no workspace.', 'info');
+          return;
+        }
+        await openMissionTabs(providers, { focus: true });
+        toast(`Abas abertas: ${providers.map((provider) => provider.name).join(', ')}. Entre na conta de cada uma e inicie o debate.`);
+        return;
+      }
+
+      case 'focus-tab':
+        await focusMissionTab(id);
+        return;
+
       case 'new-chat': {
         const frame = document.querySelector(`iframe[data-frame="${id}"]`);
         const provider = providerById(store.getState(), id);
@@ -2000,7 +2256,7 @@ async function handleAction(action, element, event) {
           return;
         }
         try {
-          const answer = await askPanel(agentId, applyRequirements(question, runtime.extraRequirements));
+          const answer = await askProvider(agentId, applyRequirements(question, runtime.extraRequirements));
           appendChatEntry({ key: `ask-q-${Date.now()}`, who: 'Você', label: agentId, body: question });
           appendChatEntry({ key: `ask-a-${Date.now()}`, who: agentId, label: 'Resposta avulsa', body: String(answer) });
           document.getElementById('ask-text').value = '';
@@ -2225,7 +2481,7 @@ function openWorkspaceModal(workspace) {
 
 async function deleteWorkspace(workspace) {
   const confirmed = await confirmDialog({
-    title: `Excluir “${workspace.name}”?`,
+    title: `Excluir “${workspace.name}”`,
     body: 'As rodadas e respostas deste workspace serão removidas deste navegador.',
     confirmLabel: 'Excluir workspace',
     danger: true,
