@@ -80,8 +80,8 @@ function render() {
           promptField.focus();
           return;
         }
-        frame.contentWindow?.postMessage({ source: 'dz23-panel', type: 'fill', text, submit: false }, '*');
-        status.textContent = 'enviando prompt…';
+        frame.contentWindow?.postMessage({ source: 'dz23-panel', type: 'fill', text, submit: true }, new URL(provider.url).origin);
+        status.textContent = 'envio solicitado…';
       });
 
       const external = document.createElement('button');
@@ -119,24 +119,24 @@ function fillAll() {
   for (const [id, entry] of state.frames) {
     const win = entry.frame.contentWindow;
     if (!win) continue;
-    win.postMessage({ source: 'dz23-panel', type: 'fill', text, submit: false }, '*');
-    entry.status.textContent = 'enviando prompt…';
+    win.postMessage({ source: 'dz23-panel', type: 'fill', text, submit: true }, new URL(state.sites.find((p) => p.id === id).url).origin);
+    entry.status.textContent = 'envio solicitado…';
     sent += 1;
   }
-  setStatus(`Prompt enviado para ${sent} painel(is).`, 'ok');
+  setStatus(`Envio solicitado a ${sent} painel(is); aguarde a confirmação individual.`, '');
 }
 
 window.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.source !== 'dz23-inject') return;
   for (const [, entry] of state.frames) {
-    if (entry.frame.contentWindow === event.source) {
+    if (entry.frame.contentWindow === event.source && event.origin === new URL(entry.frame.src).origin) {
       if (data.type === 'ready') {
         entry.status.textContent = 'pronto';
         entry.status.className = 'panel-status ok';
       } else if (data.type === 'status') {
         const ok = Boolean(data.detail?.ok);
-        entry.status.textContent = ok ? 'prompt preenchido' : `manual: ${data.detail?.reason ?? 'falhou'}`;
+        entry.status.textContent = ok ? (data.detail?.submitted ? 'envio acionado' : 'prompt preenchido') : `manual: ${data.detail?.reason ?? 'falhou'}`;
         entry.status.className = `panel-status ${ok ? 'ok' : 'error'}`;
       }
       break;
