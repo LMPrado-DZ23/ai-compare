@@ -1210,7 +1210,7 @@ function populateSubstitute(debate) {
   if (button) button.disabled = !allowed;
   const askAgent = document.getElementById('ask-agent');
   if (askAgent) {
-    askAgent.replaceChildren(...(debate?.team ?? []).map((member) => new Option(`${member.id} · ${member.role}`, member.id)));
+    askAgent.replaceChildren(...(debate?.status === 'RUNNING' ? (debate.team ?? []).map((member) => new Option(`${member.id} · ${member.role}`, member.id)) : []));
     askAgent.disabled = debate?.status !== 'RUNNING';
   }
   const askText = document.getElementById('ask-text');
