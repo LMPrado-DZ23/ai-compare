@@ -34,7 +34,14 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/)(?!assets/)(?!src/)(?!.*\\.).*)", "destination": "/index.html" }
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/workspace", "destination": "/index.html" },
+    { "source": "/compare", "destination": "/index.html" },
+    { "source": "/consensus", "destination": "/index.html" },
+    { "source": "/history", "destination": "/index.html" },
+    { "source": "/directory", "destination": "/index.html" },
+    { "source": "/library", "destination": "/index.html" },
+    { "source": "/settings", "destination": "/index.html" }
   ],
   "functions": {
     "api/gateway.js": { "maxDuration": 60 }

@@ -4,7 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gatewayResponse, healthResponse } from '../server/edge.js';
-import { cspFromHeaders, headersFile, REDIRECTS_FILE } from '../scripts/platform-files.mjs';
+import { cspFromHeaders, headersFile, normalizeBase, redirectsFile, REDIRECTS_FILE } from '../scripts/platform-files.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFile(join(root, file), 'utf8');
@@ -39,6 +39,21 @@ test('_headers gerado espelha a CSP e os headers da Vercel', () => {
 
 test('_redirects faz fallback de SPA', () => {
   assert.equal(REDIRECTS_FILE, '/* /index.html 200\n');
+});
+
+test('hospedagem em subpasta prefixa headers e redirects', () => {
+  assert.equal(normalizeBase('ai-compare'), '/ai-compare/');
+  assert.equal(normalizeBase('/ai-compare/'), '/ai-compare/');
+  assert.equal(normalizeBase('/'), '/');
+  assert.equal(normalizeBase(''), '/');
+
+  const headers = headersFile(vercel, '/ai-compare/');
+  assert.ok(headers.includes('/ai-compare/*'));
+  assert.ok(headers.includes('/ai-compare/assets/*'));
+  assert.ok(headers.includes('/ai-compare/src/*'));
+  assert.ok(!headers.includes('\n/*\n'));
+
+  assert.equal(redirectsFile('/ai-compare/'), '/ai-compare/* /ai-compare/index.html 200\n');
 });
 
 test('netlify.toml publica dist e mapeia a API antes do SPA', async () => {

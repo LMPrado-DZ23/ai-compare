@@ -8,11 +8,10 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFile(join(root, file), 'utf8');
 const vercel = JSON.parse(await read('vercel.json'));
 
-function matchesRewrite(path) {
-  const rewrite = vercel.rewrites?.[0];
-  if (!rewrite) return false;
-  const pattern = new RegExp(`^${rewrite.source}$`);
-  return pattern.test(path);
+const ROUTES = ['/', '/workspace', '/compare', '/consensus', '/history', '/directory', '/library', '/settings'];
+
+function rewriteFor(path) {
+  return (vercel.rewrites ?? []).find((rewrite) => rewrite.source === path);
 }
 
 test('vercel.json aponta para o build estático correto', () => {
@@ -23,25 +22,20 @@ test('vercel.json aponta para o build estático correto', () => {
   assert.equal(vercel.trailingSlash, false);
 });
 
-test('SPA: rotas do app caem no index.html', () => {
-  for (const route of ['/', '/workspace', '/compare', '/consensus', '/history', '/directory', '/library', '/settings']) {
-    assert.equal(matchesRewrite(route), true, `rota ${route} não reescreve`);
+test('cada rota do app tem rewrite explícito para index.html', () => {
+  for (const route of ROUTES) {
+    const rewrite = rewriteFor(route);
+    assert.ok(rewrite, `rota ${route} sem rewrite`);
+    assert.equal(rewrite.destination, '/index.html');
   }
+  assert.equal((vercel.rewrites ?? []).length, ROUTES.length);
 });
 
-test('API, assets e arquivos com extensão não são reescritos', () => {
-  for (const path of [
-    '/api/gateway',
-    '/api/health',
-    '/assets/app.css',
-    '/assets/icon-192.png',
-    '/src/main.js',
-    '/favicon.svg',
-    '/manifest.webmanifest',
-    '/sw.js',
-    '/robots.txt',
-  ]) {
-    assert.equal(matchesRewrite(path), false, `${path} não deveria reescrever`);
+test('API e assets não entram no fallback de SPA', () => {
+  for (const rewrite of vercel.rewrites ?? []) {
+    assert.ok(!rewrite.source.startsWith('/api'), `${rewrite.source} não deveria reescrever`);
+    assert.ok(!rewrite.source.startsWith('/assets'), `${rewrite.source} não deveria reescrever`);
+    assert.ok(!/\.\w+$/.test(rewrite.source), `${rewrite.source} parece arquivo`);
   }
 });
 
@@ -83,20 +77,22 @@ test('headers de segurança presentes e coerentes com o app', () => {
 test('ícones do manifest existem como PNG', async () => {
   const manifest = JSON.parse(await read('manifest.webmanifest'));
   for (const icon of manifest.icons) {
-    const path = join(root, icon.src.replace(/^\//, ''));
+    const path = join(root, icon.src.replace(/^\.?\//, ''));
     const info = await stat(path);
     assert.ok(info.size > 500, `${icon.src} pequeno demais`);
     assert.match(icon.sizes, /^\d+x\d+$/);
   }
-  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
   assert.equal(manifest.lang, 'pt-BR');
 });
 
 test('arquivos referenciados pelo HTML existem', async () => {
   const index = await read('index.html');
-  for (const file of ['/assets/app.css', '/src/main.js', '/favicon.svg', '/manifest.webmanifest']) {
+  assert.ok(index.includes('<base href="/" />'), 'index.html precisa da tag base para o build de subpasta');
+  for (const file of ['assets/app.css', 'src/main.js', 'favicon.svg', 'manifest.webmanifest']) {
     assert.ok(index.includes(file), `index.html não referencia ${file}`);
-    await stat(join(root, file.replace(/^\//, '')));
+    await stat(join(root, file));
   }
 });
 

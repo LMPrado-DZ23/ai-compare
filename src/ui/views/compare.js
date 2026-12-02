@@ -2,6 +2,7 @@ import { html } from '../../lib/dom.js';
 import { icon } from '../../lib/icons.js';
 import { formatDateTime, number, wordCount } from '../../lib/format.js';
 import { answeredCount, providerById, sessionOf } from '../context.js';
+import { navHref } from '../../lib/paths.js';
 import { avatar, badge, emptyState, progressBar } from '../components.js';
 
 export function renderCompare(ctx) {
@@ -22,7 +23,7 @@ export function renderCompare(ctx) {
         iconName: 'columns',
         title: 'Sua primeira comparação começa aqui',
         body: 'Crie uma rodada no workspace, registre as respostas e volte para comparar.',
-        action: html`<a class="btn btn-primary" href="/workspace" data-nav="workspace">${icon('arrow', 16)} Ir para o workspace</a>`,
+        action: html`<a class="btn btn-primary" href="${navHref('workspace')}" data-nav="workspace">${icon('arrow', 16)} Ir para o workspace</a>`,
       })}
     </section>`;
   }

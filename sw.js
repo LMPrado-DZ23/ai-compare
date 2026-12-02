@@ -1,6 +1,13 @@
 /* Service worker do DZ23 AI Compare: shell offline, sem cache de dados. */
-const VERSION = 'dz23-v3-1';
-const SHELL = ['/', '/index.html', '/assets/app.css', '/manifest.webmanifest', '/favicon.svg'];
+const VERSION = 'dz23-v3-2';
+const SCOPE = self.registration.scope;
+const SHELL = [
+  SCOPE,
+  `${SCOPE}index.html`,
+  `${SCOPE}assets/app.css`,
+  `${SCOPE}manifest.webmanifest`,
+  `${SCOPE}favicon.svg`,
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,16 +33,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  if (!url.pathname.startsWith(SCOPE)) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
           const copy = response.clone();
-          caches.open(VERSION).then((cache) => cache.put('/', copy));
+          caches.open(VERSION).then((cache) => cache.put(request, copy));
           return response;
         })
-        .catch(() => caches.match('/index.html').then((cached) => cached ?? Response.error())),
+        .catch(() => caches.match(`${SCOPE}index.html`).then((cached) => cached ?? Response.error())),
     );
     return;
   }

@@ -13,8 +13,12 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authorized, catalog, generate, HttpError } from '../server/gateway.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+/** `SERVE_DIST=1` serve o build de `dist/` (necessário para testar subpasta). */
+const root = process.env.SERVE_DIST === '1' ? join(repoRoot, 'dist') : repoRoot;
 const port = Number(process.argv[2] ?? process.env.PORT ?? 4173);
+const rawBase = String(process.env.BASE_PATH ?? '').trim();
+const basePath = !rawBase || rawBase === '/' ? '' : `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -33,7 +37,7 @@ const MIME = {
 
 async function loadEnvFile() {
   try {
-    const content = await readFile(join(root, '.env.local'), 'utf8');
+    const content = await readFile(join(repoRoot, '.env.local'), 'utf8');
     for (const line of content.split('\n')) {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith('#')) continue;
@@ -142,11 +146,25 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // Simula hospedagem em subpasta (GitHub Pages de projeto).
+  if (basePath) {
+    if (url.pathname === '/' || url.pathname === basePath.slice(0, -1)) {
+      res.writeHead(302, { Location: basePath }).end();
+      return;
+    }
+    if (!url.pathname.startsWith(basePath)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Fora do caminho base');
+      return;
+    }
+    await serveStatic(res, url.pathname.slice(basePath.length - 1));
+    return;
+  }
+
   await serveStatic(res, url.pathname);
 });
 
 server.listen(port, () => {
   const configured = catalog(process.env).length;
-  console.log(`DZ23 AI Compare — http://localhost:${port}`);
+  console.log(`DZ23 AI Compare — http://localhost:${port}${basePath || '/'}`);
   console.log(`Gateway: ${configured ? `${configured} provedor(es) configurado(s)` : 'sem provedores (modo assistido)'}`);
 });

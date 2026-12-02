@@ -1,6 +1,7 @@
 import { html } from '../../lib/dom.js';
 import { icon } from '../../lib/icons.js';
 import { formatDateTime, number, truncate } from '../../lib/format.js';
+import { navHref } from '../../lib/paths.js';
 import { answeredCount, providerById, workspaceCounts } from '../context.js';
 import { avatar, badge, emptyState, statTile } from '../components.js';
 
@@ -84,7 +85,7 @@ export function renderWorkspace(ctx) {
                 <h2>Última rodada</h2>
                 <p>${formatDateTime(lastSession.createdAt)} · ${answeredCount(lastSession)} de ${providers.length} respostas</p>
               </div>
-              <a class="btn btn-quiet" href="/compare" data-nav="compare">${icon('columns', 16)} Abrir comparador</a>
+              <a class="btn btn-quiet" href="${navHref('compare')}" data-nav="compare">${icon('columns', 16)} Abrir comparador</a>
             </div>
             <blockquote class="last-prompt">${truncate(lastSession.prompt, 260)}</blockquote>
           </section>`

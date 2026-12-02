@@ -15,7 +15,7 @@ boot().catch((error) => {
 
 if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(() => {
       /* offline opcional: falhar aqui não afeta o app */
     });
   });

@@ -29,6 +29,7 @@ import { debounce, delegate, html, scrollTop, setHtml } from './lib/dom.js';
 import { icon } from './lib/icons.js';
 import { formatDateTime } from './lib/format.js';
 import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
+import { BASE, navHref } from './lib/paths.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -154,13 +155,13 @@ function mountShell() {
     document.getElementById('app'),
     html`<div class="shell">
       <aside class="rail" id="rail" aria-label="Navegação principal">
-        <a class="brand" href="/workspace" data-nav="workspace" aria-label="DZ23 AI Compare — início">
+        <a class="brand" href="${navHref('workspace')}" data-nav="workspace" aria-label="DZ23 AI Compare — início">
           <span class="brand-mark" aria-hidden="true">D<span class="brand-dot"></span></span>
           <span class="brand-text">DZ23<em>AI COMPARE</em></span>
         </a>
         <nav class="rail-nav">
           ${NAV.map(
-            ([view, iconName, label]) => html`<a class="rail-link" href="/${view}" data-nav="${view}" data-route="${view}" title="${label}">
+            ([view, iconName, label]) => html`<a class="rail-link" href="${navHref(view)}" data-nav="${view}" data-route="${view}" title="${label}">
               ${icon(iconName, 20)}<span>${label}</span>
             </a>`,
           )}
@@ -194,19 +195,22 @@ function mountShell() {
 }
 
 function routeFromLocation({ replace = false } = {}) {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  let path = window.location.pathname;
+  if (BASE && path.startsWith(BASE)) path = path.slice(BASE.length);
+  path = path.replace(/\/+$/, '') || '/';
   const view = path === '/' ? 'workspace' : path.slice(1);
   const target = ROUTES.includes(view) ? view : 'workspace';
   if (!ROUTES.includes(view) && !replace) {
-    window.history.replaceState({}, '', `/${target}`);
+    window.history.replaceState({}, '', navHref(target));
   }
   store.update((state) => ({ ...state, activeView: target }), 'route');
 }
 
 function navigate(view, { push = true } = {}) {
   if (!ROUTES.includes(view)) return;
-  if (push && window.location.pathname !== `/${view}`) {
-    window.history.pushState({}, '', `/${view}`);
+  const target = navHref(view);
+  if (push && window.location.pathname !== target) {
+    window.history.pushState({}, '', target);
   }
   runtime.search = '';
   closeRail();

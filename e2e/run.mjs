@@ -18,6 +18,9 @@ import { chromium } from 'playwright';
 
 const PORT = 4199;
 const BASE = `http://127.0.0.1:${PORT}`;
+const rawBase = String(process.env.BASE_PATH ?? '').trim();
+const basePath = !rawBase || rawBase === '/' ? '' : `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
+const APP = `${BASE}${basePath || '/'}`;
 const artifacts = fileURLToPath(new URL('./artifacts/', import.meta.url));
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -50,7 +53,7 @@ async function newPage(viewport = { width: 1440, height: 900 }) {
       errors.push(`console: ${message.text()}`);
     }
   });
-  await page.goto(`${BASE}/workspace`, { waitUntil: 'networkidle' });
+  await page.goto(`${APP}workspace`, { waitUntil: 'networkidle' });
   await page.waitForSelector('#main .view');
   return { context, page, errors };
 }
@@ -81,7 +84,12 @@ async function scenario(name, fn) {
 const server = spawn(process.execPath, ['scripts/serve.mjs', String(PORT)], {
   cwd: root,
   stdio: ['ignore', 'pipe', 'pipe'],
-  env: { ...process.env, DZ23_ACCESS_TOKEN: 'x'.repeat(40) },
+  env: {
+    ...process.env,
+    DZ23_ACCESS_TOKEN: 'x'.repeat(40),
+    BASE_PATH: basePath || '/',
+    SERVE_DIST: basePath ? '1' : '0',
+  },
 });
 let serverLog = '';
 server.stdout.on('data', (chunk) => (serverLog += chunk));

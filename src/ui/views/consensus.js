@@ -5,6 +5,7 @@ import { providerById } from '../context.js';
 import { avatar, badge, emptyState, progressBar } from '../components.js';
 import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
 import { CONSENSUS_MODES } from '../../data/policy.js';
+import { navHref } from '../../lib/paths.js';
 
 const STATUS_LABEL = {
   RUNNING: 'Em andamento',
@@ -51,7 +52,7 @@ function setupView(ctx) {
           iconName: 'users',
           title: 'Adicione pelo menos duas IAs',
           body: 'A missão precisa de dois participantes ou mais. Configure os painéis no workspace primeiro.',
-          action: html`<a class="btn btn-primary" href="/workspace" data-nav="workspace">${icon('arrow', 16)} Configurar workspace</a>`,
+          action: html`<a class="btn btn-primary" href="${navHref('workspace')}" data-nav="workspace">${icon('arrow', 16)} Configurar workspace</a>`,
         })
       : html`<form id="mission-form" class="form mission-form">
           <div class="field">
