@@ -526,6 +526,12 @@ try {
       };
     });
     assert.deepEqual(restored, { mode: 'manual', modality: 'api-local', model: 'sonnet', fallback });
+    await page.check('[name="team-mode"][value="all"]');
+    await page.waitForTimeout(400);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-nav="consensus"]');
+    await page.waitForFunction(() => document.querySelector('[name="team-mode"]:checked')?.value === 'all');
+    assert.equal(await page.locator('[name="team-mode"]:checked').inputValue(), 'all');
     assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
     await context.close();
   });

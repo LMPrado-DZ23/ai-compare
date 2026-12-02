@@ -1082,10 +1082,11 @@ async function hydrateTeamConfig() {
   if (!form) return;
   const workspace = currentWorkspace(store.getState());
   const config = await getItem(teamConfigKey(workspace.id)).catch(() => null);
-  if (!config || !Array.isArray(config.members) || !config.members.length) return;
+  if (!config) return;
   const radio = form.querySelector(`[name="team-mode"][value="${config.mode}"]`);
   if (radio) radio.checked = true;
   for (const panel of form.querySelectorAll('[data-team-panel]')) panel.hidden = panel.dataset.teamPanel !== config.mode;
+  if (!Array.isArray(config.members) || !config.members.length) return;
   const rows = [...form.querySelectorAll('[data-team-row]')];
   while (rows.length < config.members.length && rows.length < 64 && rows.length) {
     const clone = rows[rows.length - 1].cloneNode(true);
