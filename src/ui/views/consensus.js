@@ -7,6 +7,8 @@ import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../.
 import { CONSENSUS_MODES } from '../../data/policy.js';
 import { navHref } from '../../lib/paths.js';
 import { DEPARTMENTS, MODALITIES, PRIORITIES, suggestTeam } from '../../core/team.js';
+import { compatibilityFor } from '../../data/compatibility.js';
+import { authFor, isNoLogin } from '../../data/auth.js';
 
 const STATUS_LABEL = {
   RUNNING: 'Em andamento',
@@ -154,6 +156,20 @@ function setupView(ctx) {
                     <option value="">sem fallback</option>
                     ${candidates.filter((item) => item.id !== provider.id).map((item) => html`<option value="${item.id}">${item.name}</option>`)}
                   </select>
+                  ${(() => {
+                    const iframe = compatibilityFor(provider.id)?.iframe;
+                    const tone = iframe === 'verified' || authFor(provider.id) === 'local' ? 'ok' : iframe === 'unavailable' ? 'neutral' : 'info';
+                    const label = iframe === 'verified'
+                      ? 'iframe testado'
+                      : iframe === 'unavailable'
+                        ? 'somente aba'
+                        : authFor(provider.id) === 'local'
+                          ? 'local'
+                          : isNoLogin(provider.id)
+                            ? 'sem login (não testado)'
+                            : 'não testado';
+                    return html`<span class="team-status" data-tone="${tone}">${label}</span>`;
+                  })()}
                   <button type="button" class="icon-btn" data-action="team-remove" aria-label="Remover participante">×</button>
                 </div>`)}
               </div>

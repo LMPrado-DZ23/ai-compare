@@ -476,6 +476,8 @@ try {
     await page.check('[name="team-mode"][value="manual"]');
     await page.waitForSelector('[data-team-panel="manual"]:not([hidden])');
     const before = await page.locator('[data-team-row]').count();
+    assert.equal(await page.locator('[data-team-row] .team-status').count(), before);
+    assert.ok((await page.locator('[data-team-row] .team-status').first().innerText()).length > 0);
     await page.click('[data-action="team-add"]');
     assert.equal(await page.locator('[data-team-row]').count(), before + 1);
     await page.check('[name="team-mode"][value="all"]');
