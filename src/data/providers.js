@@ -297,6 +297,15 @@ const BASE_PROVIDERS = [
     initial: 'G',
     category: 'agents',
   },
+  {
+    id: 'dola',
+    name: 'Dola',
+    company: 'Dola',
+    url: 'https://www.dola.com/chat/',
+    color: '#f4b400',
+    initial: 'D',
+    category: 'chat',
+  },
 ];
 
 /**
@@ -345,6 +354,7 @@ const PROVIDER_FLAGS = {
   cursor: { supportIframe: false, blockedReason: 'site institucional, não é chat' },
   manus: { supportIframe: true, supportUrlQuery: false },
   genspark: { supportIframe: true, supportUrlQuery: false },
+  dola: { supportIframe: false, blockedReason: 'enquadramento ainda não testado' },
 };
 
 const DEFAULTS = { supportIframe: true, supportUrlQuery: false, enabled: true, hidden: false };
