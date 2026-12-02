@@ -37,6 +37,7 @@ for (const file of sourceFiles.filter((f) => /\.(m?js)$/.test(f))) {
   const matches = content.match(/\bstyle\s*=\s*["'`]/g);
   if (matches) problems.push(`${file}: ${matches.length} atributo(s) style= inline (bloqueado pela CSP).`);
   if (/\bstyle\s*=\s*`/.test(content)) problems.push(`${file}: template de atributo style inline.`);
+  if (/\.style\s*\./.test(content)) problems.push(`${file}: atribuição inline via .style (use classe CSS).`);
   if (/console\.log\(/.test(content)) problems.push(`${file}: console.log em código de produção.`);
   if (!content.endsWith('\n')) problems.push(`${file}: arquivo sem newline final.`);
 }

@@ -382,8 +382,6 @@ function bindEvents() {
     if (store.getState().settings.theme === 'system') applyDensity();
   });
 
-  document.getElementById('mission-form')?.addEventListener('submit', () => {});
-
   document.body.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
@@ -392,9 +390,6 @@ function bindEvents() {
       void createMissionFromForm(form);
     }
   });
-
-  delegate(document.body, 'click', '[data-action="toggle-rail"]', () => toggleRail());
-  delegate(document.body, 'click', '.rail-link[data-nav]', () => closeRail());
 }
 
 function isTypingTarget(target) {
@@ -439,6 +434,10 @@ async function handleAction(action, element, event) {
     switch (action) {
       case 'open-palette':
         openPalette();
+        return;
+
+      case 'toggle-rail':
+        toggleRail();
         return;
 
       case 'new-session-from-topbar':

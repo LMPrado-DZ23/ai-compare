@@ -211,6 +211,17 @@ svg.icon {
   transform: none;
 }
 
+/* Fallback de cópia para navegadores sem Clipboard API. */
+.clipboard-helper {
+  position: fixed;
+  top: -1000px;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .muted {
   color: var(--muted);
 }

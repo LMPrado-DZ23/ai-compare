@@ -69,12 +69,15 @@ test('headers de segurança presentes e coerentes com o app', () => {
   assert.ok(csp.includes("script-src 'self'"));
   assert.ok(!/script-src[^;]*unsafe-inline/.test(csp), 'script-src não pode permitir inline');
   assert.ok(!/script-src[^;]*unsafe-eval/.test(csp));
+  assert.ok(!/style-src[^;]*unsafe-inline/.test(csp), 'style-src não pode permitir inline');
   assert.ok(csp.includes("frame-ancestors 'none'"));
   assert.ok(csp.includes("object-src 'none'"));
   assert.ok(csp.includes("form-action 'self'"));
   assert.ok(csp.includes("connect-src 'self'"));
   assert.ok(csp.includes('https://openrouter.ai'));
   assert.ok(csp.includes('https://generativelanguage.googleapis.com'));
+  assert.ok(!csp.includes('127.0.0.1'), 'CSP não deve liberar localhost em produção');
+  assert.ok(!csp.includes('localhost'), 'CSP não deve liberar localhost em produção');
 });
 
 test('ícones do manifest existem como PNG', async () => {
