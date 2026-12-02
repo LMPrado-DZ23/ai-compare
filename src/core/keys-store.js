@@ -30,6 +30,21 @@ export function createKeyStore({ adapter, password } = {}) {
     async hasVault() {
       return hasStoredVault(adapter);
     },
+    /**
+     * Adiciona/substitui uma chave com a guarda anti-perda: se existe cofre e a
+     * sessão não está aberta, recusa em vez de regravar por cima.
+     */
+    async add(providerId, secret) {
+      if (typeof secret !== 'string' || !secret.trim()) throw new Error('Chave vazia.');
+      if (!secrets) {
+        if (await hasStoredVault(adapter)) throw new Error('Cofre trancado: desbloqueie antes de adicionar.');
+        secrets = {};
+      }
+      const next = { ...secrets, [providerId]: secret.trim() };
+      await saveVault(adapter, password, next);
+      secrets = next;
+      return Object.keys(secrets);
+    },
     get(providerId) {
       return secrets?.[providerId] ?? null;
     },

@@ -80,6 +80,23 @@ test('hasVault distingue cofre existente de vazio sem decifrar', async () => {
   assert.equal(await store.hasVault(), false);
 });
 
+test('add recusa sobrescrever cofre existente com senha errada (regressao)', async () => {
+  const adapter = memoryAdapter();
+  await createKeyStore({ adapter, password: PASSWORD }).save({ openrouter: 'sk-1' });
+  const wrong = createKeyStore({ adapter, password: 'outra-senha-123' });
+  await assert.rejects(() => wrong.add('openai', 'sk-2'), /trancado/);
+  const ok = createKeyStore({ adapter, password: PASSWORD });
+  assert.deepEqual(await ok.unlock(), ['openrouter']);
+  assert.equal(ok.get('openrouter'), 'sk-1');
+});
+
+test('add cria cofre novo quando nao existe e valida chave vazia', async () => {
+  const store = createKeyStore({ adapter: memoryAdapter(), password: PASSWORD });
+  assert.deepEqual(await store.add('groq', 'gsk-1'), ['groq']);
+  assert.equal(store.get('groq'), 'gsk-1');
+  await assert.rejects(() => store.add('groq', '   '), /vazia/);
+});
+
 test('valida adapter e segredos', async () => {
   assert.throws(() => createKeyStore({}), /Storage inválido/);
   const store = createKeyStore({ adapter: memoryAdapter(), password: PASSWORD });

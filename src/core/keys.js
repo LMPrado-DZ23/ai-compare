@@ -145,7 +145,11 @@ export async function loadVault(adapter, password) {
  */
 export async function hasVault(adapter) {
   if (!adapter || typeof adapter.get !== 'function') fail('Storage inválido.');
-  return Boolean(await adapter.get(STORAGE_KEY));
+  try {
+    return Boolean(parseVault(await adapter.get(STORAGE_KEY)));
+  } catch {
+    return false;
+  }
 }
 
 export async function deleteVault(adapter) {  if (!adapter) fail('Storage inválido.');
