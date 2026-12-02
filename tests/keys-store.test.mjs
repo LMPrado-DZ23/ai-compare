@@ -97,6 +97,18 @@ test('add cria cofre novo quando nao existe e valida chave vazia', async () => {
   await assert.rejects(() => store.add('groq', '   '), /vazia/);
 });
 
+test('erro do storage falha fechado: add nao sobrescreve', async () => {
+  const adapter = {
+    async get() {
+      throw new Error('io indisponivel');
+    },
+    async set() {},
+    async remove() {},
+  };
+  const store = createKeyStore({ adapter, password: PASSWORD });
+  await assert.rejects(() => store.add('openai', 'sk-x'), /io indisponivel/);
+});
+
 test('valida adapter e segredos', async () => {
   assert.throws(() => createKeyStore({}), /Storage inválido/);
   const store = createKeyStore({ adapter: memoryAdapter(), password: PASSWORD });

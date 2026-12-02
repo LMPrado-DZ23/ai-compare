@@ -1085,13 +1085,12 @@ function closeRail() {
  * Ações
  * ------------------------------------------------------------------ */
 
-function keyStoreFor(password) {
+function makeKeyStore(password) {
   /** @type {any} */
   const scope = globalThis;
   const chromeApi = scope.chrome;
   const adapter = chromeApi?.storage?.local ? chromeAdapter(chromeApi) : memoryAdapter();
-  runtime.keyStore = createKeyStore({ adapter, password });
-  return runtime.keyStore;
+  return createKeyStore({ adapter, password });
 }
 
 async function handleAction(action, element, event) {
@@ -1122,7 +1121,9 @@ async function handleAction(action, element, event) {
           return;
         }
         try {
-          const list = await keyStoreFor(password).unlock();
+          const store = makeKeyStore(password);
+          const list = await store.unlock();
+          runtime.keyStore = store;
           toast(`Cofre aberto — ${list.length} chave(s).`);
           renderView();
         } catch {
@@ -1140,8 +1141,9 @@ async function handleAction(action, element, event) {
           return;
         }
         try {
-          const store = runtime.keyStore ?? keyStoreFor(password);
+          const store = runtime.keyStore ?? makeKeyStore(password);
           await store.add(provider, secret);
+          runtime.keyStore = store;
           toast(`Chave de ${provider} salva (cifrada).`);
           renderView();
         } catch (error) {
@@ -1159,7 +1161,7 @@ async function handleAction(action, element, event) {
         }
         if (!window.confirm('Apagar todas as chaves deste navegador? Não há como recuperar.')) return;
         try {
-          const store = keyStoreFor(password);
+          const store = makeKeyStore(password);
           if (await store.hasVault()) {
             try {
               await store.unlock();
@@ -1169,6 +1171,7 @@ async function handleAction(action, element, event) {
             }
           }
           await store.wipe();
+          runtime.keyStore = null;
           toast('Todas as chaves foram apagadas.', 'info');
           renderView();
         } catch {
