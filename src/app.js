@@ -14,6 +14,12 @@ import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEsti
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
+import { substituteAgent } from './core/debate.js';
+import { addRequirement, applyRequirements } from './core/requirements.js';
+import { buildMasterPrompt } from './core/handoff.js';
+import { normalizeConfig, createTemplate, upsertTemplate, duplicateTemplate } from './core/team.js';
+import { compatibilityFor } from './data/compatibility.js';
+import { authFor, isNoLogin } from './data/auth.js';
 import { composeWithMemory, createMemoryEntry, upsertMemory } from './core/memory.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
@@ -40,6 +46,7 @@ import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js'
 import { runDebate } from './core/orchestrator.js';
 import { createCheckpoint, parseCheckpoint, conflicts, resolveConflict } from './core/checkpoint.js';
 import { serializeCustomProviders, parseCatalog, mergeCatalog } from './core/catalog.js';
+import { CONNECTION_STATES, classifyProbe, connectionLabel, connectionRecord, connectionsSummary, operationalIds } from './core/connections.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -78,6 +85,17 @@ const runtime = {
   runs: {},
   frameStatus: {},
   pendingAsks: new Map(),
+  /** 'tabs' = abas orquestradas (sessão real, padrão na extensão) | 'embeds' = painéis embutidos. */
+  executionMode: 'embeds',
+  missionId: '',
+  /** @type {Map<string, number>} providerId para tabId devolvido pelo service worker */
+  missionTabs: new Map(),
+  /** @type {Set<string>} provedores que recusaram iframe e passam a usar aba automaticamente */
+  tabProviders: new Set(),
+  /** @type {Record<string, {state: string, detail: string, checkedAt: number, source: string}>} */
+  connections: {},
+  /** @type {string[]} */
+  extraRequirements: [],
   /** @type {Array<{name: string, text: string, chars: number}>} */
   attachments: [],
   /** @type {ReturnType<typeof createKeyStore> | null} */
@@ -93,6 +111,54 @@ const runtime = {
 /* ------------------------------------------------------------------ *
  * Boot
  * ------------------------------------------------------------------ */
+
+export /** Baixa um JSON local (sem rede, sem chaves) para diagnóstico. */
+function downloadJson(name, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * Autodiagnóstico acionado por URL (`?selftest=1` ou `?selftest=send`): mede o
+ * estado real das abas e, opcionalmente, envia um prompt curto para até 3 IAs.
+ * Nunca inclui chave, cookie ou token.
+ */
+async function runSelfTest(mode) {
+  const workspace = currentWorkspace(store.getState());
+  const ids = workspace?.providerIds ?? [];
+  const report = {
+    at: new Date().toISOString(),
+    mode,
+    version: runtime.version,
+    providers: [],
+    sends: [],
+    frames: runtime.frameStatus,
+  };
+  const results = await checkConnections(ids, { silent: true });
+  report.providers = Object.entries(results).map(([id, entry]) => ({ id, state: entry.state, detail: entry.detail }));
+  if (mode === 'send') {
+    const ready = ids
+      .map((id) => providerById(store.getState(), id))
+      .filter((provider) => provider && CONNECTION_STATES[runtime.connections[provider.id]?.state]?.operational)
+      .slice(0, 3);
+    for (const provider of ready) {
+      try {
+        const text = await askTab(provider.id, 'Responda apenas com a palavra: ok');
+        report.sends.push({ id: provider.id, ok: true, chars: text.length, preview: text.slice(0, 240) });
+      } catch (error) {
+        report.sends.push({ id: provider.id, ok: false, reason: String(error?.message ?? error).slice(0, 200) });
+      }
+    }
+  }
+  downloadJson('dz23-selftest.json', report);
+  toast(`Autodiagnóstico (${mode}) concluído: relatório baixado.`);
+  return report;
+}
 
 export async function boot() {
   const mode = await initStorage();
@@ -134,10 +200,24 @@ export async function boot() {
   }
 
   if (IS_EXTENSION) await enableFrameRules();
+  try {
+    const storedMode = localStorage.getItem(EXECUTION_KEY);
+    runtime.executionMode = storedMode === 'tabs' ? 'tabs' : 'embeds';
+  } catch {
+    runtime.executionMode = 'embeds';
+  }
   mountShell();
   routeFromLocation({ replace: true });
   bindEvents();
   if (IS_EXTENSION) setupExtensionBridge();
+  try {
+    const savedConnections = await getItem(CONNECTIONS_KEY);
+    if (savedConnections && typeof savedConnections === 'object') runtime.connections = savedConnections;
+  } catch {
+    /* segue sem histórico de conexões */
+  }
+  // Não abrimos abas no boot: verificar conexões é ação do usuário e só abre
+  // abas quando ele pede (ou quando a missão começa, restrita aos participantes).
 
   store.subscribe((next, reason) => {
     const workspace = currentWorkspace(next);
@@ -157,6 +237,13 @@ export async function boot() {
 
   await loadMissionForActiveWorkspace();
   renderView();
+  const selftest = new URLSearchParams(location.search).get('selftest');
+  if (IS_EXTENSION && selftest && !runtime.selfTested) {
+    runtime.selfTested = true;
+    setTimeout(() => {
+      void runSelfTest(selftest === 'send' ? 'send' : 'probe').catch((error) => toast(`Autodiagnóstico falhou: ${String(error).slice(0, 120)}`, 'error'));
+    }, 1500);
+  }
   if (IS_EXTENSION) {
     runtime.gateway = { status: 'unavailable', providers: 0 };
     void loadExtensionConfig();
@@ -314,9 +401,10 @@ function mountShell() {
     document.getElementById('app'),
     html`<div class="shell">
       <aside class="rail" id="rail" aria-label="Navegação principal">
-        <a class="brand" href="${navHref('workspace')}" data-nav="workspace" aria-label="DZ23 AI Compare — início">
+        <a class="brand" href="${navHref('workspace')}" data-nav="workspace">
           <span class="brand-mark" aria-hidden="true">D<span class="brand-dot"></span></span>
           <span class="brand-text">DZ23<em>AI COMPARE</em></span>
+          <span class="sr-only">— página inicial</span>
         </a>
         <nav class="rail-nav">
           ${NAV.map(
@@ -417,7 +505,11 @@ function renderView() {
 
   const view = ROUTES.includes(state.activeView) ? state.activeView : 'workspace';
   setHtml(document.getElementById('main'), roots[view](ctx));
-  if (view === 'consensus') void hydrateMemory();
+  if (view === 'consensus') {
+    void hydrateMemory();
+    void hydrateTeamConfig();
+    void refreshTeamTemplates();
+  }
 
   if (IS_EXTENSION) {
     if (runtime.layoutWorkspace !== workspace.id) {
@@ -544,6 +636,31 @@ function bindEvents() {
     for (const panel of document.querySelectorAll('[data-team-panel]')) {
       panel.hidden = panel.dataset.teamPanel !== mode;
     }
+    persistTeamFromForm();
+  });
+
+  delegate(document.body, 'change', '#team-rows select, #team-rows input', (event, element) => {
+    updateTeamStatus(element.closest('[data-team-row]'));
+    persistTeamFromForm();
+  });
+
+  delegate(document.body, 'input', '#team-rows input', (event, element) => {
+    updateTeamStatus(element.closest('[data-team-row]'));
+    persistTeamFromForm();
+  });
+
+  delegate(document.body, 'change', '#team-templates', async (event, element) => {
+    const form = document.getElementById('mission-form');
+    const templates = await loadTemplates();
+    const found = templates.find((template) => template.id === element.value);
+    if (!form || !found) return;
+    applyTeamConfig(form, found);
+    persistTeamFromForm();
+    toast(`Equipe "${found.name}" carregada.`);
+  });
+
+  delegate(document.body, 'input', '#team-rows input', () => {
+    persistTeamFromForm();
   });
 
   delegate(document.body, 'click', '[data-action="team-add"]', () => {
@@ -706,13 +823,19 @@ async function enableFrameRules() {
   try {
     const result = await chrome.runtime.sendMessage({ type: 'DZ23_ENABLE_FRAMES' });
     runtime.frameRules = Boolean(result?.ok);
-  } catch {
+    runtime.frameRulesReason = result?.ok ? '' : String(result?.reason ?? 'permissão ausente');
+  } catch (error) {
     runtime.frameRules = false;
+    runtime.frameRulesReason = String(error?.message ?? error);
   }
-  if (!runtime.frameRules) toast('Não foi possível liberar os iframes nesta aba; use Abrir original.', 'error');
+  if (!runtime.frameRules) toast('Painéis embutidos precisam da permissão de rede. Clique em "Ativar painéis embutidos".', 'error');
 }
 
 function setupExtensionBridge() {
+  document.addEventListener('change', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLSelectElement && target.id === 'execution-mode') setExecutionMode(target.value);
+  });
   window.addEventListener('message', (event) => {
     const data = event.data;
     if (!data || typeof data.type !== 'string' || !data.type.startsWith('DZ23_')) return;
@@ -784,6 +907,12 @@ function armFrameTimeout(providerId) {
   frame._dzTimeout = setTimeout(() => {
     const status = runtime.frameStatus[providerId];
     if (status && /pronto|carregado|resposta capturada/.test(status.label)) return;
+    if (!runtime.tabProviders.has(providerId)) {
+      runtime.tabProviders.add(providerId);
+      toast(`${providerById(store.getState(), providerId)?.name ?? providerId} recusou o painel; passa a usar aba orquestrada.`, 'info');
+      renderView();
+      return;
+    }
     setFrameStatus(providerId, 'recusou iframe — use Abrir original', 'error');
     frame.closest('article')?.classList.add('is-refused');
   }, 10000);
@@ -901,6 +1030,31 @@ function askPanels() {
     return;
   }
   const frames = [...document.querySelectorAll('iframe[data-frame]')];
+  if (IS_EXTENSION) {
+    const providers = currentWorkspace(store.getState()).providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean);
+    if (!providers.length) {
+      toast('Nenhuma IA no workspace.', 'info');
+      return;
+    }
+    ensureSessionForPrompt(text);
+    void openMissionTabs(providers).then(async () => {
+      for (const provider of providers) {
+        setFrameStatus(provider.id, 'enviando na aba.', 'info');
+        try {
+          const answer = await askProvider(provider.id, text);
+          const workspaceNow = currentWorkspace(store.getState());
+          const session = ensureSessionForPrompt(text);
+          setResponseSilent(workspaceNow.id, session.id, provider.id, answer);
+          setFrameStatus(provider.id, 'resposta capturada', 'ok');
+          markPanelAnswered(provider.id);
+        } catch (error) {
+          setFrameStatus(provider.id, `falhou: ${String(error?.message ?? error).slice(0, 60)}`, 'error');
+        }
+      }
+      toast('Prompt enviado para as abas orquestradas.');
+    });
+    return;
+  }
   if (!frames.length) {
     toast('Nenhum painel embutido neste workspace.', 'info');
     return;
@@ -964,8 +1118,253 @@ function askPanel(providerId, text) {
   });
 }
 
-async function startDebate(goalOverride) {
-  if (runtime.debateRunning) {
+const EXECUTION_KEY = 'dz23-execution-mode';
+
+/** Abas orquestradas (padrão na extensão) ou painéis embutidos (opcional). */
+export function currentExecutionMode() {
+  return runtime.executionMode;
+}
+
+function setExecutionMode(mode) {
+  runtime.executionMode = mode === 'tabs' ? 'tabs' : 'embeds';
+  try {
+    localStorage.setItem(EXECUTION_KEY, runtime.executionMode);
+  } catch {
+    /* sem storage persistente: vale só nesta sessão */
+  }
+  renderView();
+}
+
+function ensureMissionId() {
+  if (!runtime.missionId) runtime.missionId = `m-${globalThis.crypto.randomUUID()}`;
+  return runtime.missionId;
+}
+
+/** Abre uma aba real por participante (sessão normal do navegador) e registra no service worker. */
+async function openMissionTabs(providers, { focus = false } = {}) {
+  if (!IS_EXTENSION || !providers.length) return runtime.missionTabs;
+  const missionId = ensureMissionId();
+  for (const provider of providers) {
+    try {
+      const reply = await chrome.runtime.sendMessage({
+        type: 'DZ23_OPEN_TAB',
+        missionId,
+        providerId: provider.id,
+        url: provider.url,
+        focus: focus && !runtime.missionTabs.has(provider.id),
+      });
+      if (reply?.ok && typeof reply.tabId === 'number') runtime.missionTabs.set(provider.id, reply.tabId);
+    } catch {
+      /* provedor sem permissão de host: a falha aparece no painel */
+    }
+  }
+  return runtime.missionTabs;
+}
+
+async function focusMissionTab(providerId) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider || !IS_EXTENSION) return;
+  if (!runtime.missionTabs.has(providerId)) await openMissionTabs([provider], { focus: true });
+  const missionId = ensureMissionId();
+  await chrome.runtime.sendMessage({ type: 'DZ23_FOCUS_TAB', missionId, providerId }).catch(() => undefined);
+}
+
+/** Envia o prompt para a aba registrada e espera o texto final. */
+async function askTab(providerId, text) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider) throw new Error(`provedor ${providerId} desconhecido`);
+  const missionId = ensureMissionId();
+  if (!runtime.missionTabs.has(providerId)) await openMissionTabs([provider]);
+  const reply = await chrome.runtime.sendMessage({ type: 'DZ23_TAB_ASK', missionId, providerId, text });
+  if (!reply?.ok) throw new Error(reply?.reason ?? `falha em ${provider.name}`);
+  return String(reply.text ?? '');
+}
+
+/** Transporte único: aba quando o provedor recusou o painel ou o modo é abas. */
+function askProvider(providerId, text) {
+  const provider = providerById(store.getState(), providerId);
+  const needsTab =
+    runtime.executionMode === 'tabs' || runtime.tabProviders.has(providerId) || provider?.supportIframe === false;
+  if (needsTab && IS_EXTENSION) return askTab(providerId, text);
+  return askPanel(providerId, text);
+}
+
+/** Pré-checagem por aba: campo presente, login pendente ou limite. */
+const CONNECTIONS_KEY = 'connections';
+
+async function persistConnections() {
+  if (!IS_EXTENSION) return;
+  await setItem(CONNECTIONS_KEY, runtime.connections).catch(() => undefined);
+}
+
+async function probeProvider(providerId) {
+  const missionId = ensureMissionId();
+  const call = chrome.runtime.sendMessage({ type: 'DZ23_TAB_PROBE', missionId, providerId }).catch(() => null);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 15000));
+  return Promise.race([call, timeout]);
+}
+
+/**
+ * Verifica sessões reais nas abas: abre (ou reaproveita) uma aba por provedor,
+ * pergunta ao content script e classifica. Nunca trata iframe como sessao.
+ */
+async function checkConnections(providerIds, { focus = false, silent = false } = {}) {
+  if (!IS_EXTENSION) return {};
+  // Uma verificação por vez: o boot e o botão "Verificar todas" não podem
+  // disputar o mesmo provedor e deixar o estado preso em "checking".
+  const previousRun = runtime.connectionsQueue ?? Promise.resolve();
+  const run = previousRun.then(() => doCheckConnections(providerIds, { focus, silent }));
+  runtime.connectionsQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function doCheckConnections(providerIds, { focus = false, silent = false } = {}) {
+  if (!IS_EXTENSION) return {};
+  const providers = providerIds.map((providerId) => providerById(store.getState(), providerId)).filter(Boolean);
+  if (!providers.length) return {};
+  await openMissionTabs(providers, { focus });
+  const results = {};
+  for (const provider of providers) {
+    runtime.connections[provider.id] = {
+      state: 'checking',
+      detail: 'verificando a aba',
+      checkedAt: runtime.connections[provider.id]?.checkedAt ?? 0,
+      source: 'probe',
+    };
+  }
+  if (!silent) renderView();
+  const probes = await Promise.all(
+    providers.map(async (provider) => ({
+      provider,
+      previous: runtime.connections[provider.id]?.state,
+      probe: await probeProvider(provider.id),
+    })),
+  );
+  for (const { provider, previous, probe } of probes) {
+    const classified = classifyProbe(probe, provider, previous === 'checking' ? undefined : previous);
+    runtime.connections[provider.id] = connectionRecord(classified, Date.now());
+    results[provider.id] = runtime.connections[provider.id];
+    if (runtime.executionMode === 'tabs') {
+      setFrameStatus(provider.id, connectionLabel(runtime.connections[provider.id]), CONNECTION_STATES[classified.state]?.tone ?? '');
+    }
+  }
+  await persistConnections();
+  renderView();
+  if (!silent) {
+    const operational = providers.filter((provider) => CONNECTION_STATES[runtime.connections[provider.id]?.state]?.operational).length;
+    toast(`Conexões verificadas: ${operational} de ${providers.length} operacionais.`);
+  }
+  return results;
+}
+
+/** Conectar = abrir a aba oficial focada e verificar de novo ate autenticar. */
+async function connectProvider(providerId) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider || !IS_EXTENSION) return;
+  await openMissionTabs([provider], { focus: true });
+  toast(`Conclua o login de ${provider.name} na aba aberta. A verificação é automática.`);
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const results = await checkConnections([providerId], { silent: true });
+    if (CONNECTION_STATES[results?.[providerId]?.state]?.operational) {
+      toast(`${provider.name} conectado.`);
+      const frame = document.querySelector(`iframe[data-frame="${providerId}"]`);
+      if (frame) {
+        frame.src = provider.url;
+        setFrameStatus(providerId, 'recarregando com a sessão…', 'info');
+        armFrameTimeout(providerId);
+      }
+      return;
+    }
+  }
+  toast(`${provider.name}: login não concluído a tempo.`, 'error');
+}
+
+async function preflightTabs(participants) {
+  const probes = await Promise.all(
+    participants.map(async (provider) => ({
+      provider,
+      probe: await probeProvider(provider.id),
+    })),
+  );
+  const ready = [];
+  const problems = [];
+  for (const { provider, probe } of probes) {
+    const previous = runtime.connections[provider.id]?.state;
+    const classified = classifyProbe(probe, provider, previous);
+    runtime.connections[provider.id] = connectionRecord(classified, Date.now());
+    setFrameStatus(
+      provider.id,
+      connectionLabel(runtime.connections[provider.id]),
+      CONNECTION_STATES[classified.state]?.tone ?? '',
+    );
+    if (CONNECTION_STATES[classified.state]?.operational) ready.push(provider);
+    else problems.push(`${provider.name}: ${CONNECTION_STATES[classified.state]?.label ?? classified.state}`);
+  }
+  await persistConnections();
+  if (problems.length && ready.length >= 2) toast(`Fora desta missão: ${problems.join(' / ')}`, 'info');
+  if (ready.length < 2) toast(`Conecte as IAs em Minhas conexões: ${problems.join(' / ')}`, 'error');
+  return ready;
+}
+
+/** Missão rápida: 3 provedores operacionais (não dispara em 13 contas de uma vez). */
+/** Grade de janelas reais, lado a lado, para provedores que recusam iframe. */
+async function openWindowGrid() {
+  if (!IS_EXTENSION) return;
+  const providers = currentWorkspace(store.getState()).providerIds
+    .map((id) => providerById(store.getState(), id))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (!providers.length) {
+    toast('Nenhuma IA no workspace.', 'info');
+    return;
+  }
+  const reply = await chrome.runtime
+    .sendMessage({
+      type: 'DZ23_OPEN_GRID',
+      missionId: ensureMissionId(),
+      bounds: { width: window.screen.availWidth, height: window.screen.availHeight },
+      providers: providers.map((provider) => ({ id: provider.id, url: provider.url })),
+    })
+    .catch((error) => ({ ok: false, reason: String(error) }));
+  if (reply?.ok) toast(`Grade aberta com ${reply.tabs.length} janela(s) reais.`);
+  else toast(`Grade não abriu: ${reply?.reason ?? 'motivo desconhecido'}`, 'error');
+}
+
+async function startQuickDebate() {
+  const workspace = currentWorkspace(store.getState());
+  const all = workspace.providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean);
+  if (all.length < 2) {
+    toast('Adicione ao menos 2 IAs ao workspace.', 'error');
+    return;
+  }
+  const known = all.filter((provider) => CONNECTION_STATES[runtime.connections[provider.id]?.state]?.operational);
+  const picks = (known.length >= 2 ? known : all).slice(0, 3);
+  await startDebate(undefined, picks.map((provider) => provider.id));
+}
+
+/** Teste real de um provedor: envia um prompt curto pela aba e mostra o que voltou. */
+async function testConnection(providerId) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider || !IS_EXTENSION) return;
+  toast(`Testando ${provider.name} na aba real…`);
+  setFrameStatus(providerId, 'testando envio…', 'info');
+  try {
+    const answer = await askTab(providerId, 'Responda apenas com a palavra: ok');
+    runtime.connections[providerId] = connectionRecord({ state: 'connected', detail: `teste ok: ${answer.slice(0, 60)}` }, Date.now(), 'live');
+    setFrameStatus(providerId, 'teste ok', 'ok');
+    toast(`${provider.name}: respondeu "${answer.slice(0, 80)}"`);
+  } catch (error) {
+    const classified = classifyProbe({ ok: false, reason: String(error?.message ?? error) }, provider, runtime.connections[providerId]?.state);
+    runtime.connections[providerId] = connectionRecord(classified, Date.now(), 'live');
+    setFrameStatus(providerId, connectionLabel(runtime.connections[providerId]), CONNECTION_STATES[classified.state]?.tone ?? '');
+    toast(`${provider.name}: ${classified.detail}`, 'error');
+  }
+  await persistConnections();
+  renderView();
+}
+
+async function startDebate(goalOverride, participantIds) {  if (runtime.debateRunning) {
     toast('Já existe um debate em andamento.', 'info');
     return;
   }
@@ -977,22 +1376,38 @@ async function startDebate(goalOverride) {
     toast('Escreva o objetivo do debate no prompt.', 'error');
     return;
   }
-  const frames = [...document.querySelectorAll('iframe[data-frame]')];
-  if (frames.length < 2) {
-    toast('O debate precisa de ao menos 2 painéis embutidos.', 'error');
+  const mode = document.getElementById('debate-mode')?.value || 'consensus';
+  const useTabs = IS_EXTENSION;
+  const requested = Array.isArray(participantIds) && participantIds.length
+    ? participantIds.map((id) => providerById(store.getState(), id)).filter(Boolean)
+    : null;
+  const participants = requested ?? (useTabs
+    ? workspace.providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean)
+    : [...document.querySelectorAll('iframe[data-frame]')].map((frame) => providerById(store.getState(), frame.dataset.frame)).filter(Boolean));
+  if (participants.length < 2) {
+    toast(useTabs ? 'O debate precisa de ao menos 2 IAs no workspace.' : 'O debate precisa de ao menos 2 painéis embutidos.', 'error');
     return;
   }
-  const mode = document.getElementById('debate-mode')?.value || 'consensus';
-  const team = frames.map((frame, index) => ({
-    id: frame.dataset.frame,
+  if (useTabs) await openMissionTabs(participants);
+  const active = useTabs ? await preflightTabs(participants) : participants;
+  if (active.length < 2) return;
+  const team = active.map((provider, index) => ({
+    id: provider.id,
     role: ROLES[Math.min(index + 1, ROLES.length - 1)],
     modality: 'web',
   }));
   runtime.debateRunning = true;
   runtime.debate = null;
+  runtime.extraRequirements = [];
+  const savedTeam = await getItem(teamConfigKey(workspace.id)).catch(() => null);
+  const fallbackOf = new Map(
+    (Array.isArray(savedTeam?.members) ? savedTeam.members : [])
+      .filter((member) => member && member.id && member.fallback)
+      .map((member) => [member.id, member.fallback]),
+  );
   const persist = (debate) => {
     if (!IS_EXTENSION) return;
-    void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id })).catch(() => undefined);
+    void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id, requirements: runtime.extraRequirements })).catch(() => undefined);
   };
   updateDebateUI({ type: 'start', debate: { status: 'RUNNING', stage: 'proposal', round: 1, mode, team } });
   try {
@@ -1000,7 +1415,8 @@ async function startDebate(goalOverride) {
       goal,
       team,
       mode,
-      transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
+      transport: ({ agentId, prompt }) => askProvider(agentId, applyRequirements(prompt, runtime.extraRequirements)),
+      onAgentFailure: makeFallbackHandler(team, fallbackOf),
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING') persist(event.debate);
@@ -1014,7 +1430,7 @@ async function startDebate(goalOverride) {
     }
     toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
   } catch (error) {
-    runtime.checkpoint = runtime.debate ? createCheckpoint(runtime.debate, { workspaceId: workspace.id }) : null;
+    runtime.checkpoint = runtime.debate ? createCheckpoint(runtime.debate, { workspaceId: workspace.id, requirements: runtime.extraRequirements }) : null;
     toast(`Debate interrompido: ${error.message}`, 'error');
   } finally {
     runtime.debateRunning = false;
@@ -1027,6 +1443,114 @@ async function hydrateMemory() {
   const workspace = currentWorkspace(store.getState());
   const entries = await getItem(memoryKey(workspace.id)).catch(() => []);
   renderMemory(entries);
+}
+
+const TEAM_TEMPLATES_KEY = 'team-templates';
+
+async function loadTemplates() {
+  const list = await getItem(TEAM_TEMPLATES_KEY).catch(() => []);
+  return Array.isArray(list) ? list : [];
+}
+
+async function saveTemplates(list) {
+  await setItem(TEAM_TEMPLATES_KEY, list.slice(-20));
+}
+
+async function refreshTeamTemplates(selectedId) {
+  const select = document.getElementById('team-templates');
+  if (!select) return;
+  const list = await loadTemplates();
+  select.replaceChildren(new Option('—', ''));
+  for (const template of list) select.append(new Option(template.name, template.id));
+  if (selectedId) select.value = selectedId;
+}
+
+function updateTeamStatus(row) {
+  const id = row?.querySelector('[name="member"]')?.value.trim();
+  const badgeEl = row?.querySelector('.team-status');
+  if (!id || !badgeEl) return;
+  const iframe = compatibilityFor(id)?.iframe;
+  const auth = authFor(id);
+  badgeEl.textContent = auth === 'local'
+    ? 'local'
+    : isNoLogin(id)
+      ? 'sem login (não testado)'
+      : iframe === 'verified'
+        ? 'iframe testado'
+        : iframe === 'unavailable'
+          ? 'somente aba'
+          : 'não testado';
+  badgeEl.dataset.tone = auth === 'local' || iframe === 'verified' ? 'ok' : iframe === 'unavailable' ? 'neutral' : 'info';
+}
+
+function teamConfigKey(workspaceId) {
+  return `team-config-${workspaceId}`;
+}
+
+function readTeamConfigFromForm(form) {
+  const mode = String(form.querySelector('[name="team-mode"]:checked')?.value ?? 'auto');
+  if (mode !== 'manual') return normalizeConfig({ mode, members: [] });
+  const members = [...form.querySelectorAll('[data-team-row]')]
+    .map((row) => ({
+      id: String(row.querySelector('[name="member"]')?.value ?? '').trim(),
+      role: String(row.querySelector('[name="member-role"]')?.value ?? 'Tech Lead'),
+      department: String(row.querySelector('[name="member-dept"]')?.value ?? ''),
+      modality: String(row.querySelector('[name="member-modality"]')?.value ?? ''),
+      priority: String(row.querySelector('[name="member-priority"]')?.value ?? ''),
+      model: String(row.querySelector('[name="member-model"]')?.value ?? ''),
+      fallback: String(row.querySelector('[name="member-fallback"]')?.value ?? ''),
+    }))
+    .filter((member) => member.id);
+  return normalizeConfig({ mode: 'manual', members });
+}
+
+function persistTeamFromForm() {
+  const form = document.getElementById('mission-form');
+  if (!form) return;
+  const workspace = currentWorkspace(store.getState());
+  void setItem(teamConfigKey(workspace.id), readTeamConfigFromForm(form)).catch(() => undefined);
+}
+
+function applyTeamField(row, name, value) {
+  const field = row.querySelector(`[name="${name}"]`);
+  if (!field || value == null) return;
+  if (field.tagName === 'SELECT' && ![...field.options].some((option) => option.value === value)) return;
+  field.value = value;
+}
+
+function applyTeamConfig(form, config) {
+  const radio = form.querySelector(`[name="team-mode"][value="${config.mode}"]`);
+  if (radio) radio.checked = true;
+  for (const panel of form.querySelectorAll('[data-team-panel]')) panel.hidden = panel.dataset.teamPanel !== config.mode;
+  if (!Array.isArray(config.members) || !config.members.length) return;
+  const rows = [...form.querySelectorAll('[data-team-row]')];
+  while (rows.length < config.members.length && rows.length < 64 && rows.length) {
+    const clone = rows[rows.length - 1].cloneNode(true);
+    const input = clone.querySelector('[name="member"]');
+    if (input) input.value = '';
+    rows[rows.length - 1].parentElement.append(clone);
+    rows.push(clone);
+  }
+  config.members.forEach((member, index) => {
+    const row = rows[index];
+    if (!row) return;
+    applyTeamField(row, 'member', member.id);
+    applyTeamField(row, 'member-role', member.role);
+    applyTeamField(row, 'member-dept', member.department);
+    applyTeamField(row, 'member-modality', member.modality);
+    applyTeamField(row, 'member-priority', member.priority);
+    applyTeamField(row, 'member-model', member.model);
+    applyTeamField(row, 'member-fallback', member.fallback);
+  });
+}
+
+async function hydrateTeamConfig() {
+  const form = document.getElementById('mission-form');
+  if (!form) return;
+  const workspace = currentWorkspace(store.getState());
+  const config = await getItem(teamConfigKey(workspace.id)).catch(() => null);
+  if (!config) return;
+  applyTeamConfig(form, config);
 }
 
 function memoryKey(workspaceId) {
@@ -1043,6 +1567,28 @@ function renderMemory(entries) {
       return item;
     }),
   );
+}
+
+function populateSubstitute(debate) {
+  const select = document.getElementById('substitute-agent');
+  if (!select) return;
+  const allowed = debate?.status === 'RUNNING' && !['synthesis', 'vote'].includes(debate.stage);
+  select.replaceChildren(...(debate?.team ?? []).map((member) => new Option(`${member.id} · ${member.role}`, member.id)));
+  select.disabled = !allowed;
+  const input = document.getElementById('substitute-with');
+  if (input) input.disabled = !allowed;
+  const button = document.querySelector('[data-action="substitute-agent"]');
+  if (button) button.disabled = !allowed;
+  const askAgent = document.getElementById('ask-agent');
+  if (askAgent) {
+    askAgent.replaceChildren(...(debate?.status === 'RUNNING' ? (debate.team ?? []).map((member) => new Option(`${member.id} · ${member.role}`, member.id)) : []));
+    askAgent.disabled = debate?.status !== 'RUNNING';
+  }
+  const askText = document.getElementById('ask-text');
+  const askButton = document.querySelector('[data-action="ask-agent"]');
+  const askAllowed = debate?.status === 'RUNNING';
+  if (askText) askText.disabled = !askAllowed;
+  if (askButton) askButton.disabled = !askAllowed;
 }
 
 /** Anexa uma mensagem ao chat do debate, sem duplicar chave repetida. */function appendChatEntry(entry) {
@@ -1095,7 +1641,7 @@ function updateDebateUI(event) {
     }
   }
   if (trail) {
-    const history = (debate.history ?? []).map((entry) => `r${entry.round}/${entry.stage}`).join(' → ');
+    const history = (debate.history ?? []).map((entry) => `r${entry.round}/${entry.stage}`).join(' · ');
     trail.textContent = `${debate.synthesis ?? ''}${history ? `\n\nEtapas: ${history}` : ''}`;
   }
   const chat = document.getElementById('debate-chat');
@@ -1109,15 +1655,43 @@ function updateDebateUI(event) {
         appendChatEntry(chatEntry(record, name));
       }
     }
+    if (event?.type === 'substituted') {
+      appendChatEntry({ key: `fallback-${event.to}-${Date.now()}`, who: 'Orquestrador', label: 'Fallback', body: `${event.from} falhou; ${event.to} assumiu o passo.` });
+    }
     if (event?.type === 'done') appendChatEntry(finalEntry(debate));
+    populateSubstitute(debate);
   }
 }
 
 /** Continua a missão a partir do checkpoint, pulando passos já respondidos. */
+function makeFallbackHandler(team, fallbackOf) {
+  return async ({ agentId, prompt }) => {
+    const fallbackId = fallbackOf.get(agentId);
+    if (!fallbackId || fallbackId === agentId) return null;
+    const member = team.find((item) => item.id === agentId);
+    try {
+      const text = await askPanel(fallbackId, applyRequirements(prompt, runtime.extraRequirements));
+      if (typeof text !== 'string' || !text.trim()) return null;
+      return { replacement: { id: fallbackId, role: member?.role ?? 'Tech Lead' }, text };
+    } catch {
+      return null;
+    }
+  };
+}
+
 async function continueDebate(checkpoint) {
   if (runtime.debateRunning) return;
   runtime.debateRunning = true;
   runtime.debate = checkpoint.debate;
+  runtime.extraRequirements = Array.isArray(checkpoint.requirements) ? checkpoint.requirements : [];
+  const activeWorkspace = currentWorkspace(store.getState());
+  const resumeWorkspaceId = typeof checkpoint.workspaceId === 'string' ? checkpoint.workspaceId : activeWorkspace.id;
+  const resumeTeam = await getItem(teamConfigKey(resumeWorkspaceId)).catch(() => null);
+  const resumeFallback = new Map(
+    (Array.isArray(resumeTeam?.members) ? resumeTeam.members : [])
+      .filter((member) => member && member.id && member.fallback)
+      .map((member) => [member.id, member.fallback]),
+  );
   document.querySelector('.resume-banner')?.remove();
   updateDebateUI({ type: 'resume', debate: checkpoint.debate });
   try {
@@ -1130,11 +1704,12 @@ async function continueDebate(checkpoint) {
       synthesizerId: checkpoint.debate.synthesizerId,
       debate: checkpoint.debate,
       checkpoint,
-      transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
+      transport: ({ agentId, prompt }) => askProvider(agentId, applyRequirements(prompt, runtime.extraRequirements)),
+      onAgentFailure: makeFallbackHandler(checkpoint.debate.team, resumeFallback),
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING' && IS_EXTENSION) {
-          const next = createCheckpoint(event.debate, { workspaceId: checkpoint.workspaceId || undefined });
+          const next = createCheckpoint(event.debate, { workspaceId: checkpoint.workspaceId || undefined, requirements: runtime.extraRequirements });
           runtime.checkpoint = next;
           void setItem('debate-checkpoint', next).catch(() => undefined);
         }
@@ -1376,6 +1951,51 @@ async function handleAction(action, element, event) {
         navigate('library');
         return;
 
+      case 'save-team': {
+        const form = document.getElementById('mission-form');
+        const name = document.getElementById('team-name')?.value.trim() ?? '';
+        if (!form) return;
+        try {
+          const config = readTeamConfigFromForm(form);
+          const template = createTemplate({ name, mode: config.mode, members: config.members });
+          const next = upsertTemplate(await loadTemplates(), template);
+          await saveTemplates(next);
+          await refreshTeamTemplates(template.id);
+          document.getElementById('team-name').value = '';
+          toast(`Equipe "${template.name}" salva.`);
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+        return;
+      }
+
+      case 'duplicate-team': {
+        const id = document.getElementById('team-templates')?.value;
+        const templates = await loadTemplates();
+        const found = templates.find((template) => template.id === id);
+        if (!found) {
+          toast('Selecione uma equipe salva para duplicar.', 'error');
+          return;
+        }
+        const copy = duplicateTemplate(found);
+        await saveTemplates(upsertTemplate(templates, copy));
+        await refreshTeamTemplates(copy.id);
+        toast(`Equipe "${copy.name}" criada.`);
+        return;
+      }
+
+      case 'delete-team': {
+        const id = document.getElementById('team-templates')?.value;
+        if (!id) {
+          toast('Selecione uma equipe salva para excluir.', 'error');
+          return;
+        }
+        await saveTemplates((await loadTemplates()).filter((template) => template.id !== id));
+        await refreshTeamTemplates();
+        toast('Equipe excluída.');
+        return;
+      }
+
       case 'add-memory': {
         const text = document.getElementById('memory-text')?.value.trim() ?? '';
         const kind = document.getElementById('memory-kind')?.value ?? 'requisito';
@@ -1485,6 +2105,77 @@ async function handleAction(action, element, event) {
         });
         return;
       }
+
+      case 'grant-frames': {
+        if (!IS_EXTENSION) return;
+        const granted = await chrome.permissions
+          .request({ permissions: ['declarativeNetRequestWithHostAccess'] })
+          .catch(() => false);
+        await enableFrameRules();
+        if (granted && runtime.frameRules) {
+          for (const frame of document.querySelectorAll('iframe[data-frame]')) {
+            const provider = providerById(store.getState(), frame.dataset.frame);
+            if (provider) {
+              frame.src = provider.url;
+              armFrameTimeout(frame.dataset.frame);
+            }
+          }
+          toast('Painéis embutidos liberados nesta aba.');
+        } else if (!granted) {
+          toast('Permissão não concedida; use Abrir chat em aba.', 'error');
+        }
+        renderView();
+        return;
+      }
+
+      case 'open-grid':
+        void openWindowGrid();
+        return;
+
+      case 'start-quick-debate':
+        void startQuickDebate();
+        return;
+
+      case 'test-connection':
+        void testConnection(id);
+        return;
+
+      case 'check-connections': {
+        if (!IS_EXTENSION) {
+          toast('A verificação de sessões só roda na extensão.', 'info');
+          return;
+        }
+        await checkConnections(currentWorkspace(store.getState()).providerIds);
+        return;
+      }
+
+      case 'check-connection': {
+        if (!IS_EXTENSION) return;
+        await checkConnections([id]);
+        return;
+      }
+
+      case 'connect-provider': {
+        if (!IS_EXTENSION) return;
+        void connectProvider(id);
+        return;
+      }
+
+      case 'open-provider-tabs': {
+        if (!IS_EXTENSION) return;
+        const providers = currentWorkspace(store.getState()).providerIds.map((providerId) => providerById(store.getState(), providerId)).filter(Boolean);
+        if (!providers.length) {
+          toast('Nenhuma IA no workspace.', 'info');
+          return;
+        }
+        await openMissionTabs(providers, { focus: true });
+        toast(`Abas abertas: ${providers.map((provider) => provider.name).join(', ')}. Entre na conta de cada uma e inicie o debate.`);
+        return;
+      }
+
+      case 'focus-tab':
+        await focusMissionTab(id);
+        return;
 
       case 'new-chat': {
         const frame = document.querySelector(`iframe[data-frame="${id}"]`);
@@ -1739,6 +2430,93 @@ async function handleAction(action, element, event) {
         await runGatewayCompare();
         return;
 
+      case 'ask-agent': {
+        if (!runtime.debate || runtime.debate.status !== 'RUNNING') {
+          toast('Nenhuma missão em andamento.', 'error');
+          return;
+        }
+        const agentId = document.getElementById('ask-agent')?.value;
+        const question = document.getElementById('ask-text')?.value.trim();
+        if (!agentId || !question) {
+          toast('Escolha a IA e escreva a pergunta.', 'error');
+          return;
+        }
+        try {
+          const answer = await askProvider(agentId, applyRequirements(question, runtime.extraRequirements));
+          appendChatEntry({ key: `ask-q-${Date.now()}`, who: 'Você', label: agentId, body: question });
+          appendChatEntry({ key: `ask-a-${Date.now()}`, who: agentId, label: 'Resposta avulsa', body: String(answer) });
+          document.getElementById('ask-text').value = '';
+        } catch (error) {
+          toast(`Pergunta direcionada: ${error.message}`, 'error');
+        }
+        return;
+      }
+
+      case 'copy-master': {
+        if (!runtime.debate?.synthesis) {
+          toast('Conclua a missão para gerar o Prompt Master.', 'error');
+          return;
+        }
+        const open = (runtime.debate.objections ?? []).filter((item) => item.status === 'open').map((item) => `${item.severity}: ${item.claim}`);
+        try {
+          const text = buildMasterPrompt({
+            goal: runtime.debate.goal,
+            synthesis: runtime.debate.synthesis,
+            status: runtime.debate.status,
+            agreement: runtime.debate.agreement,
+            openObjections: open,
+            decisions: runtime.extraRequirements,
+          });
+          await copyText(text);
+          toast('Prompt Master copiado.');
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+        return;
+      }
+
+      case 'substitute-agent': {
+        if (!runtime.debate || runtime.debate.status !== 'RUNNING') {
+          toast('Nenhuma missão em andamento.', 'error');
+          return;
+        }
+        const agentId = document.getElementById('substitute-agent')?.value;
+        const replacement = document.getElementById('substitute-with')?.value.trim();
+        const member = runtime.debate.team.find((item) => item.id === agentId);
+        if (!member || !replacement) {
+          toast('Selecione o participante e informe a IA substituta.', 'error');
+          return;
+        }
+        try {
+          const next = substituteAgent(runtime.debate, agentId, { id: replacement, role: member.role }, { now: Date.now() });
+          runtime.debate = next;
+          updateDebateUI({ type: 'stage', debate: next });
+          const workspace = currentWorkspace(store.getState());
+          void setItem('debate-checkpoint', createCheckpoint(next, { workspaceId: workspace.id, requirements: runtime.extraRequirements })).catch(() => undefined);
+          const last = next.substitutions.at(-1);
+          appendChatEntry({ key: `sub-${last.at}`, who: 'Orquestrador', label: 'Substituição', body: `${agentId} → ${replacement} (rótulo ${last.historyLabel} → ${last.label})` });
+          document.getElementById('substitute-with').value = '';
+          toast('Participante substituído; histórico preservado.');
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+        return;
+      }
+
+      case 'add-requirement': {
+        const field = document.getElementById('debate-requirement');
+        try {
+          runtime.extraRequirements = addRequirement(runtime.extraRequirements, field?.value ?? '');
+        } catch (error) {
+          toast(error.message, 'error');
+          return;
+        }
+        if (field) field.value = '';
+        appendChatEntry({ key: `req-${Date.now()}`, who: 'Você', label: 'Requisito', body: runtime.extraRequirements.at(-1) });
+        toast('Requisito acrescentado aos próximos prompts.');
+        return;
+      }
+
       case 'cancel-run':
         runtime.abort?.abort();
         return;
@@ -1889,7 +2667,7 @@ function openWorkspaceModal(workspace) {
 
 async function deleteWorkspace(workspace) {
   const confirmed = await confirmDialog({
-    title: `Excluir “${workspace.name}”?`,
+    title: `Excluir “${workspace.name}”`,
     body: 'As rodadas e respostas deste workspace serão removidas deste navegador.',
     confirmLabel: 'Excluir workspace',
     danger: true,
@@ -2504,6 +3282,11 @@ async function createMissionFromForm(form) {
     ? [...form.querySelectorAll('[data-team-row]')].map((row) => ({
         id: String(row.querySelector('[name="member"]')?.value ?? '').trim(),
         role: String(row.querySelector('[name="member-role"]')?.value ?? ROLES[0]),
+        department: String(row.querySelector('[name="member-dept"]')?.value ?? ''),
+        modality: String(row.querySelector('[name="member-modality"]')?.value ?? ''),
+        priority: String(row.querySelector('[name="member-priority"]')?.value ?? ''),
+        model: String(row.querySelector('[name="member-model"]')?.value ?? ''),
+        fallback: String(row.querySelector('[name="member-fallback"]')?.value ?? ''),
       }))
     : mode === 'all'
       ? data.getAll('all-team').map((id) => ({ id: String(id), role: ROLES[0] }))
@@ -2513,7 +3296,7 @@ async function createMissionFromForm(form) {
           return ids.map((id, index) => ({ id, role: roles[index] || ROLES[0] }));
         })();
   const seen = new Set();
-  const members = entries.filter((entry) => entry.id && !seen.has(entry.id) && seen.add(entry.id));
+  let members = entries.filter((entry) => entry.id && !seen.has(entry.id) && seen.add(entry.id));
   if (members.length < 2) {
     toast('Selecione ao menos duas IAs.', 'error');
     return;
@@ -2522,6 +3305,9 @@ async function createMissionFromForm(form) {
     toast('Máximo de 64 participantes.', 'error');
     return;
   }
+  const config = normalizeConfig({ mode, members });
+  members = config.members;
+  void setItem(teamConfigKey(currentWorkspace(store.getState()).id), config).catch(() => undefined);
   try {
     const team = members.map((entry) => ({ id: entry.id, role: entry.role }));
     runtime.mission = createMission(data.get('goal'), team, {

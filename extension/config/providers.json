@@ -1,5 +1,5 @@
 {
-  "version": "4.23.0",
+  "version": "4.24.0",
   "providers": [
     {
       "id": "chatgpt",
@@ -38,7 +38,7 @@
       "supportIframe": false,
       "supportUrlQuery": false,
       "adapter": "gemini",
-      "blockedReason": "Google bloqueia enquadramento mesmo com CSP/XFO removidos",
+      "blockedReason": "Google recusa enquadramento; a IA entra pela aba orquestrada",
       "enabled": true,
       "hidden": false
     },
@@ -74,8 +74,9 @@
       "url": "https://chat.qwen.ai/",
       "initial": "Q",
       "category": "chat",
-      "supportIframe": true,
+      "supportIframe": false,
       "supportUrlQuery": false,
+      "blockedReason": "Qwen recusa enquadramento; a IA entra pela aba orquestrada",
       "enabled": true,
       "hidden": false
     },
@@ -83,7 +84,7 @@
       "id": "kimi",
       "name": "Kimi",
       "company": "Moonshot AI",
-      "url": "https://www.kimi.com/",
+      "url": "https://www.kimi.ai/",
       "initial": "K",
       "category": "chat",
       "supportIframe": true,
@@ -170,9 +171,10 @@
       "url": "https://www.perplexity.ai/",
       "initial": "P",
       "category": "research",
-      "supportIframe": true,
+      "supportIframe": false,
       "supportUrlQuery": true,
       "urlTemplate": "https://www.perplexity.ai/search?q={query}",
+      "blockedReason": "Perplexity recusa enquadramento; a IA entra pela aba orquestrada",
       "enabled": true,
       "hidden": false
     },

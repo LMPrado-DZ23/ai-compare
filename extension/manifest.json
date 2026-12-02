@@ -3,13 +3,16 @@
   "name": "DZ23 AI Compare",
   "short_name": "AI Compare",
   "description": "Compare suas IAs lado a lado, com painéis embutidos, prompt único e Consensus.",
-  "version": "4.23.0",
+  "version": "4.24.0",
   "minimum_chrome_version": "110",
   "permissions": [
     "declarativeNetRequest",
     "storage",
     "unlimitedStorage",
     "sidePanel"
+  ],
+  "optional_permissions": [
+    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "https://chatgpt.com/*",
@@ -18,7 +21,7 @@
     "https://grok.com/*",
     "https://chat.deepseek.com/*",
     "https://chat.qwen.ai/*",
-    "https://www.kimi.com/*",
+    "https://www.kimi.ai/*",
     "https://chat.mistral.ai/*",
     "https://copilot.com/*",
     "https://poe.com/*",
@@ -83,7 +86,7 @@
         "https://grok.com/*",
         "https://chat.deepseek.com/*",
         "https://chat.qwen.ai/*",
-        "https://www.kimi.com/*",
+        "https://www.kimi.ai/*",
         "https://chat.mistral.ai/*",
         "https://copilot.com/*",
         "https://poe.com/*",
@@ -123,7 +126,7 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self'; frame-src https://chatgpt.com https://claude.ai https://grok.com https://chat.deepseek.com https://chat.qwen.ai https://www.kimi.com https://chat.mistral.ai https://copilot.com https://poe.com https://huggingface.co https://chat.z.ai https://www.minimax.io https://www.perplexity.ai https://arena.ai https://aistudio.google.com https://openrouter.ai https://console.groq.com https://cloud.cerebras.ai https://v0.app https://lovable.dev https://bolt.new https://replit.com https://manus.im https://www.genspark.ai; img-src 'self' data:; connect-src 'self' https://dz23-ai-compare.vercel.app"
+    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self'; frame-src https://chatgpt.com https://claude.ai https://gemini.google.com https://grok.com https://chat.deepseek.com https://chat.qwen.ai https://www.kimi.ai https://chat.mistral.ai https://copilot.com https://poe.com https://huggingface.co https://chat.z.ai https://www.minimax.io https://www.perplexity.ai https://notebooklm.google.com https://arena.ai https://consensus.app https://elicit.com https://aistudio.google.com https://openrouter.ai https://console.groq.com https://cloud.cerebras.ai https://ollama.com https://v0.app https://lovable.dev https://bolt.new https://replit.com https://cursor.com https://manus.im https://www.genspark.ai https://www.dola.com https://duck.ai https://deepai.org https://aistudio.xiaomimimo.com https://lumo.proton.me https://brave.com https://ecogpt.com; img-src 'self' data:; connect-src 'self' https://dz23-ai-compare.vercel.app"
   },
   "icons": {
     "16": "icons/icon16.png",

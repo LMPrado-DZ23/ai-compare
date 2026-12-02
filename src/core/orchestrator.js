@@ -14,6 +14,7 @@ import {
   parseCritique,
   parseRebuttal,
   parseVote,
+  substituteAgent,
   DEBATE_STATUS,
 } from './debate.js';
 import { conflicts } from './checkpoint.js';
@@ -54,6 +55,7 @@ export async function runDebate(options) {
     target,
     synthesizerId,
     onEvent = () => {},
+    onAgentFailure,
     signal,
     correctionRetries = 1,
     debate: initialDebate,
@@ -73,7 +75,8 @@ export async function runDebate(options) {
   else onEvent({ type: 'resume', debate });
 
   while (debate.status === DEBATE_STATUS.RUNNING) {
-    for (const agentId of stageAgents(debate)) {
+    for (const stageAgent of stageAgents(debate)) {
+      let agentId = stageAgent;
       const already = debate.records.some(
         (item) => item.round === debate.round && item.stage === debate.stage && item.agent === agentId,
       );
@@ -83,7 +86,7 @@ export async function runDebate(options) {
         onEvent({ type: 'aborted', debate });
         return debate;
       }
-      const prompt = promptFor(debate, agentId);
+      let prompt = promptFor(debate, agentId);
       let correction = false;
       let raw;
       const startedAt = now();
@@ -91,9 +94,26 @@ export async function runDebate(options) {
         raw = await transport({ agentId, prompt, stage: debate.stage, round: debate.round, debate, correction });
       } catch (error) {
         onEvent({ type: 'transport-error', agentId, stage: debate.stage, message: String(error?.message ?? error) });
-        debate = abort(debate);
-        onEvent({ type: 'aborted', debate });
-        return debate;
+        const recovery = await (async () => {
+          if (typeof onAgentFailure !== 'function') return null;
+          try {
+            return await onAgentFailure({ agentId, stage: debate.stage, round: debate.round, prompt, error, debate });
+          } catch (secondary) {
+            onEvent({ type: 'transport-error', agentId, stage: debate.stage, message: String(secondary?.message ?? secondary) });
+            return null;
+          }
+        })();
+        if (recovery && recovery.replacement && recovery.replacement.id && typeof recovery.text === 'string') {
+          debate = substituteAgent(debate, agentId, recovery.replacement, { now: now() });
+          onEvent({ type: 'substituted', from: agentId, to: recovery.replacement.id, debate });
+          agentId = recovery.replacement.id;
+          prompt = promptFor(debate, agentId);
+          raw = recovery.text;
+        } else {
+          debate = abort(debate);
+          onEvent({ type: 'aborted', debate });
+          return debate;
+        }
       }
 
       if (['critique', 'rebuttal', 'vote'].includes(debate.stage)) {

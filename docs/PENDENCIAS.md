@@ -1,6 +1,6 @@
 # Pendências executáveis (retomada)
 
-Data: 2026-12-02 · HEAD de referência: `main` @ 4.23.0 · 250 testes · E2E site 19/19 · extensão 10/10.
+Data: 2026-12-02 · HEAD de referência: `main` @ 4.23.0 · 266 testes · E2E site 21/21 · extensão 11/11.
 
 Este é o backlog do que **não** depende de credenciais do dono. Cada item tem
 critério de aceite e evidência exigida. O que depende de conta/chave está em

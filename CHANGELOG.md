@@ -4,6 +4,36 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.24.0] — 2026-12-02
+
+### Adicionado
+
+- **Abas orquestradas como modo padrão**: cada IA abre em aba real com a sessão
+  normal do navegador; `background` registra as abas por missão, encaminha
+  perguntas, foca e fecha; `content` opera na aba principal aceitando apenas
+  mensagem da própria extensão.
+- **Minhas conexões** (Diretório e Ajustes): estado real por provedor
+  (`conectado`, `precisa de login`, `sessão expirada`, `limite`, `indisponível`,
+  `incompatível com painel`, `não testado`), com **Verificar**, **Verificar
+  todas** e **Conectar** (abre o login oficial e reverifica sozinho).
+- **Sonda de sessão por aba** (`DZ23_TAB_PROBE`): distingue campo de mensagem
+  presente, login pendente e captcha/limite — iframe carregado não conta como
+  sessão.
+- **Pré-checagem no orquestrador**: só participantes operacionais entram na
+  missão; os demais aparecem com motivo, sem resposta/voto fictício.
+
+### Corrigido
+
+- Login dentro de painel embutido era impossível (OAuth/Cloudflare bloqueiam
+  iframe); o fluxo oficial agora acontece em aba, com reverificação automática.
+- Rótulo do logotipo (`label-content-name-mismatch`) corrigido: axe sem
+  violações na página da extensão.
+
+### Testes
+
+- 274 testes unitários; E2E da extensão **13/13** (inclui aba real e 37 linhas de
+  conexões); E2E do site **21/21**.
+
 ## [4.23.0] — 2026-12-02
 
 ### Adicionado

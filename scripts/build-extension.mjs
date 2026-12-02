@@ -6,6 +6,7 @@
  * app.html/compare.html.
  */
 import { build as esbuild } from 'esbuild';
+import { removeDir } from './fs-utils.mjs';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -41,7 +42,9 @@ const extensionId = [...createHash('sha256').update(keyDer).digest('hex').slice(
   .join('');
 
 const origins = [...new Set(PROVIDER_METADATA.map(({ url }) => `${new URL(url).origin}/*`))];
-const frameHosts = [...new Set(PROVIDER_METADATA.filter((p) => p.supportIframe).map(({ url }) => new URL(url).origin))];
+// frame-src cobre TODO o catálogo: o provedor pode passar a aceitar painel sem
+// precisar de novo build de manifest. O que decide embutir é o catálogo + DNR.
+const frameHosts = [...new Set(PROVIDER_METADATA.map(({ url }) => new URL(url).origin))];
 const requestDomains = [...new Set(PROVIDER_METADATA.map(({ url }) => new URL(url).hostname.replace(/^www\./, '')))];
 
 /* ---------------------------------------------------------------- *
@@ -85,6 +88,8 @@ const manifest = {
   version: pkg.version,
   minimum_chrome_version: '110',
   permissions: ['declarativeNetRequest', 'storage', 'unlimitedStorage', 'sidePanel'],
+  // Pedida em tempo de execução (com gesto do usuário) ao ativar painéis embutidos.
+  optional_permissions: ['declarativeNetRequestWithHostAccess'],
   host_permissions: origins,
   optional_host_permissions: [
     'https://openrouter.ai/*',
@@ -128,7 +133,7 @@ await writeFile(join(source, 'manifest.json'), `${JSON.stringify(manifest, null,
  * Montagem do pacote
  * ---------------------------------------------------------------- */
 
-await rm(dist, { recursive: true, force: true });
+await removeDir(dist);
 await mkdir(dist, { recursive: true });
 
 await cp(join(root, 'src'), join(dist, 'src'), { recursive: true });

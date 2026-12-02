@@ -2,6 +2,7 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promi
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildProviderConfig } from './extension-config.mjs';
+import { removeDir } from './fs-utils.mjs';
 import { headersFile, normalizeBase, redirectsFile } from './platform-files.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -33,7 +34,7 @@ async function countFiles(dir) {
   return total;
 }
 
-await rm(dist, { recursive: true, force: true });
+await removeDir(dist);
 await mkdir(dist, { recursive: true });
 
 for (const file of COPY) {

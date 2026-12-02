@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTeam, suggestTeam, detectNeeds, DEPARTMENTS } from '../src/core/team.js';
+import { resolveTeam, suggestTeam, detectNeeds, DEPARTMENTS, normalizeMember, normalizeConfig, MODALITIES, createTemplate, upsertTemplate, duplicateTemplate } from '../src/core/team.js';
 
 const catalog = [
   { id: 'chatgpt', name: 'ChatGPT' },
@@ -26,6 +26,46 @@ test('sugestao e deterministica e respeita o tamanho', () => {
   assert.deepEqual(a, b);
   assert.equal(a.length, 3);
   assert.ok(a.every((m) => DEPARTMENTS.includes(m.department)));
+});
+
+test('normaliza participante e configuracao com limites', () => {
+  const member = normalizeMember({ id: 'claude', modality: 'api-local', priority: 'alta', model: 'sonnet', fallback: 'chatgpt' });
+  assert.equal(member.modality, 'api-local');
+  assert.equal(member.priority, 'alta');
+  assert.equal(member.model, 'sonnet');
+  const invalid = normalizeMember({ id: 'x', modality: 'fax', priority: 'urgente' });
+  assert.equal(invalid.modality, 'web');
+  assert.equal(invalid.priority, 'normal');
+  assert.ok(MODALITIES.includes(invalid.modality));
+  const config = normalizeConfig({ mode: 'manual', members: [member, { ...member }, normalizeMember({ id: 'gpt' })] });
+  assert.equal(config.mode, 'manual');
+  assert.equal(config.members.length, 2);
+  assert.throws(() => normalizeMember({}), /sem IA/);
+});
+
+test('equipes nomeadas: cria, substitui por nome, duplica e limita', () => {
+  const members = [normalizeMember({ id: 'chatgpt' }), normalizeMember({ id: 'claude', modality: 'api-local' })];
+  const template = createTemplate({ name: 'CRM', members }, { at: 1 });
+  assert.equal(template.name, 'CRM');
+  assert.equal(template.members[1].modality, 'api-local');
+  assert.throws(() => createTemplate({ name: 'x', members }), /muito curto/);
+  assert.throws(() => createTemplate({ name: 'x'.repeat(41), members }), /acima de 40/);
+  assert.throws(() => createTemplate({ name: 'So um', members: [normalizeMember({ id: 'a' })] }), /2 participantes/);
+  const replaced = upsertTemplate([template], createTemplate({ name: 'CRM', members }, { at: 2 }));
+  assert.equal(replaced.length, 1);
+  assert.equal(replaced[0].at, 2);
+  const copy = duplicateTemplate(template, { at: 3 });
+  assert.equal(copy.name, 'CRM (cópia)');
+  const long = createTemplate({ name: 'E'.repeat(40), members }, { at: 4 });
+  const longCopy = duplicateTemplate(long, { at: 5 });
+  assert.notEqual(longCopy.name, long.name);
+  assert.ok(longCopy.name.length <= 40);
+  assert.equal(upsertTemplate([long], longCopy).length, 2);
+  let many = [];
+  for (let index = 0; index < 25; index += 1) {
+    many = upsertTemplate(many, createTemplate({ name: `eq${index}`, members }, { at: index }));
+  }
+  assert.equal(many.length, 20);
 });
 
 test('resolveTeam valida modo, quorum, duplicatas e teto', () => {

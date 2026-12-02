@@ -205,7 +205,7 @@ test('adaptadores resolvem host normalizado (F4) e cobrem os quatro iniciais', (
   for (const host of ['chatgpt.com', 'www.chatgpt.com', 'claude.ai', 'chat.deepseek.com', 'gemini.google.com']) {
     assert.ok(adapterForHost(host), `sem adaptador para ${host}`);
   }
-  for (const host of ['kimi.com', 'www.kimi.com', 'minimax.io', 'perplexity.ai']) {
+  for (const host of ['kimi.ai', 'www.kimi.ai', 'minimax.io', 'perplexity.ai']) {
     assert.ok(adapterForHost(host), `F4: host ${host} não resolve`);
   }
   assert.equal(adapterForHost('exemplo.com'), null);

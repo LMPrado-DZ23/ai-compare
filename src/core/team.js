@@ -50,6 +50,59 @@ export function suggestTeam(goal, providers, { size = 4 } = {}) {
   return chosen.slice(0, size);
 }
 
+export const MODALITIES = Object.freeze(['web', 'api-local', 'api-cloud', 'local', 'manual']);
+export const PRIORITIES = Object.freeze(['alta', 'normal', 'baixa']);
+
+export function normalizeMember(member = {}) {
+  const id = String(member.id ?? '').trim();
+  if (!id) throw new Error('Participante sem IA.');
+  return {
+    id,
+    role: String(member.role ?? 'Tech Lead'),
+    department: DEPARTMENTS.includes(member.department) ? member.department : 'Arquitetura',
+    modality: MODALITIES.includes(member.modality) ? member.modality : 'web',
+    model: String(member.model ?? '').trim().slice(0, 80),
+    fallback: String(member.fallback ?? '').trim().slice(0, 80),
+    priority: PRIORITIES.includes(member.priority) ? member.priority : 'normal',
+  };
+}
+
+export function normalizeConfig(config = {}, { max = 64 } = {}) {
+  const mode = TEAM_MODES.includes(config.mode) ? config.mode : 'auto';
+  const seen = new Set();
+  const members = (Array.isArray(config.members) ? config.members : [])
+    .map((member) => normalizeMember(member))
+    .filter((member) => {
+      if (seen.has(member.id)) return false;
+      seen.add(member.id);
+      return true;
+    })
+    .slice(0, max);
+  return { mode, members };
+}
+
+export function createTemplate({ name, mode = 'manual', members = [] } = {}, { at = Date.now() } = {}) {
+  const raw = String(name ?? '').trim();
+  if (raw.length > 40) throw new Error('Nome da equipe acima de 40 caracteres.');
+  const label = raw;
+  if (label.length < 2) throw new Error('Nome da equipe muito curto.');
+  const config = normalizeConfig({ mode, members });
+  if (config.members.length < 2) throw new Error('Equipe precisa de ao menos 2 participantes.');
+  return { id: `t${at}-${label.toLowerCase().replace(/\s+/g, '-')}`, name: label, mode: config.mode, members: config.members, at };
+}
+
+export function upsertTemplate(templates, template) {
+  const list = (Array.isArray(templates) ? templates : []).filter((item) => item && item.id !== template.id && item.name !== template.name);
+  return [...list, template].slice(-20);
+}
+
+export function duplicateTemplate(template, { at = Date.now() } = {}) {
+  const base = String(template?.name ?? '');
+  const suffix = ' (cópia)';
+  const name = base.length + suffix.length <= 40 ? `${base}${suffix}` : `${base.slice(0, 40 - suffix.length).trimEnd()}${suffix}`;
+  return createTemplate({ name, mode: template.mode, members: template.members }, { at });
+}
+
 export function resolveTeam(mode, { auto = [], manual = [], all = [] } = {}, { max = 64 } = {}) {
   if (!TEAM_MODES.includes(mode)) throw new Error('Modo de equipe inválido.');
   const source = mode === 'manual' ? manual : mode === 'all' ? all : auto;

@@ -476,6 +476,10 @@ try {
     await page.check('[name="team-mode"][value="manual"]');
     await page.waitForSelector('[data-team-panel="manual"]:not([hidden])');
     const before = await page.locator('[data-team-row]').count();
+    assert.equal(await page.locator('[data-team-row] .team-status').count(), before);
+    assert.ok((await page.locator('[data-team-row] .team-status').first().innerText()).length > 0);
+    await page.locator('[data-team-row] [name="member"]').first().fill('ollama');
+    await page.waitForFunction(() => document.querySelector('[data-team-row] .team-status')?.textContent === 'local');
     await page.click('[data-action="team-add"]');
     assert.equal(await page.locator('[data-team-row]').count(), before + 1);
     await page.check('[name="team-mode"][value="all"]');
@@ -498,6 +502,65 @@ try {
     assert.equal(await page.evaluate(() => document.getElementById('pix-dialog')?.open), false);
     await page.click('[data-action="copy-pix"]');
     await page.waitForFunction(() => document.body.innerText.includes('Pix copiado'));
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
+  await scenario('consensus: equipe persiste modalidade, modelo e fallback', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="consensus"]');
+    await page.check('[name="team-mode"][value="manual"]');
+    await page.waitForSelector('[data-team-row]');
+    const row = page.locator('[data-team-row]').first();
+    await row.locator('[name="member-modality"]').selectOption('api-local');
+    const fallback = await row.locator('[name="member-fallback"] option').nth(1).getAttribute('value');
+    await row.locator('[name="member-fallback"]').selectOption(fallback);
+    await row.locator('[name="member-model"]').fill('sonnet');
+    await page.waitForTimeout(400);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-nav="consensus"]');
+    await page.waitForFunction(() => document.querySelector('[data-team-row] [name="member-modality"]')?.value === 'api-local');
+    const restored = await page.evaluate(() => {
+      const first = document.querySelector('[data-team-row]');
+      return {
+        mode: document.querySelector('[name="team-mode"]:checked')?.value,
+        modality: first.querySelector('[name="member-modality"]')?.value,
+        model: first.querySelector('[name="member-model"]')?.value,
+        fallback: first.querySelector('[name="member-fallback"]')?.value,
+      };
+    });
+    assert.deepEqual(restored, { mode: 'manual', modality: 'api-local', model: 'sonnet', fallback });
+    await page.check('[name="team-mode"][value="all"]');
+    await page.waitForTimeout(400);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-nav="consensus"]');
+    await page.waitForFunction(() => document.querySelector('[name="team-mode"]:checked')?.value === 'all');
+    assert.equal(await page.locator('[name="team-mode"]:checked').inputValue(), 'all');
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
+  await scenario('consensus: salva, carrega, duplica e exclui equipe', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="consensus"]');
+    await page.check('[name="team-mode"][value="manual"]');
+    await page.click('.team-advanced summary');
+    await page.waitForSelector('#team-name');
+    await page.locator('[data-team-row]').first().locator('[name="member-modality"]').selectOption('api-local');
+    await page.fill('#team-name', 'CRM');
+    await page.click('[data-action="save-team"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-nav="consensus"]');
+    await page.click('.team-advanced summary');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM'));
+    await page.selectOption('#team-templates', { label: 'CRM' });
+    await page.waitForFunction(() => document.querySelector('[data-team-row] [name="member-modality"]')?.value === 'api-local');
+    await page.click('[data-action="duplicate-team"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM (cópia)'));
+    await page.selectOption('#team-templates', { label: 'CRM (cópia)' });
+    await page.click('[data-action="delete-team"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM'));
     assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
     await context.close();
   });

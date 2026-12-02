@@ -6,7 +6,9 @@ import { avatar, badge, emptyState, progressBar } from '../components.js';
 import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
 import { CONSENSUS_MODES } from '../../data/policy.js';
 import { navHref } from '../../lib/paths.js';
-import { DEPARTMENTS, suggestTeam } from '../../core/team.js';
+import { DEPARTMENTS, MODALITIES, PRIORITIES, suggestTeam } from '../../core/team.js';
+import { compatibilityFor } from '../../data/compatibility.js';
+import { authFor, isNoLogin } from '../../data/auth.js';
 
 const STATUS_LABEL = {
   RUNNING: 'Em andamento',
@@ -143,6 +145,32 @@ function setupView(ctx) {
                   <select class="select select-sm" name="member-dept" aria-label="Departamento">
                     ${DEPARTMENTS.map((dept, deptIndex) => html`<option value="${dept}" ${deptIndex === index % DEPARTMENTS.length ? 'selected' : ''}>${dept}</option>`)}
                   </select>
+                  <select class="select select-sm" name="member-modality" aria-label="Modalidade de conexão">
+                    ${MODALITIES.map((modality) => html`<option value="${modality}">${modality}</option>`)}
+                  </select>
+                  <select class="select select-sm" name="member-priority" aria-label="Prioridade">
+                    ${PRIORITIES.map((priority) => html`<option value="${priority}" ${priority === 'normal' ? 'selected' : ''}>${priority}</option>`)}
+                  </select>
+                  <input class="input" name="member-model" placeholder="modelo (opcional)" aria-label="Modelo" autocomplete="off" />
+                  <select class="select select-sm" name="member-fallback" aria-label="Alternativa (fallback)">
+                    <option value="">sem fallback</option>
+                    ${candidates.filter((item) => item.id !== provider.id).map((item) => html`<option value="${item.id}">${item.name}</option>`)}
+                  </select>
+                  ${(() => {
+                    const iframe = compatibilityFor(provider.id)?.iframe;
+                    const auth = authFor(provider.id);
+                    const tone = auth === 'local' || iframe === 'verified' ? 'ok' : iframe === 'unavailable' ? 'neutral' : 'info';
+                    const label = auth === 'local'
+                      ? 'local'
+                      : isNoLogin(provider.id)
+                        ? 'sem login (não testado)'
+                        : iframe === 'verified'
+                          ? 'iframe testado'
+                          : iframe === 'unavailable'
+                            ? 'somente aba'
+                            : 'não testado';
+                    return html`<span class="team-status" data-tone="${tone}">${label}</span>`;
+                  })()}
                   <button type="button" class="icon-btn" data-action="team-remove" aria-label="Remover participante">×</button>
                 </div>`)}
               </div>
@@ -158,6 +186,15 @@ function setupView(ctx) {
                 <div class="field"><label for="mission-orchestrator">Orquestrador principal</label><select id="mission-orchestrator" name="orchestrator" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
                 <div class="field"><label for="mission-synthesizer">Sintetizador</label><select id="mission-synthesizer" name="synthesizer" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
                 <div class="field"><label for="mission-reviewer">Revisor independente</label><select id="mission-reviewer" name="reviewer" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label for="team-name">Nome da equipe</label><input id="team-name" class="input" maxlength="40" placeholder="Ex.: CRM barbearias" autocomplete="off" /></div>
+                <div class="field"><label for="team-templates">Equipes salvas</label><select id="team-templates" class="select"><option value="">—</option></select></div>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-quiet btn-sm" data-action="save-team">Salvar equipe</button>
+                <button type="button" class="btn btn-quiet btn-sm" data-action="duplicate-team">Duplicar</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete-team">Excluir</button>
               </div>
             </details>
             <datalist id="provider-options">${candidates.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</datalist>

@@ -15,7 +15,7 @@ integração; ele classifica.
 | Grok | https://grok.com/ | web | not-tested | not-tested | participante |
 | DeepSeek | https://chat.deepseek.com/ | web | verified | verified | participante |
 | Qwen | https://chat.qwen.ai/ | web | not-tested | not-tested | participante |
-| Kimi | https://www.kimi.com/ | web | not-tested | not-tested | participante |
+| Kimi | https://www.kimi.ai/ | web | not-tested | not-tested | participante |
 | Le Chat (Mistral) | https://chat.mistral.ai/chat | web | not-tested | not-tested | participante |
 | Microsoft Copilot | https://copilot.com/ | web | not-tested | not-tested | participante |
 | Poe | https://poe.com/ | web | not-tested | not-tested | participante |

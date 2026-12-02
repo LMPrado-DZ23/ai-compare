@@ -50,7 +50,7 @@
       "loginMarker": ["a[href*=\"accounts.google.com\"]"],
       "limitMarker": []
     },
-    "kimi.com": {
+    "kimi.ai": {
       "strategy": "contenteditable",
       "input": ["div[contenteditable=\"true\"]", "textarea"],
       "send": ["button[type=\"submit\"]", "button[aria-label*=\"Send\"]"],

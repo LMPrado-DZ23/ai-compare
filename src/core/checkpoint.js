@@ -29,6 +29,12 @@ function agentsOf(debate) {
   return debate.stage === 'synthesis' ? [debate.synthesizerId] : debate.team.map((member) => member.id);
 }
 
+function requirementsOf(value) {
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === 'string' && item.trim()).slice(-10).map((item) => item.slice(0, 2000))
+    : [];
+}
+
 /** Cria o checkpoint da etapa atual. */
 export function createCheckpoint(debate, meta = {}) {
   if (!debate || typeof debate !== 'object') fail('Debate inválido.');
@@ -40,6 +46,7 @@ export function createCheckpoint(debate, meta = {}) {
     missionId: typeof meta.missionId === 'string' ? meta.missionId : debate.id,
     workspaceId: typeof meta.workspaceId === 'string' ? meta.workspaceId : null,
     savedAt: now,
+    requirements: requirementsOf(meta.requirements),
     debate,
     steps: agentsOf(debate).map((agent) => ({
       round: debate.round,
@@ -104,6 +111,7 @@ export function parseCheckpoint(raw) {
     missionId: typeof raw.missionId === 'string' ? raw.missionId : debate.id,
     workspaceId: typeof raw.workspaceId === 'string' ? raw.workspaceId : null,
     savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : Date.now(),
+    requirements: requirementsOf(raw.requirements),
     debate,
     steps: steps.map((step) => ({ ...step, captured: typeof step.captured === 'string' ? step.captured : null })),
   };
