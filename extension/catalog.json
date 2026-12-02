@@ -69,7 +69,7 @@
       "id": "copilot",
       "name": "Copilot",
       "company": "Microsoft",
-      "url": "https://copilot.microsoft.com/",
+      "url": "https://copilot.com/",
       "initial": "C",
       "category": "chat"
     },
@@ -117,7 +117,7 @@
       "id": "notebooklm",
       "name": "NotebookLM",
       "company": "Google",
-      "url": "https://notebooklm.google.com/",
+      "url": "https://notebook.google.com/",
       "initial": "N",
       "category": "research"
     },
@@ -125,7 +125,7 @@
       "id": "lmarena",
       "name": "LMArena",
       "company": "LMArena",
-      "url": "https://lmarena.ai/",
+      "url": "https://arena.ai/",
       "initial": "A",
       "category": "research"
     },

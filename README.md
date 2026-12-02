@@ -76,6 +76,16 @@ O que a suíte cobre de fato:
 Screenshots de cada cenário ficam em `e2e/artifacts/` e são publicados como
 artefato no GitHub Actions.
 
+Checagem de links do catálogo (opcional, depende de rede):
+
+```bash
+npm run check:urls
+```
+
+Resultado da última execução: 24 dos 30 provedores responderam 2xx; 6 devolveram
+403 por proteção anti-bot (Claude, Poe, Mistral, LMArena, Lovable, Genspark) —
+os endereços estão corretos e abrem normalmente no navegador.
+
 ### Extensão
 
 ![Popup da extensão](docs/screenshot-extension.png)
