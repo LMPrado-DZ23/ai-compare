@@ -4,6 +4,24 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.14.0] — 2026-12-02
+
+### Adicionado
+
+- **Resiliência de chamadas (Fase 5.2)**: `src/core/resilience.js` com
+  - retry exponencial limitado (padrão 3 tentativas, 200 ms → 2 s) **só para
+    erros transitórios** (rede, timeout, HTTP 429/5xx); erro de chave/prompt não
+    é repetido;
+  - **circuit breaker** por provedor (limite de falhas, cooldown e teste
+    meio-aberto) e `createResilientRunner` que bloqueia com circuito aberto;
+  - espera injetável para testes determinísticos.
+- 5 testes novos (transitório × permanente, backoff, esgotamento, circuito,
+  runner bloqueando com circuito aberto).
+
+### Notas
+
+- A integração do retry/circuito dentro de `createBudgetedCaller` ainda não foi
+  feita: `NOT_TESTED` (o orçamento já reserva/commita por chamada).
 ## [4.13.0] — 2026-12-02
 
 ### Adicionado
