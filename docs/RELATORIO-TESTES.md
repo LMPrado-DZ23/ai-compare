@@ -1,6 +1,21 @@
 # Relatório de testes — DZ23 AI Compare
 
-Data: 2026-12-02 · versão 4.23.0
+Data: 2026-12-02 · versão 4.24.0
+
+## Rodada P0 (conexões Web, login e chats reais) — 2026-12-02
+
+| Verificação | Resultado |
+|---|---|
+| `npm run check` | LINT OK (51 arquivos), tsc strict 0 erro, **276 testes, 276 pass, 0 fail**, build 102 arquivos, extensão 161 entradas |
+| `node e2e/extension.mjs` | **13/13**, com aba real, 37 linhas em Minhas conexões e 4 painéis |
+| `node e2e/run.mjs` | **21/21** |
+| axe (WCAG 2.2 AA) na página da extensão | **0 violações** (era 1: rótulo do logotipo) |
+| axe (WCAG 2.2 AA) no site local: `/`, `/comparar`, `/biblioteca`, `/ajustes` | **0 violações** em todas |
+| Sonda real nos provedores (perfil sem sessão) | ChatGPT/Claude/Gemini = `login`; DeepSeek = desafio anti-bot |
+| Missão real com 2+ contas logadas | `NOT_TESTED` — depende de login humano; sessões não são transferíveis |
+| Deploy Vercel | `BLOCKED_BY_EXTERNAL_DEPENDENCY` — sem `.vercel/project.json`, CLI ou token |
+
+## Rodada anterior (4.23.0)
 
 ## Comandos e resultados
 

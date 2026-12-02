@@ -196,7 +196,22 @@ export function needsLogin(adapter: Adapter): boolean {
   return adapter.loginMarker.some((selector) => document.querySelector(selector) !== null);
 }
 
-/** Sinal de limite de uso/captcha. */
+/** Sinal de limite de uso/captcha, incluindo desafio anti-bot genérico. */
+const CHALLENGE_TITLE = /(confirm\S*\s+que\s+voc|verify you are human|unusual traffic|just a moment|checking your browser|verifica\S*\s+de\s+seguran)/i;
+const CHALLENGE_FRAME = [
+  'iframe[src*="challenges.cloudflare.com"]',
+  'iframe[src*="hcaptcha.com"]',
+  'iframe[src*="recaptcha/api2/anchor"]',
+].join(', ');
+
+/** Título de página que denuncia desafio anti-bot (puro, testável). */
+export function isChallengeTitle(title: string): boolean {
+  return CHALLENGE_TITLE.test(title);
+}
+
 export function hitLimit(adapter: Adapter): boolean {
-  return adapter.limitMarker.some((selector) => document.querySelector(selector) !== null);
+  if (adapter.limitMarker.some((selector) => document.querySelector(selector) !== null)) return true;
+  const frame = document.querySelector(CHALLENGE_FRAME);
+  if (frame instanceof HTMLElement && frame.offsetParent !== null) return true;
+  return isChallengeTitle(document.title);
 }
