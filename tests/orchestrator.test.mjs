@@ -79,6 +79,44 @@ test('transporte que falha aborta o debate', async () => {
   assert.ok(events.includes('transport-error'));
 });
 
+test('retoma de um estado existente sem reenviar passos já respondidos', async () => {
+  const { createDebate, record } = await import('../src/core/debate.js');
+  const { createCheckpoint } = await import('../src/core/checkpoint.js');
+  let debate = createDebate('Objetivo', TEAM, { idFactory: () => 'm-resume', now: 1 });
+  debate = record(debate, 'a', 'proposta a já registrada', { now: 1 });
+  const checkpoint = createCheckpoint(debate, { now: 1 });
+  const sent = [];
+  const transport = async (request) => {
+    sent.push(request.agentId);
+    return scripted()(request);
+  };
+  const resumed = await runDebate({
+    goal: 'Objetivo',
+    team: TEAM,
+    transport,
+    debate,
+    checkpoint,
+    onEvent: () => undefined,
+  });
+  assert.equal(resumed.status, DEBATE_STATUS.CONSENSUS);
+  assert.equal(sent[0], 'b', 'deve começar pelos pendentes');
+  assert.equal(sent[1], 'c');
+  assert.equal(sent.filter((id) => id === 'a').length, 4, 'a só volta nas etapas seguintes');
+});
+
+test('retomada recusa avançar com passo enviado sem resposta', async () => {
+  const { createDebate } = await import('../src/core/debate.js');
+  const { createCheckpoint, markStep, STEP_STATE } = await import('../src/core/checkpoint.js');
+  let debate = createDebate('Objetivo', TEAM, { idFactory: () => 'm-conflict', now: 1 });
+  debate = { ...debate, records: [] };
+  let checkpoint = createCheckpoint(debate, { now: 1 });
+  checkpoint = markStep(checkpoint, 'b', STEP_STATE.SENT);
+  await assert.rejects(
+    () => runDebate({ goal: 'Objetivo', team: TEAM, transport: scripted(), debate, checkpoint }),
+    /sem resposta/,
+  );
+});
+
 test('abortar antes da segunda resposta encerra como ABORTED', async () => {
   const controller = { aborted: false };
   const transport = async (request) => {

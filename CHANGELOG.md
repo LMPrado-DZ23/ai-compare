@@ -4,6 +4,21 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.7.0] — 2026-12-02
+
+### Adicionado
+
+- **Retomada que continua a missão**: `runDebate` aceita um estado existente,
+  **pula passos já respondidos**, envia apenas os pendentes e segue as etapas a
+  partir da atual. O botão **Retomar** do workspace agora continua de verdade.
+- Retomada com passo `sent` sem resposta é **recusada** com mensagem clara
+  (decisão capturar/reenviar/pular continua no núcleo, sem auto-resolver).
+- 2 testes novos de retomada (continuação sem reenvio; recusa de conflito).
+
+### Testes
+
+- 161 testes de unidade; E2E site 13/13; extensão 8/8; check verde.
+
 ## [4.6.0] — 2026-12-02
 
 ### Adicionado

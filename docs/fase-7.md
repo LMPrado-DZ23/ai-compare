@@ -8,8 +8,8 @@ Data: 2026-12-02 · `src/core/checkpoint.js` · `tests/checkpoint.test.mjs`
 |---|---|---|---|
 | 7.1 | Checkpoint por passo com id único e estado pending → sent → answered | `createCheckpoint`/`markStep`; teste de transição | PASS |
 | 7.2 | Persistência no IndexedDB da extensão | app grava `debate-checkpoint` a cada etapa via `setItem`; boot lê com `parseCheckpoint` | PASS (gravação exercitada por código; leitura no boot) |
-| 7.3 | Oferecer “Retomar missão em andamento” ao reabrir | banner com Retomar/Descartar no workspace quando `isResumable` | PARTIAL (restaura painel/trilha; não reenfileira sozinho) |
-| 7.4 | Prevenção de duplicata: passo `sent` sem resposta exige decisão | `conflicts` + `resolveConflict(capture\|resend\|skip)` com testes | PASS (núcleo) / NOT_TESTED (diálogo na UI) |
+| 7.3 | Oferecer “Retomar missão em andamento” ao reabrir | banner Retomar **continua a missão**: pula passos já respondidos, envia só os pendentes e segue as etapas; 2 testes de retomada | PASS (com contas reais: NOT_TESTED) |
+| 7.4 | Prevenção de duplicata: passo `sent` sem resposta exige decisão | `conflicts` + `resolveConflict(capture\|resend\|skip)`; retomada **recusa** continuar com conflito e explica | PASS (núcleo) / PARTIAL (diálogo de decisão na tela ainda não existe) |
 | 7.5 | Pausar/cancelar/recuperar após falha | abort do orquestrador + checkpoint dos estágios | PARTIAL |
 | 7.6 | Exportação/importação e cota | exportação/importação já existentes; `storageEstimate` na UI | PARTIAL (teste de 20 MB não executado) |
 | 7.7 | Exportação sem chaves/tokens | ainda não há armazenamento de chaves (Fase 5) | N/A nesta versão |

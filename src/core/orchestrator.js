@@ -16,6 +16,7 @@ import {
   parseVote,
   DEBATE_STATUS,
 } from './debate.js';
+import { conflicts } from './checkpoint.js';
 
 function validate(stage, raw) {
   if (stage === 'critique') parseCritique(raw);
@@ -55,14 +56,27 @@ export async function runDebate(options) {
     onEvent = () => {},
     signal,
     correctionRetries = 1,
+    debate: initialDebate,
+    checkpoint,
   } = options ?? {};
 
   if (typeof transport !== 'function') throw new Error('Transporte obrigatório.');
-  let debate = createDebate(goal, team, { mode, maxRounds, target, synthesizerId });
-  onEvent({ type: 'start', debate });
+  if (checkpoint && conflicts(checkpoint).length) {
+    throw new Error(
+      `Há ${conflicts(checkpoint).length} passo(s) enviados sem resposta. Decida capturar, reenviar ou pular antes de continuar.`,
+    );
+  }
+  let debate = initialDebate ?? createDebate(goal, team, { mode, maxRounds, target, synthesizerId });
+  if (debate.status !== DEBATE_STATUS.RUNNING) throw new Error('Missão não está ativa.');
+  if (!initialDebate) onEvent({ type: 'start', debate });
+  else onEvent({ type: 'resume', debate });
 
   while (debate.status === DEBATE_STATUS.RUNNING) {
     for (const agentId of stageAgents(debate)) {
+      const already = debate.records.some(
+        (item) => item.round === debate.round && item.stage === debate.stage && item.agent === agentId,
+      );
+      if (already) continue;
       if (signal?.aborted) {
         debate = abort(debate);
         onEvent({ type: 'aborted', debate });
