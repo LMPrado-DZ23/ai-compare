@@ -14,6 +14,7 @@ import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEsti
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
+import { normalizeConfig } from './core/team.js';
 import { composeWithMemory, createMemoryEntry, upsertMemory } from './core/memory.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
@@ -417,7 +418,10 @@ function renderView() {
 
   const view = ROUTES.includes(state.activeView) ? state.activeView : 'workspace';
   setHtml(document.getElementById('main'), roots[view](ctx));
-  if (view === 'consensus') void hydrateMemory();
+  if (view === 'consensus') {
+    void hydrateMemory();
+    void hydrateTeamConfig();
+  }
 
   if (IS_EXTENSION) {
     if (runtime.layoutWorkspace !== workspace.id) {
@@ -544,6 +548,15 @@ function bindEvents() {
     for (const panel of document.querySelectorAll('[data-team-panel]')) {
       panel.hidden = panel.dataset.teamPanel !== mode;
     }
+    persistTeamFromForm();
+  });
+
+  delegate(document.body, 'change', '#team-rows select, #team-rows input', () => {
+    persistTeamFromForm();
+  });
+
+  delegate(document.body, 'input', '#team-rows input', () => {
+    persistTeamFromForm();
   });
 
   delegate(document.body, 'click', '[data-action="team-add"]', () => {
@@ -1027,6 +1040,71 @@ async function hydrateMemory() {
   const workspace = currentWorkspace(store.getState());
   const entries = await getItem(memoryKey(workspace.id)).catch(() => []);
   renderMemory(entries);
+}
+
+function teamConfigKey(workspaceId) {
+  return `team-config-${workspaceId}`;
+}
+
+function readTeamConfigFromForm(form) {
+  const mode = String(form.querySelector('[name="team-mode"]:checked')?.value ?? 'auto');
+  if (mode !== 'manual') return normalizeConfig({ mode, members: [] });
+  const members = [...form.querySelectorAll('[data-team-row]')]
+    .map((row) => ({
+      id: String(row.querySelector('[name="member"]')?.value ?? '').trim(),
+      role: String(row.querySelector('[name="member-role"]')?.value ?? 'Tech Lead'),
+      department: String(row.querySelector('[name="member-dept"]')?.value ?? ''),
+      modality: String(row.querySelector('[name="member-modality"]')?.value ?? ''),
+      priority: String(row.querySelector('[name="member-priority"]')?.value ?? ''),
+      model: String(row.querySelector('[name="member-model"]')?.value ?? ''),
+      fallback: String(row.querySelector('[name="member-fallback"]')?.value ?? ''),
+    }))
+    .filter((member) => member.id);
+  return normalizeConfig({ mode: 'manual', members });
+}
+
+function persistTeamFromForm() {
+  const form = document.getElementById('mission-form');
+  if (!form) return;
+  const workspace = currentWorkspace(store.getState());
+  void setItem(teamConfigKey(workspace.id), readTeamConfigFromForm(form)).catch(() => undefined);
+}
+
+function applyTeamField(row, name, value) {
+  const field = row.querySelector(`[name="${name}"]`);
+  if (!field || value == null) return;
+  if (field.tagName === 'SELECT' && ![...field.options].some((option) => option.value === value)) return;
+  field.value = value;
+}
+
+async function hydrateTeamConfig() {
+  const form = document.getElementById('mission-form');
+  if (!form) return;
+  const workspace = currentWorkspace(store.getState());
+  const config = await getItem(teamConfigKey(workspace.id)).catch(() => null);
+  if (!config || !Array.isArray(config.members) || !config.members.length) return;
+  const radio = form.querySelector(`[name="team-mode"][value="${config.mode}"]`);
+  if (radio) radio.checked = true;
+  for (const panel of form.querySelectorAll('[data-team-panel]')) panel.hidden = panel.dataset.teamPanel !== config.mode;
+  const rows = [...form.querySelectorAll('[data-team-row]')];
+  while (rows.length < config.members.length && rows.length < 64 && rows.length) {
+    const clone = rows[rows.length - 1].cloneNode(true);
+    const input = clone.querySelector('[name="member"]');
+    if (input) input.value = '';
+    rows[rows.length - 1].parentElement.append(clone);
+    rows.push(clone);
+  }
+  config.members.forEach((member, index) => {
+    const row = rows[index];
+    if (!row) return;
+    applyTeamField(row, 'member', member.id);
+    applyTeamField(row, 'member-role', member.role);
+    applyTeamField(row, 'member-dept', member.department);
+    applyTeamField(row, 'member-modality', member.modality);
+    applyTeamField(row, 'member-priority', member.priority);
+    applyTeamField(row, 'member-model', member.model);
+    applyTeamField(row, 'member-fallback', member.fallback);
+  });
 }
 
 function memoryKey(workspaceId) {
@@ -2504,6 +2582,11 @@ async function createMissionFromForm(form) {
     ? [...form.querySelectorAll('[data-team-row]')].map((row) => ({
         id: String(row.querySelector('[name="member"]')?.value ?? '').trim(),
         role: String(row.querySelector('[name="member-role"]')?.value ?? ROLES[0]),
+        department: String(row.querySelector('[name="member-dept"]')?.value ?? ''),
+        modality: String(row.querySelector('[name="member-modality"]')?.value ?? ''),
+        priority: String(row.querySelector('[name="member-priority"]')?.value ?? ''),
+        model: String(row.querySelector('[name="member-model"]')?.value ?? ''),
+        fallback: String(row.querySelector('[name="member-fallback"]')?.value ?? ''),
       }))
     : mode === 'all'
       ? data.getAll('all-team').map((id) => ({ id: String(id), role: ROLES[0] }))
@@ -2513,7 +2596,7 @@ async function createMissionFromForm(form) {
           return ids.map((id, index) => ({ id, role: roles[index] || ROLES[0] }));
         })();
   const seen = new Set();
-  const members = entries.filter((entry) => entry.id && !seen.has(entry.id) && seen.add(entry.id));
+  let members = entries.filter((entry) => entry.id && !seen.has(entry.id) && seen.add(entry.id));
   if (members.length < 2) {
     toast('Selecione ao menos duas IAs.', 'error');
     return;
@@ -2522,6 +2605,9 @@ async function createMissionFromForm(form) {
     toast('Máximo de 64 participantes.', 'error');
     return;
   }
+  const config = normalizeConfig({ mode, members });
+  members = config.members;
+  void setItem(teamConfigKey(currentWorkspace(store.getState()).id), config).catch(() => undefined);
   try {
     const team = members.map((entry) => ({ id: entry.id, role: entry.role }));
     runtime.mission = createMission(data.get('goal'), team, {

@@ -6,7 +6,7 @@ import { avatar, badge, emptyState, progressBar } from '../components.js';
 import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
 import { CONSENSUS_MODES } from '../../data/policy.js';
 import { navHref } from '../../lib/paths.js';
-import { DEPARTMENTS, suggestTeam } from '../../core/team.js';
+import { DEPARTMENTS, MODALITIES, PRIORITIES, suggestTeam } from '../../core/team.js';
 
 const STATUS_LABEL = {
   RUNNING: 'Em andamento',
@@ -142,6 +142,17 @@ function setupView(ctx) {
                   </select>
                   <select class="select select-sm" name="member-dept" aria-label="Departamento">
                     ${DEPARTMENTS.map((dept, deptIndex) => html`<option value="${dept}" ${deptIndex === index % DEPARTMENTS.length ? 'selected' : ''}>${dept}</option>`)}
+                  </select>
+                  <select class="select select-sm" name="member-modality" aria-label="Modalidade de conexão">
+                    ${MODALITIES.map((modality) => html`<option value="${modality}">${modality}</option>`)}
+                  </select>
+                  <select class="select select-sm" name="member-priority" aria-label="Prioridade">
+                    ${PRIORITIES.map((priority) => html`<option value="${priority}" ${priority === 'normal' ? 'selected' : ''}>${priority}</option>`)}
+                  </select>
+                  <input class="input" name="member-model" placeholder="modelo (opcional)" aria-label="Modelo" autocomplete="off" />
+                  <select class="select select-sm" name="member-fallback" aria-label="Alternativa (fallback)">
+                    <option value="">sem fallback</option>
+                    ${candidates.filter((item) => item.id !== provider.id).map((item) => html`<option value="${item.id}">${item.name}</option>`)}
                   </select>
                   <button type="button" class="icon-btn" data-action="team-remove" aria-label="Remover participante">×</button>
                 </div>`)}

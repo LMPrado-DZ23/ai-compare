@@ -502,6 +502,34 @@ try {
     await context.close();
   });
 
+  await scenario('consensus: equipe persiste modalidade, modelo e fallback', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="consensus"]');
+    await page.check('[name="team-mode"][value="manual"]');
+    await page.waitForSelector('[data-team-row]');
+    const row = page.locator('[data-team-row]').first();
+    await row.locator('[name="member-modality"]').selectOption('api-local');
+    const fallback = await row.locator('[name="member-fallback"] option').nth(1).getAttribute('value');
+    await row.locator('[name="member-fallback"]').selectOption(fallback);
+    await row.locator('[name="member-model"]').fill('sonnet');
+    await page.waitForTimeout(400);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-nav="consensus"]');
+    await page.waitForFunction(() => document.querySelector('[data-team-row] [name="member-modality"]')?.value === 'api-local');
+    const restored = await page.evaluate(() => {
+      const first = document.querySelector('[data-team-row]');
+      return {
+        mode: document.querySelector('[name="team-mode"]:checked')?.value,
+        modality: first.querySelector('[name="member-modality"]')?.value,
+        model: first.querySelector('[name="member-model"]')?.value,
+        fallback: first.querySelector('[name="member-fallback"]')?.value,
+      };
+    });
+    assert.deepEqual(restored, { mode: 'manual', modality: 'api-local', model: 'sonnet', fallback });
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });

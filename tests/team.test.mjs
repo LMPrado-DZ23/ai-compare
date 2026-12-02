@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTeam, suggestTeam, detectNeeds, DEPARTMENTS } from '../src/core/team.js';
+import { resolveTeam, suggestTeam, detectNeeds, DEPARTMENTS, normalizeMember, normalizeConfig, MODALITIES } from '../src/core/team.js';
 
 const catalog = [
   { id: 'chatgpt', name: 'ChatGPT' },
@@ -26,6 +26,21 @@ test('sugestao e deterministica e respeita o tamanho', () => {
   assert.deepEqual(a, b);
   assert.equal(a.length, 3);
   assert.ok(a.every((m) => DEPARTMENTS.includes(m.department)));
+});
+
+test('normaliza participante e configuracao com limites', () => {
+  const member = normalizeMember({ id: 'claude', modality: 'api-local', priority: 'alta', model: 'sonnet', fallback: 'chatgpt' });
+  assert.equal(member.modality, 'api-local');
+  assert.equal(member.priority, 'alta');
+  assert.equal(member.model, 'sonnet');
+  const invalid = normalizeMember({ id: 'x', modality: 'fax', priority: 'urgente' });
+  assert.equal(invalid.modality, 'web');
+  assert.equal(invalid.priority, 'normal');
+  assert.ok(MODALITIES.includes(invalid.modality));
+  const config = normalizeConfig({ mode: 'manual', members: [member, { ...member }, normalizeMember({ id: 'gpt' })] });
+  assert.equal(config.mode, 'manual');
+  assert.equal(config.members.length, 2);
+  assert.throws(() => normalizeMember({}), /sem IA/);
 });
 
 test('resolveTeam valida modo, quorum, duplicatas e teto', () => {

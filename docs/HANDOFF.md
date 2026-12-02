@@ -34,9 +34,9 @@ votação sem auto-voto, placar e retomada de missão.
 
 ```bash
 npm ci
-npm run check                 # lint + tsc strict + 250 testes + build
+npm run check                 # lint + tsc strict + 251 testes + build
 npm run dev                   # site local (gateway mock)
-node e2e/run.mjs              # 19 cenários do site
+node e2e/run.mjs              # 20 cenários do site
 node e2e/extension.mjs        # 10 cenários com extensão carregada (precisa display)
 npm run build:extension       # dist-extension/ para carregar sem compactação
 ```
