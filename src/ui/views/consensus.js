@@ -158,15 +158,16 @@ function setupView(ctx) {
                   </select>
                   ${(() => {
                     const iframe = compatibilityFor(provider.id)?.iframe;
-                    const tone = iframe === 'verified' || authFor(provider.id) === 'local' ? 'ok' : iframe === 'unavailable' ? 'neutral' : 'info';
-                    const label = iframe === 'verified'
-                      ? 'iframe testado'
-                      : iframe === 'unavailable'
-                        ? 'somente aba'
-                        : authFor(provider.id) === 'local'
-                          ? 'local'
-                          : isNoLogin(provider.id)
-                            ? 'sem login (não testado)'
+                    const auth = authFor(provider.id);
+                    const tone = auth === 'local' || iframe === 'verified' ? 'ok' : iframe === 'unavailable' ? 'neutral' : 'info';
+                    const label = auth === 'local'
+                      ? 'local'
+                      : isNoLogin(provider.id)
+                        ? 'sem login (não testado)'
+                        : iframe === 'verified'
+                          ? 'iframe testado'
+                          : iframe === 'unavailable'
+                            ? 'somente aba'
                             : 'não testado';
                     return html`<span class="team-status" data-tone="${tone}">${label}</span>`;
                   })()}

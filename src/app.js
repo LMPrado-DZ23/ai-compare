@@ -16,6 +16,8 @@ import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
 import { addRequirement, applyRequirements } from './core/requirements.js';
 import { normalizeConfig, createTemplate, upsertTemplate, duplicateTemplate } from './core/team.js';
+import { compatibilityFor } from './data/compatibility.js';
+import { authFor, isNoLogin } from './data/auth.js';
 import { composeWithMemory, createMemoryEntry, upsertMemory } from './core/memory.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
@@ -555,7 +557,13 @@ function bindEvents() {
     persistTeamFromForm();
   });
 
-  delegate(document.body, 'change', '#team-rows select, #team-rows input', () => {
+  delegate(document.body, 'change', '#team-rows select, #team-rows input', (event, element) => {
+    updateTeamStatus(element.closest('[data-team-row]'));
+    persistTeamFromForm();
+  });
+
+  delegate(document.body, 'input', '#team-rows input', (event, element) => {
+    updateTeamStatus(element.closest('[data-team-row]'));
     persistTeamFromForm();
   });
 
@@ -1075,6 +1083,24 @@ async function refreshTeamTemplates(selectedId) {
   select.replaceChildren(new Option('—', ''));
   for (const template of list) select.append(new Option(template.name, template.id));
   if (selectedId) select.value = selectedId;
+}
+
+function updateTeamStatus(row) {
+  const id = row?.querySelector('[name="member"]')?.value.trim();
+  const badgeEl = row?.querySelector('.team-status');
+  if (!id || !badgeEl) return;
+  const iframe = compatibilityFor(id)?.iframe;
+  const auth = authFor(id);
+  badgeEl.textContent = auth === 'local'
+    ? 'local'
+    : isNoLogin(id)
+      ? 'sem login (não testado)'
+      : iframe === 'verified'
+        ? 'iframe testado'
+        : iframe === 'unavailable'
+          ? 'somente aba'
+          : 'não testado';
+  badgeEl.dataset.tone = auth === 'local' || iframe === 'verified' ? 'ok' : iframe === 'unavailable' ? 'neutral' : 'info';
 }
 
 function teamConfigKey(workspaceId) {

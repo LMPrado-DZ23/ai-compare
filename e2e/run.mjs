@@ -478,6 +478,8 @@ try {
     const before = await page.locator('[data-team-row]').count();
     assert.equal(await page.locator('[data-team-row] .team-status').count(), before);
     assert.ok((await page.locator('[data-team-row] .team-status').first().innerText()).length > 0);
+    await page.locator('[data-team-row] [name="member"]').first().fill('ollama');
+    await page.waitForFunction(() => document.querySelector('[data-team-row] .team-status')?.textContent === 'local');
     await page.click('[data-action="team-add"]');
     assert.equal(await page.locator('[data-team-row]').count(), before + 1);
     await page.check('[name="team-mode"][value="all"]');
