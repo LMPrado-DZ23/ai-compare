@@ -170,6 +170,15 @@ function setupView(ctx) {
                 <div class="field"><label for="mission-synthesizer">Sintetizador</label><select id="mission-synthesizer" name="synthesizer" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
                 <div class="field"><label for="mission-reviewer">Revisor independente</label><select id="mission-reviewer" name="reviewer" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
               </div>
+              <div class="form-grid">
+                <div class="field"><label for="team-name">Nome da equipe</label><input id="team-name" class="input" maxlength="40" placeholder="Ex.: CRM barbearias" autocomplete="off" /></div>
+                <div class="field"><label for="team-templates">Equipes salvas</label><select id="team-templates" class="select"><option value="">—</option></select></div>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-quiet btn-sm" data-action="save-team">Salvar equipe</button>
+                <button type="button" class="btn btn-quiet btn-sm" data-action="duplicate-team">Duplicar</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete-team">Excluir</button>
+              </div>
             </details>
             <datalist id="provider-options">${candidates.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</datalist>
           </fieldset>

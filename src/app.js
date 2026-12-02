@@ -14,7 +14,7 @@ import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEsti
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
-import { normalizeConfig } from './core/team.js';
+import { normalizeConfig, createTemplate, upsertTemplate, duplicateTemplate } from './core/team.js';
 import { composeWithMemory, createMemoryEntry, upsertMemory } from './core/memory.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
@@ -421,6 +421,7 @@ function renderView() {
   if (view === 'consensus') {
     void hydrateMemory();
     void hydrateTeamConfig();
+    void refreshTeamTemplates();
   }
 
   if (IS_EXTENSION) {
@@ -553,6 +554,16 @@ function bindEvents() {
 
   delegate(document.body, 'change', '#team-rows select, #team-rows input', () => {
     persistTeamFromForm();
+  });
+
+  delegate(document.body, 'change', '#team-templates', async (event, element) => {
+    const form = document.getElementById('mission-form');
+    const templates = await loadTemplates();
+    const found = templates.find((template) => template.id === element.value);
+    if (!form || !found) return;
+    applyTeamConfig(form, found);
+    persistTeamFromForm();
+    toast(`Equipe "${found.name}" carregada.`);
   });
 
   delegate(document.body, 'input', '#team-rows input', () => {
@@ -1042,6 +1053,26 @@ async function hydrateMemory() {
   renderMemory(entries);
 }
 
+const TEAM_TEMPLATES_KEY = 'team-templates';
+
+async function loadTemplates() {
+  const list = await getItem(TEAM_TEMPLATES_KEY).catch(() => []);
+  return Array.isArray(list) ? list : [];
+}
+
+async function saveTemplates(list) {
+  await setItem(TEAM_TEMPLATES_KEY, list.slice(-20));
+}
+
+async function refreshTeamTemplates(selectedId) {
+  const select = document.getElementById('team-templates');
+  if (!select) return;
+  const list = await loadTemplates();
+  select.replaceChildren(new Option('—', ''));
+  for (const template of list) select.append(new Option(template.name, template.id));
+  if (selectedId) select.value = selectedId;
+}
+
 function teamConfigKey(workspaceId) {
   return `team-config-${workspaceId}`;
 }
@@ -1077,12 +1108,7 @@ function applyTeamField(row, name, value) {
   field.value = value;
 }
 
-async function hydrateTeamConfig() {
-  const form = document.getElementById('mission-form');
-  if (!form) return;
-  const workspace = currentWorkspace(store.getState());
-  const config = await getItem(teamConfigKey(workspace.id)).catch(() => null);
-  if (!config) return;
+function applyTeamConfig(form, config) {
   const radio = form.querySelector(`[name="team-mode"][value="${config.mode}"]`);
   if (radio) radio.checked = true;
   for (const panel of form.querySelectorAll('[data-team-panel]')) panel.hidden = panel.dataset.teamPanel !== config.mode;
@@ -1106,6 +1132,15 @@ async function hydrateTeamConfig() {
     applyTeamField(row, 'member-model', member.model);
     applyTeamField(row, 'member-fallback', member.fallback);
   });
+}
+
+async function hydrateTeamConfig() {
+  const form = document.getElementById('mission-form');
+  if (!form) return;
+  const workspace = currentWorkspace(store.getState());
+  const config = await getItem(teamConfigKey(workspace.id)).catch(() => null);
+  if (!config) return;
+  applyTeamConfig(form, config);
 }
 
 function memoryKey(workspaceId) {
@@ -1454,6 +1489,51 @@ async function handleAction(action, element, event) {
       case 'open-library':
         navigate('library');
         return;
+
+      case 'save-team': {
+        const form = document.getElementById('mission-form');
+        const name = document.getElementById('team-name')?.value.trim() ?? '';
+        if (!form) return;
+        try {
+          const config = readTeamConfigFromForm(form);
+          const template = createTemplate({ name, mode: config.mode, members: config.members });
+          const next = upsertTemplate(await loadTemplates(), template);
+          await saveTemplates(next);
+          await refreshTeamTemplates(template.id);
+          document.getElementById('team-name').value = '';
+          toast(`Equipe "${template.name}" salva.`);
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+        return;
+      }
+
+      case 'duplicate-team': {
+        const id = document.getElementById('team-templates')?.value;
+        const templates = await loadTemplates();
+        const found = templates.find((template) => template.id === id);
+        if (!found) {
+          toast('Selecione uma equipe salva para duplicar.', 'error');
+          return;
+        }
+        const copy = duplicateTemplate(found);
+        await saveTemplates(upsertTemplate(templates, copy));
+        await refreshTeamTemplates(copy.id);
+        toast(`Equipe "${copy.name}" criada.`);
+        return;
+      }
+
+      case 'delete-team': {
+        const id = document.getElementById('team-templates')?.value;
+        if (!id) {
+          toast('Selecione uma equipe salva para excluir.', 'error');
+          return;
+        }
+        await saveTemplates((await loadTemplates()).filter((template) => template.id !== id));
+        await refreshTeamTemplates();
+        toast('Equipe excluída.');
+        return;
+      }
 
       case 'add-memory': {
         const text = document.getElementById('memory-text')?.value.trim() ?? '';

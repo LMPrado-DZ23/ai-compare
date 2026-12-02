@@ -81,6 +81,23 @@ export function normalizeConfig(config = {}, { max = 64 } = {}) {
   return { mode, members };
 }
 
+export function createTemplate({ name, mode = 'manual', members = [] } = {}, { at = Date.now() } = {}) {
+  const label = String(name ?? '').trim().slice(0, 40);
+  if (label.length < 2) throw new Error('Nome da equipe muito curto.');
+  const config = normalizeConfig({ mode, members });
+  if (config.members.length < 2) throw new Error('Equipe precisa de ao menos 2 participantes.');
+  return { id: `t${at}-${label.toLowerCase().replace(/\s+/g, '-')}`, name: label, mode: config.mode, members: config.members, at };
+}
+
+export function upsertTemplate(templates, template) {
+  const list = (Array.isArray(templates) ? templates : []).filter((item) => item && item.id !== template.id && item.name !== template.name);
+  return [...list, template].slice(-20);
+}
+
+export function duplicateTemplate(template, { at = Date.now() } = {}) {
+  return createTemplate({ name: `${template.name} (cópia)`.slice(0, 40), mode: template.mode, members: template.members }, { at });
+}
+
 export function resolveTeam(mode, { auto = [], manual = [], all = [] } = {}, { max = 64 } = {}) {
   if (!TEAM_MODES.includes(mode)) throw new Error('Modo de equipe inválido.');
   const source = mode === 'manual' ? manual : mode === 'all' ? all : auto;

@@ -8,9 +8,9 @@ Data: 2026-12-02 · versão 4.23.0
 |---|---|
 | `npm run lint` | LINT OK — 48 arquivos, 0 aviso |
 | `npm run typecheck` | tsc strict, 0 erro |
-| `npm test` | **251 testes, 251 pass, 0 fail** |
+| `npm test` | **252 testes, 251 pass, 0 fail** |
 | `npm run build` | dist/ 76 arquivos; dist-extension/ 127 entradas |
-| `node e2e/run.mjs` | **20/20** cenários do site |
+| `node e2e/run.mjs` | **21/21** cenários do site |
 | `node e2e/extension.mjs` | **10/10** cenários com extensão carregada |
 | `node e2e/live.mjs <url>` | **6/6** contra a produção |
 | CI (GitHub Actions) | verde nos commits da entrega |
@@ -19,12 +19,12 @@ Data: 2026-12-02 · versão 4.23.0
 
 ## Cobertura por suíte
 
-- **Unidade (251):** schema/estado, migração v1→v2, URLs inseguras, consensus
+- **Unidade (252):** schema/estado, migração v1→v2, URLs inseguras, consensus
   legado, debate (5 etapas, DEADLOCK, 10 modos, contexto), orquestrador (laço,
   retry de JSON, retomada, abort), orçamento (UNKNOWN/vencido/pago/reservas),
   checkpoint (passos, conflito, serialização), catálogo (export/import/merge),
   protocolo DZ23, adaptadores, manifesto/DNR/CSP, Vercel/Netlify/hospedagem.
-- **E2E site (20):** boot, rodada, captura, workspaces, tema, paleta, foco,
+- **E2E site (21):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso legado completo, exportação/importação, XSS,
   mobile, persistência, modo assistido sem token.
 - **E2E extensão (10):** Workspace com 3 provedores reais em iframe, layouts 1–9

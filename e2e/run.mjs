@@ -536,6 +536,31 @@ try {
     await context.close();
   });
 
+  await scenario('consensus: salva, carrega, duplica e exclui equipe', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="consensus"]');
+    await page.check('[name="team-mode"][value="manual"]');
+    await page.click('.team-advanced summary');
+    await page.waitForSelector('#team-name');
+    await page.locator('[data-team-row]').first().locator('[name="member-modality"]').selectOption('api-local');
+    await page.fill('#team-name', 'CRM');
+    await page.click('[data-action="save-team"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-nav="consensus"]');
+    await page.click('.team-advanced summary');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM'));
+    await page.selectOption('#team-templates', { label: 'CRM' });
+    await page.waitForFunction(() => document.querySelector('[data-team-row] [name="member-modality"]')?.value === 'api-local');
+    await page.click('[data-action="duplicate-team"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM (cópia)'));
+    await page.selectOption('#team-templates', { label: 'CRM (cópia)' });
+    await page.click('[data-action="delete-team"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#team-templates option')].some((option) => option.textContent === 'CRM'));
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });
