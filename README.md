@@ -54,7 +54,7 @@ npm run lint        # CSP, catálogo, URLs, segredos, manifest, extensão
 npm run typecheck   # TypeScript strict da camada de extensão (tsc)
 npm test            # 257 testes de unidade (node:test)
 npm run test:e2e    # 21 cenários reais do site em Chromium
-npm run test:e2e:extension  # 10 cenários com a extensão carregada de verdade
+npm run test:e2e:extension  # 11 cenários com a extensão carregada de verdade
 npm run build       # gera dist/ e dist-extension/
 ```
 
@@ -67,7 +67,7 @@ O que a suíte cobre de fato:
 - **E2E do site (17):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso completo, exportação, importação, XSS, mobile,
   persistência e modo assistido sem token.
-- **E2E da extensão (10):** Workspace com 3 provedores em iframes reais (ChatGPT,
+- **E2E da extensão (11):** Workspace com 3 provedores em iframes reais (ChatGPT,
   Claude, DeepSeek), origem forjada ignorada, `compare.html` com q/sites/lote,
   site na Vercel sem iframes e headers anti-enquadramento preservados no topo.
 

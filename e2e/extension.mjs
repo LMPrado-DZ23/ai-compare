@@ -259,6 +259,14 @@ try {
     await page.click('[data-action="cancel-run"]').catch(() => {});
   });
 
+  await scenario('painel de debate tem substituicao e requisitos inertes sem missao', async () => {
+    await page.goto(`chrome-extension://${extensionId}/app.html#/workspace`);
+    await page.waitForSelector('#substitute-agent', { state: 'attached' });
+    assert.equal(await page.locator('#substitute-agent').isDisabled(), true);
+    assert.equal(await page.locator('#substitute-with').isDisabled(), true);
+    assert.equal(await page.locator('#debate-requirement').count(), 1);
+  });
+
   assert.equal(errors.length, 0, `erros de página: ${errors.join(' | ')}`);
   await page.close();
 } catch (error) {

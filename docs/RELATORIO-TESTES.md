@@ -11,7 +11,7 @@ Data: 2026-12-02 · versão 4.23.0
 | `npm test` | **257 testes, 257 pass, 0 fail** |
 | `npm run build` | dist/ 76 arquivos; dist-extension/ 127 entradas |
 | `node e2e/run.mjs` | **21/21** cenários do site |
-| `node e2e/extension.mjs` | **10/10** cenários com extensão carregada |
+| `node e2e/extension.mjs` | **11/11** cenários com extensão carregada |
 | `node e2e/live.mjs <url>` | **6/6** contra a produção |
 | CI (GitHub Actions) | verde nos commits da entrega |
 | Vercel | deploy verde; `/`, `/workspace`, `/consensus`, `/config/providers.json` = 200 |

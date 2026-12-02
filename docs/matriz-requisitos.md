@@ -120,7 +120,7 @@ externa), **N/A**.
 |---|---|---|---|
 | 10.1 | Lint/tsc/unidade | `npm run check` verde | PASS |
 | 10.2 | Integração do orquestrador | 7 testes de orchestrator | PASS |
-| 10.3 | E2E extensão real | 10/10 (Chromium + extensão) | PASS |
+| 10.3 | E2E extensão real | 11/11 (Chromium + extensão) | PASS |
 | 10.4 | Testes de ataque | 1 ataque externo + headers negativos | PASS |
 | 10.5 | Persistência/duplicata | testes de checkpoint/retomada | PASS |
 | 10.6 | Axe/WCAG | não executado | NOT_TESTED |
