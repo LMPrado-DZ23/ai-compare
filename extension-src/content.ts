@@ -25,8 +25,12 @@ import {
 import { answerMessage, parseAsk, readyMessage, statusMessage } from './protocol';
 const PARENT_ORIGIN = `chrome-extension://${chrome.runtime.id}`;
 const INPUT_TIMEOUT_MS = 8000;
-const ANSWER_TIMEOUT_MS = 120000;
-const POLL_MS = 700;
+const ANSWER_TIMEOUT_MS = 150000;
+const POLL_MS = 500;
+/** Piso de tempo de geração: evita capturar a resposta antes do primeiro token. */
+const ANSWER_MIN_MS = 3000;
+/** Silêncio exigido (rodadas de 500 ms) só conta se o botão de parar sumiu. */
+const STABLE_ROUNDS = 4;
 
 type Result = { ok: true; text: string } | { ok: false; reason: string };
 type StatusSink = (state: 'typed' | 'sent', reason?: string) => void;
@@ -53,16 +57,19 @@ async function waitForInput(adapter: Adapter): Promise<HTMLElement | null> {
 
 async function waitForAnswer(adapter: Adapter): Promise<string | null> {
   const deadline = Date.now() + ANSWER_TIMEOUT_MS;
+  const startedAt = Date.now();
   let previous: string | null = null;
-  let stableTicks = 0;
+  let stableRounds = 0;
   while (Date.now() < deadline) {
     await sleep(POLL_MS);
     const current = lastAnswer(document, adapter);
-    if (current && current === previous) {
-      stableTicks += 1;
-      if (stableTicks >= 2) return current;
+    // Botão de parar visível = ainda gerando, mesmo com o texto parado.
+    const streaming = findElement(document, adapter.stop) !== null;
+    if (current && current === previous && !streaming && Date.now() - startedAt >= ANSWER_MIN_MS) {
+      stableRounds += 1;
+      if (stableRounds >= STABLE_ROUNDS) return current;
     } else {
-      stableTicks = 0;
+      stableRounds = 0;
       previous = current;
     }
   }
