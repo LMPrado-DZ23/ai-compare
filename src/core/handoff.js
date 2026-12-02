@@ -16,13 +16,13 @@ export function buildMasterPrompt(data = {}) {
   if (!synthesis) throw new Error('Prompt Master sem síntese consolidada.');
   const status = String(data.status ?? 'PARTIAL');
   const agreement = data.agreement == null ? '' : ` · aprovação ${data.agreement}%`;
-  const text = [
+  const head = [
     '# DZ23 — PROMPT MASTER',
     '',
     '## Objetivo',
     goal,
     '',
-    `## Resultado da missão`,
+    '## Resultado da missão',
     `${status}${agreement}`,
     '',
     '## Solução consolidada',
@@ -34,6 +34,8 @@ export function buildMasterPrompt(data = {}) {
     '## Decisões e restrições',
     list(data.decisions),
     '',
+  ].join('\n');
+  const tail = [
     '## Instruções para o agente executor',
     '- Implemente a solução acima sem reduzir o escopo.',
     '- Respeite as decisões e restrições; não invente requisitos.',
@@ -41,5 +43,9 @@ export function buildMasterPrompt(data = {}) {
     '- Entregue evidência de teste para cada item implementado.',
     '',
   ].join('\n');
-  return text.length > MASTER_LIMITS.chars ? `${text.slice(0, MASTER_LIMITS.chars - 20)}\n[... truncado]\n` : text;
+  const text = `${head}\n${tail}`;
+  if (text.length <= MASTER_LIMITS.chars) return text;
+  const marker = '[... truncado]\n\n';
+  const room = Math.max(0, MASTER_LIMITS.chars - tail.length - marker.length - 1);
+  return `${head.slice(0, room)}${marker}${tail}`;
 }

@@ -25,4 +25,6 @@ test('Prompt Master valida campos e respeita o teto', () => {
   const text = buildMasterPrompt({ goal: 'g', synthesis: 's'.repeat(MASTER_LIMITS.chars * 2) });
   assert.ok(text.length <= MASTER_LIMITS.chars);
   assert.match(text, /truncado/);
+  assert.match(text, /## Instruções para o agente executor/, 'instruções não podem ser truncadas');
+  assert.match(text, /Entregue evidência de teste/);
 });
