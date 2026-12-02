@@ -1,6 +1,7 @@
-import { cp, mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REDIRECTS_FILE, headersFile } from './platform-files.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
@@ -40,5 +41,11 @@ for (const dir of DIRS) {
   await cp(join(root, dir), join(dist, dir), { recursive: true });
 }
 
+// Arquivos de plataforma: Netlify e Cloudflare Pages leem estes dois do publish.
+const vercel = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8'));
+await writeFile(join(dist, '_headers'), headersFile(vercel), 'utf8');
+await writeFile(join(dist, '_redirects'), REDIRECTS_FILE, 'utf8');
+
 const files = await countFiles(dist);
 console.log(`BUILD OK — dist/ com ${files} arquivos (${relative(root, dist)})`);
+console.log(`PLATAFORMAS OK — _headers (${(vercel.headers ?? []).length} regras) e _redirects gerados`);

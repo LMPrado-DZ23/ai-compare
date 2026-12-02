@@ -28,7 +28,10 @@ corrigindo os defeitos encontrados na auditoria.
   em diálogos com retorno ao gatilho.
 - **Extensão MV3** companion com o mesmo catálogo (gerado), permissão única
   `storage`, popup com prompt, cópia e abertura das IAs selecionadas.
-- Suíte de 94 testes de unidade, 12 cenários E2E do site e 5 da extensão.
+- Suíte de 106 testes de unidade, 12 cenários E2E do site e 5 da extensão.
+- Adaptadores de hospedagem para **Cloudflare Pages** (`functions/api/`) e
+  **Netlify** (`netlify/functions/`), com `_headers` e `_redirects` gerados a
+  partir do `vercel.json`; núcleo do gateway sem dependência de `node:`.
 - CI no GitHub Actions (lint, unidade, build, E2E e E2E da extensão com xvfb).
 
 ### Corrigido

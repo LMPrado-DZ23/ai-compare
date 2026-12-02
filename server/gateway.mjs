@@ -3,7 +3,7 @@
  *
  * Existe por dois motivos:
  * 1. CORS — chamar APIs de IA direto do navegador falha em vários provedores.
- * 2. Segredo — as chaves dos provedores ficam no ambiente da Vercel, nunca no
+ * 2. Segredo — as chaves dos provedores ficam no ambiente do host, nunca no
  *    cliente.
  *
  * Modelo de ameaça:
@@ -12,9 +12,13 @@
  * - Os endpoints são fixos (allowlist), então não há SSRF por URL arbitrária.
  * - O corpo aceita apenas `provider` e `prompt`; nenhum campo extra é repassado.
  * - Provedor pago só roda com `<PROVEDOR>_ALLOW_COST=true` explícito.
+ *
+ * Portabilidade: este arquivo usa apenas APIs globais (fetch, crypto,
+ * TextEncoder, AbortController), então roda em Node, Netlify Functions e
+ * Cloudflare Workers sem adaptação.
  */
 
-import { timingSafeEqual, randomUUID } from 'node:crypto';
+const encoder = new TextEncoder();
 
 /** @typedef {'openai'|'gemini'|'anthropic'|'ollama'} Wire */
 
@@ -117,17 +121,19 @@ function envValue(env, key) {
   return typeof value === 'string' && value.trim() ? value.trim() : '';
 }
 
-/** Comparação em tempo constante; falha fechada quando o segredo é fraco. */
+/** Comparação em tempo constante sem depender de `node:crypto`. */
 export function authorized(header, env) {
   const secret = envValue(env, 'DZ23_ACCESS_TOKEN');
   if (secret.length < 32) return false;
   if (typeof header !== 'string') return false;
-  const provided = header.trim();
-  const expected = `Bearer ${secret}`;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  const provided = encoder.encode(header.trim());
+  const expected = encoder.encode(`Bearer ${secret}`);
+  if (provided.length !== expected.length) return false;
+  let diff = 0;
+  for (let index = 0; index < provided.length; index += 1) {
+    diff |= provided[index] ^ expected[index];
+  }
+  return diff === 0;
 }
 
 /**
@@ -328,7 +334,7 @@ export async function generate(rawBody, env, deps = {}) {
   const text = truncated ? `${raw.slice(0, LIMITS.response)}\n\n[…resposta truncada em ${LIMITS.response} caracteres]` : raw;
 
   return {
-    requestId: randomUUID(),
+    requestId: globalThis.crypto.randomUUID(),
     text,
     truncated,
     provider: selected.id,

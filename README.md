@@ -51,7 +51,7 @@ O servidor local já expõe `/api/gateway` e `/api/health` com o mesmo código d
 
 ```bash
 npm run lint        # CSP, catálogo, URLs, segredos, manifest, extensão
-npm test            # 94 testes de unidade (node:test)
+npm test            # 106 testes de unidade (node:test)
 npm run test:e2e    # 12 cenários reais do site em Chromium
 npm run test:e2e:extension  # 5 cenários do popup com a extensão carregada
 npm run build       # gera dist/ e dist-extension/
@@ -59,12 +59,13 @@ npm run build       # gera dist/ e dist-extension/
 
 O que a suíte cobre de fato:
 
-- **Unidade (94):** normalização/limites do estado, importação e migração v1 → v2,
+- **Unidade (106):** normalização/limites do estado, importação e migração v1 → v2,
   URLs inseguras, Consensus Engine (papéis, anonimização, votos, objeção
   bloqueante, limite de rodadas), gateway (falha fechada de autenticação, allowlist,
   bloqueio de custo, timeout, truncamento, ausência de vazamento de chave),
   cliente do gateway (erros HTTP, abort, concorrência), escape de HTML, render
-  das sete vistas, configuração da Vercel e contrato da extensão.
+  das sete vistas, configuração da Vercel, adaptadores de Cloudflare/Netlify e
+  contrato da extensão.
 - **E2E do site (12):** boot, criação de rodada, captura de resposta, renomear
   workspace e adicionar provedor, tema persistente, paleta de comandos, foco
   preso no modal, execução paralela com rota interceptada, missão de consenso

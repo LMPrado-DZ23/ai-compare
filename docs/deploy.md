@@ -1,5 +1,8 @@
 # Deploy na Vercel
 
+> Para comparar provedores gratuitos (Cloudflare Pages, Netlify, GitHub Pages),
+> veja [hospedagem.md](hospedagem.md). Este guia cobre a Vercel.
+
 ## 1. Pré-requisitos
 
 - Conta na Vercel e o repositório `LMPrado-DZ23/ai-compare` no GitHub.
