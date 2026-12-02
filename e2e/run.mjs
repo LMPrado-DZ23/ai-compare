@@ -154,6 +154,7 @@ try {
     const { context, page } = await newPage();
     await page.keyboard.press('Control+k');
     await page.waitForSelector('.palette');
+    await page.click('#palette-query');
     await page.keyboard.type('Comparador');
     await page.keyboard.press('Enter');
     await page.waitForURL('**/compare');

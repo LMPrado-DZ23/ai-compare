@@ -262,5 +262,5 @@ export function showPalette(items) {
   });
   document.body.classList.add('has-overlay');
   renderList();
-  requestAnimationFrame(() => input.focus());
+  input.focus();
 }
