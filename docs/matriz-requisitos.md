@@ -1,4 +1,4 @@
-# Matriz de requisitos — DZ23 AI Compare (v4.11.0)
+# Matriz de requisitos — DZ23 AI Compare (v4.18.0)
 
 Status: **PASS** (verificado com comando/saída), **PARTIAL** (implementado com
 limite declarado), **NOT_TESTED** (não exercitado), **BLOCKED** (dependência
@@ -135,3 +135,21 @@ externa), **N/A**.
    e o Zero Cost Lock integrado.
 3. **Vercel env** (`DZ23_ACCESS_TOKEN` + chave) para `/api/health` = configured.
 4. **Chrome Web Store** (conta paga + revisão) — publicação fora do escopo.
+
+## Módulos entregues entre 4.12 e 4.18
+
+| Módulo | Evidência | Estado |
+|---|---|---|
+| Cofre de chaves AES-GCM/PBKDF2 310k + sessão em memória | `src/core/keys.js`, 6 testes | PASS |
+| Adaptador HTTP (Ollama/OpenRouter/Groq/Cerebras/Mistral/DeepSeek/OpenAI/Anthropic) com fetch injetável | `src/core/api-local.js`, 8 testes | PASS (mock) / BLOCKED (real) |
+| Retry exponencial + circuit breaker + concorrência | `src/core/resilience.js`, `src/core/limiter.js`, 8 testes | PASS (unitário) |
+| Retry/circuito integrados ao caller orçado (re-reserva por tentativa) | `createBudgetedCaller`, 2 testes | PASS (mock) |
+| Latência por resposta no debate | `elapsedMs` no registro + painel, 1 teste | PASS |
+| Catálogo exportável/importável | `src/core/catalog.js`, 5 testes | PASS |
+
+### Ainda em aberto
+
+- UI de Ajustes para chaves (desbloquear/bloquear/apagar) e custo por chamada.
+- Chamadas reais de API e contas Web reais (NOT_TESTED/BLOCKED).
+- Integração do limitador no laço do orquestrador.
+- Axe/WCAG, divisores, 6/9 painéis com 6+ IAs.

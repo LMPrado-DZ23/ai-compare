@@ -4,6 +4,15 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.18.0] — 2026-12-02
+
+### Entrega
+
+- Matriz de requisitos atualizada para **4.18.0**, com os módulos 4.12–4.18
+  (cofre, API local, retry/circuito, limitador, latência, catálogo).
+- Relatório de testes e handoff sincronizados com **189 testes** e o estado real
+  (PASS/PARTIAL/NOT_TESTED/BLOCKED).
+
 ## [4.17.0] — 2026-12-02
 
 ### Adicionado
