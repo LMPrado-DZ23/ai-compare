@@ -24,7 +24,7 @@ Data: 2026-12-02 · commit de código auditado: `13aca96` · commits posteriores
 | Memória por projeto | **PARTIAL** | persistida e injetada; documentos/evidências e backup pendentes |
 | Anexos | **PARTIAL** | texto; PDF/DOCX/imagens não suportados |
 | Fila/checkpoints/idempotência | **PARTIAL** | checkpoint e retomada existentes; fila persistente e cotas pendentes |
-| Pix | **PASS (código/teste)** | CRC `8FF0`, copiar, ampliar, salvar; leitura física por app bancário não testada |
+| Pix | **PARTIAL** | CRC `8FF0`, copiar e abrir/fechar testados; salvar imagem e leitura física por app não exercitados |
 
 ## Comandos executados
 
