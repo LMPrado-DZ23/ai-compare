@@ -4,6 +4,27 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.12.0] — 2026-12-02
+
+### Adicionado
+
+- **Cofre de chaves local (Fase 5.3)**: `src/core/keys.js` com AES-GCM 256 e
+  PBKDF2-SHA256 (310.000 iterações), salt/IV aleatórios, payload versionado,
+  save/load/delete com adapter de storage, validação do cofre e sessão em memória
+  (`unlock`/`lock`).
+- Senha curta e iterações abaixo do piso são rejeitadas; texto claro nunca é
+  persistido (teste verifica que não aparece no payload).
+- 6 testes novos: round-trip, senha errada, adulteração, storage cifrado,
+  parse/delete e ciclo de sessão.
+
+### Testes
+
+- 172 testes de unidade (aprox.); E2E site 13/13; extensão 9/9.
+
+### Notas
+
+- Chamadas HTTP reais aos provedores e a UI de chaves ficam `NOT_TESTED`;
+  sem chave, a modalidade API Local é `BLOCKED_BY_EXTERNAL_DEPENDENCY`.
 ## [4.11.0] — 2026-12-02
 
 ### Entrega (Fase 10)
