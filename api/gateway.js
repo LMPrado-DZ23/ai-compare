@@ -6,13 +6,20 @@ import { authorized, catalog, generate, checkRateLimit, HttpError, LIMITS } from
  * GET  /api/gateway  → lista de provedores habilitados (exige token)
  * POST /api/gateway  → executa um prompt em um provedor da allowlist
  */
+const ALLOWED_ORIGINS = new Set([
+  'https://dz23-ai-compare.vercel.app',
+  'chrome-extension://kklbfhnjnamfbmogigpdeglnodagnabn',
+]);
+
 export default async function handler(req, res) {
   const requestId = crypto.randomUUID();
+  const origin = req.headers?.origin;
+  const originAllowed = typeof origin === 'string' && ALLOWED_ORIGINS.has(origin);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Request-Id', requestId);
-  res.setHeader('Vary', 'Authorization');
+  res.setHeader('Vary', 'Origin, Authorization');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (originAllowed) res.setHeader('Access-Control-Allow-Origin', origin);
 
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');

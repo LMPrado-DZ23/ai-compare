@@ -35,11 +35,14 @@ function call(method, { headers = {}, body = null } = {}) {
   return handler(req, res).then(() => res);
 }
 
-test('OPTIONS responde 204 com CORS sem exigir token', async () => {
-  const res = await call('OPTIONS');
-  assert.equal(res.statusCode, 204);
-  assert.equal(res.headers['access-control-allow-origin'], '*');
-  assert.match(res.headers['access-control-allow-headers'], /Authorization/);
+test('OPTIONS responde 204 com CORS apenas para origem permitida', async () => {
+  const ok = await call('OPTIONS', { headers: { origin: 'chrome-extension://kklbfhnjnamfbmogigpdeglnodagnabn' } });
+  assert.equal(ok.statusCode, 204);
+  assert.equal(ok.headers['access-control-allow-origin'], 'chrome-extension://kklbfhnjnamfbmogigpdeglnodagnabn');
+  assert.match(ok.headers['access-control-allow-headers'], /Authorization/);
+  const bad = await call('OPTIONS', { headers: { origin: 'https://evil.example' } });
+  assert.equal(bad.statusCode, 204);
+  assert.equal(bad.headers['access-control-allow-origin'], undefined);
 });
 
 test('sem token retorna 401 e nao executa provedor', async () => {
