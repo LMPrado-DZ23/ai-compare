@@ -1,6 +1,6 @@
 # Matriz de rastreabilidade — adendos 2026-12
 
-Commit de código: `ca14c7a` (branch `homologacao-4.24`, não publicado).
+Commit de código: HEAD local da branch `homologacao-4.24` (não publicado).
 Legenda: PASS = verificado com evidência executada · PARTIAL = parte verificada, parte pendente · NOT_TESTED = não exercitado · BLOCKED = depende de terceiro/credencial.
 
 | Requisito | Critério | Evidência | Estado |
@@ -20,6 +20,7 @@ Legenda: PASS = verificado com evidência executada · PARTIAL = parte verificad
 | Memória por projeto | persistida, injetada, recarregada | E2E "memoria persiste apos reload" | PASS |
 | Requisitos no debate | injetados e persistidos no checkpoint | `requirements.test` + `checkpoint.test` | PASS |
 | Prompt Master | documento executável com instruções preservadas | `handoff.test` (2) | PASS |
+| Pergunta direcionada | Q/A no chat sem alterar registros/votos/placar | código + E2E controles inertes; IA real NOT_TESTED | PARTIAL |
 | Segurança DNR | sem Sec-Fetch/COOP/COEP/main_frame; tabIds | `extension-security.test` (3) | PASS |
 | Gateway | auth, allowlist, CORS restrito, 401/405/413/429 | `gateway.test` + `gateway-handler.test` (5) | PARTIAL (deploy BLOCKED) |
 | Pix | CRC16, copiar, abrir/fechar ampliado | `pix.test` (3) + E2E Pix; salvar imagem e leitura física não exercitados | PARTIAL |
