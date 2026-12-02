@@ -4,6 +4,22 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.18.1] — 2026-12-02
+
+### Corrigido
+
+- **Build determinístico**: `extension/config/providers.json` não carrega mais
+  `generatedAt`; rodar o build não deixa a árvore suja.
+- **Média de latência**: passa a incluir `latencyMs` das respostas de API, não
+  só `elapsedMs` do transporte Web; extraída para `src/core/latency.js` com
+  **4 testes** (elapsedMs, latencyMs, mistura, inválidos).
+- **Skip link**: removida a duplicata no shell (o `index.html` já tinha); E2E
+  exige exatamente um e o foco respeita `prefers-reduced-motion`.
+
+### Testes
+
+- **193 testes**; E2E site 13/13; extensão 9/9.
+
 ## [4.18.0] — 2026-12-02
 
 ### Entrega
