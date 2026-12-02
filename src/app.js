@@ -1129,7 +1129,9 @@ async function askTab(providerId, text) {
 
 /** Transporte único: aba quando o provedor recusou o painel ou o modo é abas. */
 function askProvider(providerId, text) {
-  const needsTab = runtime.executionMode === 'tabs' || runtime.tabProviders.has(providerId);
+  const provider = providerById(store.getState(), providerId);
+  const needsTab =
+    runtime.executionMode === 'tabs' || runtime.tabProviders.has(providerId) || provider?.supportIframe === false;
   if (needsTab && IS_EXTENSION) return askTab(providerId, text);
   return askPanel(providerId, text);
 }

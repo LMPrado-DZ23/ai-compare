@@ -297,6 +297,9 @@ function panelCard(ctx, provider, index) {  const { lastSession, workspace } = c
     <div class="panel-foot">
       <a class="btn btn-ghost btn-sm" href="${provider.url}" target="_blank" rel="noopener noreferrer"
         data-action="open-provider" data-id="${provider.id}">${icon('external', 15)} Abrir chat</a>
+      ${IS_EXTENSION ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="focus-tab" data-id="${provider.id}">
+        ${icon('external', 15)} Focar aba
+      </button>` : ''}
       <button type="button" class="btn btn-quiet btn-sm" data-action="capture" data-id="${provider.id}">
         ${icon('edit', 15)} ${answer ? 'Editar' : 'Registrar'}
       </button>
