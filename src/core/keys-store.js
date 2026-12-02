@@ -5,7 +5,7 @@
  * - `unlock` decifra e mantém os segredos SÓ em memória até `lock`/reload.
  * - `get`/`has`/`list` nunca retornam o cofre cru; `wipe` apaga tudo.
  */
-import { saveVault, loadVault, deleteVault } from './keys.js';
+import { saveVault, loadVault, deleteVault, hasVault as hasStoredVault } from './keys.js';
 
 export function createKeyStore({ adapter, password } = {}) {
   if (!adapter || typeof adapter.get !== 'function' || typeof adapter.set !== 'function') {
@@ -26,6 +26,9 @@ export function createKeyStore({ adapter, password } = {}) {
     async unlock() {
       secrets = await loadVault(adapter, password);
       return Object.keys(secrets);
+    },
+    async hasVault() {
+      return hasStoredVault(adapter);
     },
     get(providerId) {
       return secrets?.[providerId] ?? null;

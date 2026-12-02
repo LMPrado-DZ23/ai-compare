@@ -71,6 +71,15 @@ test('chromeAdapter falha sem a API', () => {
   assert.throws(() => chromeAdapter({ storage: {} }), /chrome.storage.local/);
 });
 
+test('hasVault distingue cofre existente de vazio sem decifrar', async () => {
+  const store = createKeyStore({ adapter: memoryAdapter(), password: PASSWORD });
+  assert.equal(await store.hasVault(), false);
+  await store.save({ openrouter: 'sk-1' });
+  assert.equal(await store.hasVault(), true);
+  await store.wipe();
+  assert.equal(await store.hasVault(), false);
+});
+
 test('valida adapter e segredos', async () => {
   assert.throws(() => createKeyStore({}), /Storage inválido/);
   const store = createKeyStore({ adapter: memoryAdapter(), password: PASSWORD });

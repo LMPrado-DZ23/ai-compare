@@ -1141,12 +1141,9 @@ async function handleAction(action, element, event) {
         }
         try {
           const store = runtime.keyStore?.unlocked ? runtime.keyStore : keyStoreFor(password);
-          if (!store.unlocked) {
-            try {
-              await store.unlock();
-            } catch {
-              // cofre novo: save() cifra e cria
-            }
+          if (!store.unlocked && (await store.hasVault())) {
+            toast('Senha incorreta: o cofre existente nao foi alterado.', 'error');
+            return;
           }
           const merged = {};
           for (const id of store.list()) merged[id] = store.get(id);
@@ -1168,7 +1165,18 @@ async function handleAction(action, element, event) {
         }
         if (!window.confirm('Apagar todas as chaves deste navegador? Não há como recuperar.')) return;
         try {
-          await keyStoreFor(password).wipe();
+          const store = keyStoreFor(password);
+          if (!(await store.hasVault())) {
+            toast('Não há cofre salvo para apagar.', 'info');
+            return;
+          }
+          try {
+            await store.unlock();
+          } catch {
+            toast('Senha incorreta; nada foi apagado.', 'error');
+            return;
+          }
+          await store.wipe();
           toast('Todas as chaves foram apagadas.', 'info');
           renderView();
         } catch {

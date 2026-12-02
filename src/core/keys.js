@@ -139,8 +139,16 @@ export async function loadVault(adapter, password) {
   return openVault(password, vault);
 }
 
-export async function deleteVault(adapter) {
-  if (!adapter) fail('Storage inválido.');
+/**
+ * Verifica se existe cofre salvo, SEM decifrar (não confunde "sem cofre" com
+ * "senha errada").
+ */
+export async function hasVault(adapter) {
+  if (!adapter || typeof adapter.get !== 'function') fail('Storage inválido.');
+  return Boolean(await adapter.get(STORAGE_KEY));
+}
+
+export async function deleteVault(adapter) {  if (!adapter) fail('Storage inválido.');
   if (typeof adapter.remove === 'function') await adapter.remove(STORAGE_KEY);
   else if (typeof adapter.set === 'function') await adapter.set(STORAGE_KEY, null);
 }

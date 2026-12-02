@@ -316,6 +316,13 @@ export function renderSettings(ctx) {
             <div class="row-actions">
               <button type="button" class="btn btn-danger" data-action="keys-wipe">Apagar todas</button>
             </div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <strong>Apagar todas as chaves</strong>
+              <span>Remove o cofre deste navegador. Não há como recuperar depois.</span>
+            </div>
+            <div></div>
           </div>`
         : html`<div class="settings-row">
             <div>
