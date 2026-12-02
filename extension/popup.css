@@ -148,6 +148,11 @@ input:focus {
   font-weight: 500;
 }
 
+.btn.wide {
+  width: 100%;
+  flex: 1;
+}
+
 .btn {
   flex: 1;
   padding: 9px 12px;

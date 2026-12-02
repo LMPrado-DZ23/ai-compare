@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Painéis — DZ23 AI Compare</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <span class="mark" aria-hidden="true">D<span class="dot"></span></span>
+      <div class="bar-title">
+        <strong>DZ23 <em>AI COMPARE</em></strong>
+        <span id="status-line">Carregando painéis…</span>
+      </div>
+      <label class="sr-only" for="prompt">Prompt</label>
+      <input id="prompt" type="text" maxlength="20000" placeholder="Escreva o prompt e envie para todos os painéis…" autocomplete="off" />
+      <div class="bar-actions">
+        <button type="button" id="send" class="btn primary">Enviar a todos</button>
+        <button type="button" id="copy" class="btn ghost">Copiar</button>
+        <label class="sr-only" for="layout">Layout</label>
+        <select id="layout" title="Colunas">
+          <option value="1">1 coluna</option>
+          <option value="2" selected>2 colunas</option>
+          <option value="3">3 colunas</option>
+          <option value="4">4 colunas</option>
+        </select>
+        <button type="button" id="tabs" class="btn ghost" title="Abrir cada IA em uma aba">Abrir em abas</button>
+      </div>
+    </header>
+
+    <main id="grid" class="grid" aria-label="Painéis das IAs"></main>
+
+    <p class="note">
+      O preenchimento é feito no seu navegador, com a sua sessão. Cada site pode mudar o campo de mensagem e
+      quebrar o preenchimento — nesse caso, cole manualmente. Use com consciência dos termos de uso de cada serviço.
+    </p>
+
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

@@ -141,12 +141,46 @@ for (const file of [...sourceFiles, ...scriptFiles]) {
 const extensionDir = join(root, 'extension');
 const extManifest = JSON.parse(await readFile(join(extensionDir, 'manifest.json'), 'utf8'));
 if (extManifest.manifest_version !== 3) problems.push('extension/manifest.json: precisa ser MV3.');
-if (extManifest.host_permissions) problems.push('extension/manifest.json: host_permissions proibido.');
-if (extManifest.content_scripts) problems.push('extension/manifest.json: content_scripts proibido.');
-const permissions = extManifest.permissions ?? [];
-if (permissions.some((permission) => permission !== 'storage')) {
-  problems.push(`extension/manifest.json: permissões além de storage (${permissions.join(', ')}).`);
+
+const allowedPermissions = new Set(['storage', 'declarativeNetRequestWithHostAccess']);
+for (const permission of extManifest.permissions ?? []) {
+  if (!allowedPermissions.has(permission)) {
+    problems.push(`extension/manifest.json: permissão não prevista (${permission}).`);
+  }
 }
+if (extManifest.permissions?.includes('cookies') || extManifest.permissions?.includes('scripting')) {
+  problems.push('extension/manifest.json: cookies/scripting não são permitidos.');
+}
+
+const expectedOrigins = [...new Set(PROVIDERS.map(({ url }) => `${new URL(url).origin}/*`))];
+const hostPermissions = extManifest.host_permissions ?? [];
+if (!hostPermissions.length) problems.push('extension/manifest.json: host_permissions ausente.');
+if (hostPermissions.includes('<all_urls>')) problems.push('extension/manifest.json: <all_urls> proibido.');
+for (const origin of hostPermissions) {
+  if (!expectedOrigins.includes(origin)) problems.push(`extension/manifest.json: host fora do catálogo (${origin}).`);
+}
+
+const contentScripts = extManifest.content_scripts ?? [];
+if (contentScripts.length !== 1) problems.push('extension/manifest.json: esperado exatamente um content script.');
+const contentScript = contentScripts[0] ?? {};
+if (contentScript.js?.[0] !== 'inject.js') problems.push('extension/manifest.json: content script deve ser inject.js.');
+if (contentScript.all_frames !== true) problems.push('extension/manifest.json: content script precisa de all_frames.');
+for (const match of contentScript.matches ?? []) {
+  if (!expectedOrigins.includes(match)) problems.push(`extension/manifest.json: match fora do catálogo (${match}).`);
+}
+
+try {
+  const rules = JSON.parse(await readFile(join(extensionDir, 'rules.json'), 'utf8'));
+  const removals = rules.flatMap((rule) => rule.action?.responseHeaders ?? []).map((header) => header.header);
+  if (!removals.includes('x-frame-options')) problems.push('extension/rules.json: não remove x-frame-options.');
+  if (!removals.includes('content-security-policy')) problems.push('extension/rules.json: não remove CSP.');
+  if (rules.some((rule) => JSON.stringify(rule.condition?.resourceTypes) !== '["sub_frame"]')) {
+    problems.push('extension/rules.json: regra deve valer apenas para sub_frame.');
+  }
+} catch {
+  problems.push('extension/rules.json: ausente ou inválido.');
+}
+
 for (const size of ['16', '32', '48', '128']) {
   const iconPath = join(extensionDir, 'icons', `icon${size}.png`);
   try {

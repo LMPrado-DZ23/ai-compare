@@ -25,7 +25,7 @@ Consensus Engine com revisão cega e execução paralela opcional por gateway.
 | **Biblioteca** | 8 modos de raciocínio + 8 modelos prontos + seus próprios prompts. |
 | **Privacidade** | Sem conta, sem analytics, sem cookie de rastreamento. Dados no seu navegador. |
 | **PWA** | Instalável, com shell offline e ícones próprios. |
-| **Extensão Chrome/Edge** | Popup com o mesmo catálogo: escrever o prompt, copiar e abrir as IAs selecionadas. Permissão única: `storage`. |
+| **Extensão Chrome/Edge** | **Painéis embutidos lado a lado** (até 4 IAs), abas ou grade de janelas; prompt único e “Enviar a todos”. |
 
 ## Requisitos
 

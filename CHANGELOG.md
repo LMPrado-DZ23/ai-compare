@@ -4,6 +4,27 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [3.1.0] — 2026-12-02
+
+### Adicionado
+
+- **Painéis embutidos lado a lado na extensão** (até 4 IAs): a extensão remove
+  `X-Frame-Options`/CSP apenas em `sub_frame` dos 30 domínios do catálogo e
+  ajusta `Sec-Fetch-*`; um content script preenche o campo de mensagem com retry.
+  Verificado em Chromium real: ChatGPT e Claude carregam dentro do painel.
+- Botão “Enviar a todos”, envio individual por painel, colunas 1–4 e fallback
+  para abrir em abas/janelas quando o site recusa iframe.
+- Permissões da extensão: `storage` + `declarativeNetRequestWithHostAccess`, com
+  `host_permissions` geradas do catálogo (sem `<all_urls>`).
+- `docs/extensao.md` reescrito com os três modos, limites e riscos de ToS.
+
+### Corrigido
+
+- Rewrites da Vercel: `cleanUrls: true` anulava `/index.html`; desligado, todas
+  as rotas (`/workspace`, `/compare`, `/consensus`, `/settings`) respondem 200.
+- Canonical/OG passam a ser injetados por destino no build (Vercel ou Pages).
+- Modo assistido não pede mais token quando o deploy não tem gateway.
+
 ## [3.0.0] — 2026-12-02
 
 Reescrita completa a partir do release candidate V3, mantendo o produto e

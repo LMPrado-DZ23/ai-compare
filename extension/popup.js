@@ -17,6 +17,7 @@ const elements = {
   copy: document.getElementById('copy'),
   open: document.getElementById('open'),
   grid: document.getElementById('grid'),
+  panels: document.getElementById('panels'),
   filter: document.getElementById('filter'),
   list: document.getElementById('list'),
   selectedCount: document.getElementById('selected-count'),
@@ -196,6 +197,27 @@ async function openGrid() {
 }
 
 elements.grid.addEventListener('click', openGrid);
+
+/** Abre a página de painéis com as IAs selecionadas e o prompt atual. */
+function openPanels() {
+  const selected = state.providers
+    .filter((provider) => state.selected.has(provider.id))
+    .slice(0, 4)
+    .map((provider) => provider.id);
+  if (!selected.length) {
+    elements.status.textContent = 'Selecione ao menos uma IA';
+    return;
+  }
+  const query = new URLSearchParams({
+    sites: selected.join(','),
+    prompt: state.prompt,
+    columns: String(Math.min(2, selected.length)),
+  });
+  chrome.tabs.create({ url: `${chrome.runtime.getURL('panel.html')}?${query.toString()}` });
+  window.close();
+}
+
+elements.panels.addEventListener('click', openPanels);
 
 elements.filter.addEventListener('input', renderList);
 elements.version.textContent = `v${chrome.runtime.getManifest().version}`;

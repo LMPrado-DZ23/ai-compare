@@ -1,6 +1,6 @@
 {
   "name": "dz23-ai-compare",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "description": "DZ23 AI Compare — compare ChatGPT, Gemini, Grok, Claude and 26+ AIs side by side, with a consensus engine and optional gateway execution.",

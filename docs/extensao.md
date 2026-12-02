@@ -1,8 +1,6 @@
 # Extensão — instalação e uso
 
-O ZIP oficial fica em
-[Releases](https://github.com/LMPrado-DZ23/ai-compare/releases/latest)
-(`dz23-ai-compare-extension-3.0.0.zip`).
+ZIP oficial em [Releases](https://github.com/LMPrado-DZ23/ai-compare/releases/latest).
 
 ## Chrome / Edge
 
@@ -10,47 +8,49 @@ O ZIP oficial fica em
 2. Abra `chrome://extensions` (ou `edge://extensions`).
 3. Ative **Modo do desenvolvedor**.
 4. Clique em **Carregar sem compactação** e escolha a pasta extraída.
-5. Fixe o ícone na barra para acesso rápido.
+5. Fixe o ícone na barra.
 
-Alternativa para desenvolvimento: `npm run build:extension` e carregue
-`dist-extension/` (ou a própria pasta `extension/`).
+Para desenvolvimento: `npm run build:extension` e carregue `dist-extension/`.
 
-## O que ela faz
+## Três modos de uso
 
-- Lista os 30 provedores com logomarca, filtro e busca.
-- Guarda o último prompt e a seleção em `chrome.storage.local`.
-- **Copiar prompt** para colar no chat oficial.
-- **Abrir selecionadas (N)** cria uma aba por IA.
-- **Abrir em grade (até 4)** posiciona até quatro janelas lado a lado — a forma
-  legítima de comparar sem embutir sites de terceiros em `iframe`.
-- **Abrir site** leva ao workspace completo, onde ficam histórico, Consensus
-  Engine e exportação.
+| Modo | Como | Quando usar |
+|---|---|---|
+| **Painéis lado a lado** | Abre `panel.html` com até 4 iframes das IAs, prompt único e “Enviar a todos” | Quando quer ver as respostas na mesma tela, como no app de referência |
+| **Abrir em abas** | Uma aba por IA selecionada | Uso estritamente conforme os termos |
+| **Abrir em grade** | Até 4 janelas posicionadas lado a lado | Quando o site recusa iframe |
 
-## Limites (de propósito)
+### Como os painéis funcionam
 
-| Não faz | Por quê |
-|---|---|
-| Embutir ChatGPT/Claude/Gemini em iframe | esses sites enviam `X-Frame-Options`/CSP que bloqueiam; contornar exigiria `host_permissions: <all_urls>` + injeção de script, o que viola os termos de uso e a política da Chrome Web Store |
-| Preencher o prompt automaticamente no site | exigiria content script em todas as páginas e leitura do DOM alheio |
-| Capturar respostas sozinho | mesma razão; no site, a captura é manual ou via gateway/API |
-| Ler cookies ou histórico | privacidade: a extensão não pede essas permissões |
+1. A extensão pede `host_permissions` **somente para os 30 domínios do catálogo**
+   (nunca `<all_urls>`).
+2. Uma regra `declarativeNetRequest` remove `X-Frame-Options` e
+   `Content-Security-Policy` **apenas em respostas `sub_frame` desses domínios**
+   e ajusta os cabeçalhos `Sec-Fetch-*` para o site não detectar o enquadramento.
+3. Dentro de cada iframe, o content script `inject.js` localiza o campo de
+   mensagem e o preenche quando você clica em “Enviar a todos” (com retry de até
+   8 s, porque as interfaces montam depois do load).
+4. Se o campo não for encontrado, o painel mostra “manual: campo não encontrado”
+   e você cola com Ctrl+V.
 
-Permissão única: `storage`. Sem `host_permissions`, sem `content_scripts`, sem
-`<all_urls>`.
+**Limites:** alguns provedores (ex.: Gemini) podem continuar em branco por
+detecção de enquadramento ou políticas adicionais do Google; nesses casos use
+“Abrir em abas” ou a grade de janelas. O preenchimento pode quebrar quando o site
+muda o seletor.
 
-## Verificação
+**Risco:** embutir e automatizar a interface de terceiros pode contrariar os
+termos de uso desses serviços. É uma escolha sua; o modo “abas” e o gateway por
+API não têm esse problema.
 
-```bash
-npm run lint
-npm test
-npm run test:e2e:extension   # abre o popup em Chromium com a extensão carregada
-```
+## Privacidade
 
-O E2E valida: 30 provedores, 30 logomarcas carregadas, filtro, persistência de
-prompt/seleção, cópia, abertura de abas e abertura em grade.
+- Não lê cookies, histórico ou conversas.
+- Não envia dados para servidor da extensão (não existe servidor).
+- O prompt e a seleção ficam em `chrome.storage.local`.
+- As permissões de host existem para: embutir os painéis e preencher o campo.
 
 ## Publicação em loja
 
-A extensão não está na Chrome Web Store (exige conta de desenvolvedor paga e
-revisão). Instalação por pasta/ZIP é o caminho suportado nesta versão. Para
-publicar, o código já atende MV3 e o manifesto não usa permissões sensíveis.
+Não está na Chrome Web Store. Instalação por ZIP/pasta é o caminho suportado.
+Para publicar, revise as políticas sobre modificação de cabeçalhos e automação de
+terceiros — a Chrome Web Store pode recusar o modo de painéis.

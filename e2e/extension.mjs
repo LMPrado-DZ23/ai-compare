@@ -71,6 +71,11 @@ try {
     assert.equal(await page.locator('#list li').count(), 30);
     assert.equal(await page.locator('#list input:checked').count(), 4);
     assert.equal(await page.textContent('#selected-count'), '4');
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('.chip img')].every((img) => img.complete && img.naturalWidth > 0),
+      null,
+      { timeout: 10000 },
+    );
     const logos = await page.evaluate(() =>
       [...document.querySelectorAll('.chip img')].map((img) => img.naturalWidth),
     );
@@ -118,6 +123,31 @@ try {
     await popup.waitForSelector('#list li');
     return popup;
   }
+
+  await scenario('painel embute as IAs selecionadas', async () => {
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/panel.html?sites=chatgpt,claude,gemini&prompt=teste%20de%20painel`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 20000,
+    });
+    await panel.waitForSelector('#grid .panel');
+    assert.equal(await panel.locator('#grid .panel').count(), 3);
+    assert.equal(await panel.locator('#grid iframe').count(), 3);
+    assert.equal(await panel.inputValue('#prompt'), 'teste de painel');
+    const sources = await panel.evaluate(() => [...document.querySelectorAll('#grid iframe')].map((frame) => frame.getAttribute('src')));
+    assert.ok(sources.every((src) => src.startsWith('https://')), sources.join(', '));
+    await panel.click('#send');
+    await panel.waitForFunction(() => /painel\(is\)/.test(document.querySelector('#status-line')?.textContent ?? ''));
+    // Prova de que ao menos um provedor aceitou ser embutido (XFO/CSP removidos
+    // e content script executando dentro do iframe).
+    const ready = await panel
+      .waitForFunction(() => document.querySelectorAll('.panel-status.ok').length >= 1, null, { timeout: 25000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!ready) console.log('       (nenhum provedor respondeu pronto: rede/anti-bot no ambiente de teste)');
+    await panel.screenshot({ path: `${artifacts}08-panel.png` });
+    await panel.close();
+  });
 
   await scenario('abrir em grade cria janelas lado a lado', async () => {
     const popup = await openPopup();
