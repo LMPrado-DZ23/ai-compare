@@ -94,9 +94,15 @@ export async function runDebate(options) {
         raw = await transport({ agentId, prompt, stage: debate.stage, round: debate.round, debate, correction });
       } catch (error) {
         onEvent({ type: 'transport-error', agentId, stage: debate.stage, message: String(error?.message ?? error) });
-        const recovery = typeof onAgentFailure === 'function'
-          ? await onAgentFailure({ agentId, stage: debate.stage, round: debate.round, prompt, error, debate })
-          : null;
+        const recovery = await (async () => {
+          if (typeof onAgentFailure !== 'function') return null;
+          try {
+            return await onAgentFailure({ agentId, stage: debate.stage, round: debate.round, prompt, error, debate });
+          } catch (secondary) {
+            onEvent({ type: 'transport-error', agentId, stage: debate.stage, message: String(secondary?.message ?? secondary) });
+            return null;
+          }
+        })();
         if (recovery && recovery.replacement && recovery.replacement.id && typeof recovery.text === 'string') {
           debate = substituteAgent(debate, agentId, recovery.replacement, { now: now() });
           onEvent({ type: 'substituted', from: agentId, to: recovery.replacement.id, debate });

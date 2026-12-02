@@ -8,7 +8,7 @@ Data: 2026-12-02 · versão 4.23.0
 |---|---|
 | `npm run lint` | LINT OK — 49 arquivos, 0 aviso |
 | `npm run typecheck` | tsc strict, 0 erro |
-| `npm test` | **259 testes, 257 pass, 0 fail** |
+| `npm test` | **260 testes, 259 pass, 0 fail** |
 | `npm run build` | dist/ 76 arquivos; dist-extension/ 127 entradas |
 | `node e2e/run.mjs` | **21/21** cenários do site |
 | `node e2e/extension.mjs` | **11/11** cenários com extensão carregada |
@@ -19,7 +19,7 @@ Data: 2026-12-02 · versão 4.23.0
 
 ## Cobertura por suíte
 
-- **Unidade (259):** schema/estado, migração v1→v2, URLs inseguras, consensus
+- **Unidade (260):** schema/estado, migração v1→v2, URLs inseguras, consensus
   legado, debate (5 etapas, DEADLOCK, 10 modos, contexto), orquestrador (laço,
   retry de JSON, retomada, abort), orçamento (UNKNOWN/vencido/pago/reservas),
   checkpoint (passos, conflito, serialização), catálogo (export/import/merge),
@@ -27,7 +27,7 @@ Data: 2026-12-02 · versão 4.23.0
 - **E2E site (21):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso legado completo, exportação/importação, XSS,
   mobile, persistência, modo assistido sem token.
-- **E2E extensão (10):** Workspace com 3 provedores reais em iframe, layouts 1–9
+- **E2E extensão (11):** Workspace com 3 provedores reais em iframe, layouts 1–9
   e screenshots em 1366/1920/2560, expandir com Esc, origem forjada ignorada,
   `compare.html` com q/sites/lote, **ataque externo**, regressão do site,
   headers anti-enquadramento preservados no topo, popup salvando rascunho.

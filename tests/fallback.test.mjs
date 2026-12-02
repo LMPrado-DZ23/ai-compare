@@ -52,6 +52,25 @@ test('falha do transporte aciona substituto e grava resposta sob o novo particip
   assert.equal(substitutions.length, 1);
 });
 
+test('se o proprio onAgentFailure falhar, a missao aborta', async () => {
+  const transport = async (request) => {
+    if (request.agentId === 'a' && request.stage === 'proposal') throw new Error('caiu');
+    return scripted(request);
+  };
+  const events = [];
+  const debate = await runDebate({
+    goal: 'Objetivo',
+    team: TEAM,
+    transport,
+    onEvent: (event) => events.push(event.type),
+    onAgentFailure: () => {
+      throw new Error('handler quebrou');
+    },
+  });
+  assert.equal(debate.status, DEBATE_STATUS.ABORTED);
+  assert.ok(events.includes('aborted'));
+});
+
 test('sem onAgentFailure o erro continua abortando a missao', async () => {
   const transport = async (request) => {
     if (request.agentId === 'a' && request.stage === 'proposal') throw new Error('caiu');
