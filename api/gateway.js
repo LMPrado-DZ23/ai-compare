@@ -12,6 +12,14 @@ export default async function handler(req, res) {
   res.setHeader('X-Request-Id', requestId);
   res.setHeader('Vary', 'Authorization');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Max-Age', '600');
+    return res.status(204).end();
+  }
 
   if (!authorized(req.headers?.authorization, process.env)) {
     res.setHeader('WWW-Authenticate', 'Bearer');
