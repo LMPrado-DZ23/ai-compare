@@ -1,6 +1,6 @@
 # Relatório de testes — DZ23 AI Compare
 
-Data: 2026-12-02 · versão 4.19.2
+Data: 2026-12-02 · versão 4.20.0
 
 ## Comandos e resultados
 

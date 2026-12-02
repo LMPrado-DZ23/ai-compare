@@ -4,6 +4,25 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.20.0] — 2026-12-02
+
+### Adicionado
+
+- **Fluxo único do orquestrador**: o compositor "Fale só com o orquestrador"
+  grava o texto como objetivo, leva ao workspace e chama `startDebate`, que
+  pergunta a cada painel e roda PROPOSAL → CRITIQUE → REBUTTAL → SYNTHESIS →
+  VOTE. O formulário de missão continua na tela para configuração manual.
+- **Prova A→B**: `tests/debate-flow.test.mjs` captura os prompts reais do motor
+  e verifica que a proposta de A chega a B anonimizada (Pn, sem nome do autor),
+  que A não critica a própria proposta e que a réplica volta só ao autor.
+- **Batalha cega** (`src/core/battle.js`): sorteio A/B, revelação só no voto e
+  atualização do ladder Elo local.
+- E2E da extensão cobre o compositor iniciando o debate (10/10).
+
+### Testes
+
+- **214 testes**; E2E site 14/14; extensão 10/10.
+- Contas Web/API reais seguem `NOT_TESTED`.
 ## [4.19.2] — 2026-12-02
 
 ### Adicionado
