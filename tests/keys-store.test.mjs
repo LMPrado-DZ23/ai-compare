@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createKeyStore, memoryAdapter } from '../src/core/keys-store.js';
+import { createKeyStore, memoryAdapter, chromeAdapter } from '../src/core/keys-store.js';
 
 const PASSWORD = 'senha-local-forte-123';
 
@@ -41,6 +41,34 @@ test('wipe apaga o cofre e zera a sessão', async () => {
   assert.equal(store.unlocked, false);
   assert.deepEqual(store.list(), []);
   await assert.rejects(() => createKeyStore({ adapter, password: PASSWORD }).unlock(), /Nenhum cofre/);
+});
+
+test('chromeAdapter fala com chrome.storage.local', async () => {
+  const backing = new Map();
+  const area = {
+    async get(key) {
+      return backing.has(key) ? { [key]: backing.get(key) } : {};
+    },
+    async set(object) {
+      for (const [key, value] of Object.entries(object)) backing.set(key, value);
+    },
+    async remove(key) {
+      backing.delete(key);
+    },
+  };
+  const chromeApi = { storage: { local: area } };
+  const store = createKeyStore({ adapter: chromeAdapter(chromeApi), password: PASSWORD });
+  await store.save({ gemini: 'g-key' });
+  const reopened = createKeyStore({ adapter: chromeAdapter(chromeApi), password: PASSWORD });
+  assert.deepEqual(await reopened.unlock(), ['gemini']);
+  assert.equal(reopened.get('gemini'), 'g-key');
+  await reopened.wipe();
+  await assert.rejects(() => createKeyStore({ adapter: chromeAdapter(chromeApi), password: PASSWORD }).unlock(), /Nenhum cofre/);
+});
+
+test('chromeAdapter falha sem a API', () => {
+  assert.throws(() => chromeAdapter(undefined), /chrome.storage.local/);
+  assert.throws(() => chromeAdapter({ storage: {} }), /chrome.storage.local/);
 });
 
 test('valida adapter e segredos', async () => {

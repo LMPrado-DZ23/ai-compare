@@ -61,3 +61,24 @@ export function memoryAdapter(initial = {}) {
     },
   };
 }
+
+/** Adapter sobre chrome.storage.local (somente na extensão). */
+export function chromeAdapter(chromeApi) {
+  const area = chromeApi?.storage?.local;
+  if (!area || typeof area.get !== 'function' || typeof area.set !== 'function') {
+    throw new Error('chrome.storage.local indisponível.');
+  }
+  return {
+    async get(key) {
+      const result = await area.get(key);
+      return result?.[key] ?? null;
+    },
+    async set(key, value) {
+      await area.set({ [key]: value });
+    },
+    async remove(key) {
+      if (typeof area.remove === 'function') await area.remove(key);
+      else await area.set({ [key]: null });
+    },
+  };
+}
