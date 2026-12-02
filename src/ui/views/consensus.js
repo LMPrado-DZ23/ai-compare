@@ -1,7 +1,7 @@
 import { html } from '../../lib/dom.js';
 import { icon } from '../../lib/icons.js';
 import { formatDateTime, number } from '../../lib/format.js';
-import { providerById } from '../context.js';
+import { providerById, providersOf } from '../context.js';
 import { avatar, badge, emptyState, progressBar } from '../components.js';
 import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
 import { CONSENSUS_MODES } from '../../data/policy.js';
@@ -43,8 +43,8 @@ export function renderConsensus(ctx) {
 
 function setupView(ctx) {
   const { workspace, state, runtime } = ctx;
-  const candidates = workspace.providerIds.map((id) => providerById(state, id)).filter(Boolean);
-  const selected = new Set(runtime.team ?? candidates.slice(0, 4).map((p) => p.id));
+  const candidates = providersOf(state);
+  const selected = new Set(runtime.team ?? (workspace.providerIds.length ? workspace.providerIds : candidates.slice(0, 4).map((p) => p.id)));
 
   return html`<section class="section">
     ${candidates.length < 2

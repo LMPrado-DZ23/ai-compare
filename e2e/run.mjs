@@ -465,6 +465,17 @@ try {
     await context.close();
   });
 
+  await scenario('consensus: equipe lista o catalogo completo', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="consensus"]');
+    await page.waitForSelector('input[name="team"]');
+    const total = await page.locator('input[name="team"]').count();
+    assert.ok(total >= 37, `esperava >=37 provedores, veio ${total}`);
+    assert.equal(await page.locator('input[name="team"][value="dola"]').count(), 1);
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });
