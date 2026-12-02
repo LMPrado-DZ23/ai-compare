@@ -156,7 +156,7 @@ export function renderWorkspace(ctx) {
       </div>
       <div class="debate-substitute">
         <select id="substitute-agent" class="select select-sm" aria-label="Participante a substituir"></select>
-        <input id="substitute-with" class="input" placeholder="id da IA substituta" aria-label="IA substituta" autocomplete="off" />
+        <input id="substitute-with" class="input" placeholder="id da IA substituta" aria-label="IA substituta" autocomplete="off" disabled />
         <button type="button" class="btn btn-quiet btn-sm" data-action="substitute-agent">Substituir</button>
       </div>
       <ol id="debate-chat" class="debate-chat" aria-live="polite"></ol>

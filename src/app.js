@@ -1196,6 +1196,8 @@ function populateSubstitute(debate) {
   const allowed = debate?.status === 'RUNNING' && !['synthesis', 'vote'].includes(debate.stage);
   select.replaceChildren(...(debate?.team ?? []).map((member) => new Option(`${member.id} · ${member.role}`, member.id)));
   select.disabled = !allowed;
+  const input = document.getElementById('substitute-with');
+  if (input) input.disabled = !allowed;
   const button = document.querySelector('[data-action="substitute-agent"]');
   if (button) button.disabled = !allowed;
 }
