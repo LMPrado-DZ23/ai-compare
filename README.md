@@ -107,7 +107,7 @@ Guia completo em [docs/extensao.md](docs/extensao.md).
 |---|---|---|
 | Site (Vercel, com API) | <https://dz23-ai-compare.vercel.app/> | no ar |
 | Espelho estático (GitHub Pages) | <https://lmprado-dz23.github.io/ai-compare/> | no ar, atualizado a cada push |
-| Extensão (ZIP) | [v3.0.0](https://github.com/LMPrado-DZ23/ai-compare/releases/tag/v3.0.0) | disponível |
+| Extensão (ZIP) | [última release](https://github.com/LMPrado-DZ23/ai-compare/releases/latest) | 3.1.0 com painéis embutidos |
 
 O Vercel precisa de `DZ23_ACCESS_TOKEN` e de pelo menos uma chave de provedor
 para ligar a execução automática (`/api/health` deve responder
