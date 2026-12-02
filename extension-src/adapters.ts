@@ -140,8 +140,18 @@ export function dismissOverlays(adapter: Adapter): void {
   }
 }
 
-const REJECT_TEXT = /^(rejeitar|recusar|reject|decline|recusar todos|rejeitar todos)$/i;
+const REJECT_TEXT = /^(rejeitar|recusar|reject|decline|recusar todos|rejeitar todos|decline all)$/i;
 const ACCEPT_TEXT = /^(aceitar|aceito|accept|concordar|concordo|got it|entendi|ok)$/i;
+
+/** Seletores de CMPs conhecidos: sempre a opção de recusar/decidir, nunca "aceitar tudo". */
+const CMP_REJECT = [
+  '#onetrust-reject-all-handler',
+  '#CybotCookiebotDialogBodyButtonDecline',
+  '#CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll',
+  'button[data-testid="cookie-policy-banner-decline"]',
+  'button[aria-label*="Reject"]',
+  'button[aria-label*="Recusar"]',
+];
 
 /**
  * Fecha banners de consentimento por texto (Claude/ChatGPT variam o DOM).
@@ -149,6 +159,23 @@ const ACCEPT_TEXT = /^(aceitar|aceito|accept|concordar|concordo|got it|entendi|o
  */
 export function dismissConsent(): number {
   let closed = 0;
+  for (const selector of CMP_REJECT) {
+    const button = document.querySelector(selector);
+    if (button instanceof HTMLElement && button.offsetParent !== null) {
+      button.click();
+      closed += 1;
+    }
+  }
+  const cookieDialog = [...document.querySelectorAll('div[role="dialog"], section, aside')].find((node) =>
+    /cookie|consentimento|privacidade/i.test(node.textContent ?? ''),
+  );
+  if (cookieDialog) {
+    const close = cookieDialog.querySelector('button[aria-label*="Close"], button[aria-label*="Fechar"], button[aria-label*="close"]');
+    if (close instanceof HTMLElement && close.offsetParent !== null) {
+      close.click();
+      closed += 1;
+    }
+  }
   const buttons = [...document.querySelectorAll('button, [role="button"]')].filter(
     (node): node is HTMLElement => node instanceof HTMLElement && node.offsetParent !== null,
   );
@@ -158,7 +185,7 @@ export function dismissConsent(): number {
     if (REJECT_TEXT.test(label) || ACCEPT_TEXT.test(label)) {
       button.click();
       closed += 1;
-      if (closed >= 4) break;
+      if (closed >= 5) break;
     }
   }
   return closed;
