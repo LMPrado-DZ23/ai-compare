@@ -4,6 +4,20 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.15.0] — 2026-12-02
+
+### Adicionado
+
+- **Retry/circuito integrados ao caller orçado**: `createBudgetedCaller` agora
+  aceita `retry` e `breaker`; cada tentativa **reserva de novo**, libera em
+  falha e só commita no sucesso. Circuito aberto bloqueia antes de chamar.
+- 2 testes novos: retry com re-reserva (orçamento volta a 10 disponível) e
+  circuito aberto sem chamar o provedor (1 chamada no total).
+
+### Testes
+
+- 185 testes de unidade; E2E site 13/13; extensão 9/9.
+- Chamada real segue `BLOCKED_BY_EXTERNAL_DEPENDENCY` (sem chave/Ollama).
 ## [4.14.0] — 2026-12-02
 
 ### Adicionado

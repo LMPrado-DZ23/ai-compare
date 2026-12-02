@@ -6,6 +6,7 @@
  * reservado ANTES da chamada e liberado se ela falhar.
  */
 import { reserve, commit, release } from './budget.js';
+import { withRetry, isTransient } from './resilience.js';
 
 export const API_PROVIDERS = Object.freeze({
   ollama: { kind: 'ollama', baseUrl: 'http://localhost:11434', path: '/api/chat', auth: null, defaultModel: 'llama3.2' },
@@ -100,23 +101,36 @@ export async function callProvider(options) {
  * Chamada com Zero Cost Lock: reserva antes, commit do custo real depois e
  * release em caso de falha. O caller mantém o orçamento atualizado.
  */
-export function createBudgetedCaller({ providerId, modelId, budget, key, fetchImpl, timeoutMs, estimateUsd = 0 }) {
+export function createBudgetedCaller({ providerId, modelId, budget, key, fetchImpl, timeoutMs, estimateUsd = 0, retry, breaker }) {
   let current = budget;
   return {
     get budget() {
       return current;
     },
     async call(prompt) {
-      const reserved = reserve(current, { modelId, usd: estimateUsd });
-      current = reserved.budget;
-      try {
-        const result = await callProvider({ providerId, prompt, key, fetchImpl, timeoutMs });
-        current = commit(current, reserved.reservation.id, 0);
-        return result;
-      } catch (error) {
-        current = release(current, reserved.reservation.id);
-        throw error;
-      }
+      const attempt = async () => {
+        if (breaker && !breaker.allow()) {
+          const error = new Error('Circuito aberto: provedor em cooldown.');
+          error.code = 'circuit-open';
+          throw error;
+        }
+        const reserved = reserve(current, { modelId, usd: estimateUsd });
+        current = reserved.budget;
+        try {
+          const result = await callProvider({ providerId, prompt, key, fetchImpl, timeoutMs });
+          current = commit(current, reserved.reservation.id, 0);
+          breaker?.success();
+          return result;
+        } catch (error) {
+          current = release(current, reserved.reservation.id);
+          breaker?.failure();
+          throw error;
+        }
+      };
+      return withRetry(attempt, {
+        ...retry,
+        isRetryable: (error) => error?.code !== 'circuit-open' && (retry?.isRetryable ?? isTransient)(error),
+      });
     },
   };
 }

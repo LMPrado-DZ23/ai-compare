@@ -93,6 +93,57 @@ test('orçamento é reservado antes e commitado depois', async () => {
   assert.equal(snapshot(caller.budget).spentUsd, 0);
 });
 
+test('retry no caller orçado re-reserva por tentativa e libera falhas', async () => {
+  let budget = createBudget({ limitUsd: 10, now: NOW });
+  budget = registerModel(budget, { id: 'm1', class: COST_CLASS.FREE, source: 'docs', verifiedAt: NOW }, NOW);
+  let calls = 0;
+  const caller = createBudgetedCaller({
+    providerId: 'ollama',
+    modelId: 'm1',
+    budget,
+    estimateUsd: 6,
+    retry: { attempts: 2, sleep: async () => undefined },
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) {
+        const error = new Error('rede');
+        error.code = 'network';
+        throw error;
+      }
+      return jsonResponse({ message: { content: 'ok' } });
+    },
+  });
+  const result = await caller.call('oi');
+  assert.equal(result.text, 'ok');
+  assert.equal(calls, 2);
+  assert.equal(snapshot(caller.budget).reservedUsd, 0);
+  assert.equal(snapshot(caller.budget).availableUsd, 10);
+});
+
+test('circuito aberto bloqueia sem chamar o provedor', async () => {
+  const { createCircuitBreaker } = await import('../src/core/resilience.js');
+  let budget = createBudget({ limitUsd: 10, now: NOW });
+  budget = registerModel(budget, { id: 'm1', class: COST_CLASS.FREE, source: 'docs', verifiedAt: NOW }, NOW);
+  const breaker = createCircuitBreaker({ threshold: 1, cooldownMs: 60_000 });
+  let calls = 0;
+  const caller = createBudgetedCaller({
+    providerId: 'ollama',
+    modelId: 'm1',
+    budget,
+    breaker,
+    retry: { attempts: 1 },
+    fetchImpl: async () => {
+      calls += 1;
+      const error = new Error('rede');
+      error.code = 'network';
+      throw error;
+    },
+  });
+  await assert.rejects(() => caller.call('oi'), /rede/);
+  await assert.rejects(() => caller.call('oi'), /Circuito aberto/);
+  assert.equal(calls, 1);
+});
+
 test('falha na chamada libera a reserva e modelo UNKNOWN bloqueia', async () => {
   let budget = createBudget({ limitUsd: 10, now: NOW });
   budget = registerModel(budget, { id: 'm1', class: COST_CLASS.FREE, source: 'docs', verifiedAt: NOW }, NOW);
