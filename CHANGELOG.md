@@ -4,6 +4,24 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.11.0] — 2026-12-02
+
+### Entrega (Fase 10)
+
+- **Matriz de requisitos consolidada** (`docs/matriz-requisitos.md`): fases 0–10
+  com PASS/PARTIAL/NOT_TESTED/BLOCKED e evidência por linha.
+- **Relatório de testes** (`docs/RELATORIO-TESTES.md`): comandos, saídas,
+  cobertura por suíte, screenshots e o que não foi testado.
+- **Handoff técnico** (`docs/HANDOFF.md`): mapa do código, decisões que não podem
+  regredir, pendências e como provar cada uma.
+- **Política de privacidade** (`docs/privacidade.md`) + justificativa de cada
+  permissão.
+- **ZIP do projeto** publicado junto do ZIP da extensão.
+
+### Números
+
+- 167 testes de unidade; E2E site 13/13; extensão 9/9; CI/Vercel/Pages verdes.
+
 ## [4.10.0] — 2026-12-02
 
 ### Adicionado

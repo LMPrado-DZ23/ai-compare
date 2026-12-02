@@ -1,52 +1,137 @@
-# Matriz de requisitos — extensão MV3 (v4.0.0)
+# Matriz de requisitos — DZ23 AI Compare (v4.11.0)
 
-Legenda: **PASS** (verificado com comando/saída), **PARTIAL** (implementado, com
-limite declarado), **NOT_TESTED** (não exercitado), **N/A**.
+Status: **PASS** (verificado com comando/saída), **PARTIAL** (implementado com
+limite declarado), **NOT_TESTED** (não exercitado), **BLOCKED** (dependência
+externa), **N/A**.
+
+## Fase 0 — auditoria e base
 
 | ID | Critério | Evidência | Estado |
 |---|---|---|---|
-| REQ-01 | Build gera site (`dist/`) e extensão (`dist-extension/`) sem duplicar o app | `npm run build` → `BUILD OK — dist/ 70 arquivos` + `BUILD EXTENSION OK — 118 entradas` | PASS |
-| REQ-02 | Extensão tem `app.html` (mesmo app) e o ícone abre essa página | `manifest.action` sem `default_popup`; `background.ts` `chrome.action.onClicked` → `tabs.create(app.html)`; E2E abre `app.html` | PASS |
-| REQ-03 | App também disponível como side panel | `manifest.side_panel.default_path = app.html`; `sidePanel.setPanelBehavior` | PARTIAL (abertura manual no navegador não testada) |
-| REQ-04 | Detecta ambiente: extensão embute, site mantém “Abrir chat” | `src/lib/platform.js` (`IS_EXTENSION`); E2E: 3 iframes na extensão e 0 no site | PASS |
-| REQ-05 | Painéis com iframe, status, recarregar, abrir em aba, expandir | `src/ui/views/workspace.js`; E2E conta 3 iframes e status | PASS |
-| REQ-06 | Grade 1–4 colunas e limite de 12 painéis | `compare.html` + `columns`; `LIMITS.panels=12` (teste de schema) | PASS |
-| REQ-07 | Permissões mínimas e hosts gerados do catálogo | `manifest.permissions` = declarativeNetRequest, storage, sidePanel, scripting; `host_permissions` = 30 origens; teste `manifesto MV3...` | PASS |
-| REQ-08 | Sem `<all_urls>` | lint + teste de manifesto | PASS |
-| REQ-09 | CSP `frame-src` só dos provedores embutíveis | `content_security_policy` gerada; teste percorre `supportIframe` | PASS |
-| REQ-10 | DNR remove XFO/CSP apenas em `sub_frame` | `rules.json` `resourceTypes:["sub_frame"]`; teste negativo: `chatgpt.com` topo responde com `x-frame-options=true csp=true` | PASS |
-| REQ-11 | DNR limitada por `initiatorDomains` da extensão | Chrome não casa `initiatorDomains` com `chrome-extension://`; removido após teste (frames não carregavam). Escopo efetivo: `requestDomains` + `sub_frame` | PARTIAL (desvio documentado) |
-| REQ-12 | Provedor personalizado pede permissão e cria regra dinâmica | `background.ts` `chrome.permissions.request` + `updateDynamicRules`; sem teste de UI | PARTIAL (iframe bloqueado pela CSP estática → abre em aba) |
-| REQ-13 | Content script só age em iframe e valida origem | `content.ts` `window.top===self`, `event.origin===PARENT_ORIGIN`, `event.source===parent`; teste de fonte + E2E origem forjada ignorada | PASS |
-| REQ-14 | Protocolo ASK/STATUS/ANSWER com `targetOrigin` explícito | `protocol.ts` + `postMessage(..., PARENT_ORIGIN)`; testes de parse | PASS |
-| REQ-15 | Adaptadores iniciais: ChatGPT, Claude, DeepSeek, Gemini | `adapters.ts`; teste `adaptadores dos quatro...` | PASS (seletores; preenchimento real por provedor NOT_TESTED) |
-| REQ-16 | Falha não é silenciosa: status `failed` + envio manual | `content.ts` posta `failed` com motivo; painel mostra “manual: …” | PARTIAL (mensagem verificada por código, não por UI real) |
-| REQ-17 | Respostas capturadas alimentam Histórico/Consensus | app escuta `DZ23_ANSWER` e grava sessão (`silent`); compare envia ao SW e o app drena no boot | PARTIAL (não validado ponta a ponta com resposta real) |
-| REQ-18 | Config remota versionada, validada por zod, com fallback | `config/providers.json` + `config.ts`; testes de schema, fallback e cache | PASS |
-| REQ-19 | Sem eval/new Function; JSON é só dado | lint/testes varrem `extension-src` e `dist-extension` | PASS |
-| REQ-20 | Modo lote sequencial | `compare.js` fila + `runBatch`; E2E abre lote e valida UI | PARTIAL (execução completa não rodada) |
-| REQ-21 | TypeScript strict | `npm run typecheck` (tsc strict, `noUncheckedIndexedAccess`) → 0 erros | PASS (só a camada `extension-src`; app compartilhado segue JS) |
-| REQ-22 | E2E com extensão carregada: cada iframe no domínio correto | `node e2e/extension.mjs` → `frames de provedor carregados: 3 (chatgpt.com, claude.ai/login, chat.deepseek.com)` | PASS |
-| REQ-23 | Teste negativo de headers no site | `chatgpt.com: x-frame-options=true csp=true` | PASS |
-| REQ-24 | postMessage de origem não permitida é ignorado | E2E “origem forjada” sem captura nem toast | PASS |
-| REQ-25 | Regressão do site na Vercel | E2E abre `https://dz23-ai-compare.vercel.app/`, título Workspace, 0 iframes, sem erro de página | PASS |
-| REQ-26 | Sem cookies/senha/token no código | nenhuma permissão `cookies`/`clipboardRead`; grep de `document.cookie` no content | PASS |
-| REQ-27 | Teclado/foco/aria nos painéis | iframes com `title`, botões com `aria-label`, foco visível no CSS | PARTIAL (auditoria de teclado não executada) |
+| 0.1 | Baseline registrado | `docs/fase-0-baseline.md`; `npm run check` verde | PASS |
+| 0.2 | HEAD remoto × local 3.1.0 | rebase preservou intenção dos commits remotos; docs/fase-0 | PASS |
+| 0.3 | ADR 0004 + threat model | `docs/adr/0004-extensao-orquestradora.md`, `docs/threat-model.md` | PASS |
+| F1 | DNR sem escopo global e sem COOP/COEP | regra de sessão `tabIds`; teste de ataque E2E | PASS |
+| F2 | Content script valida origem e fonte | `content.ts` + teste de origem forjada | PASS |
+| F3 | Inerte fora de iframe | guarda `window.top === window.self` | PASS |
+| F4 | Host normalizado (kimi/minimax/perplexity) | `adapters.json` + testes de resolução | PASS |
+| F5 | Estratégia muda o prompt | `MODE_RULES` + teste dos 10 modos | PASS |
+| F6 | Contexto limitado | teto 12k com truncamento e aviso | PASS |
+| F7 | Autor da síntese não vota; notas agregadas | `tally` + `scoreProposals`; teste 3 participantes | PASS (JSON de missão legado: PARTIAL) |
+| F8 | URL do NotebookLM | `https://notebooklm.google.com/` + teste | PASS |
 
-## Comandos usados
+## Fase 1 — arquitetura e permissões
 
-```bash
-npm ci
-npm run check          # lint + typecheck + 120 testes + build
-node e2e/run.mjs       # 13 cenários do site
-node e2e/extension.mjs # 6 cenários da extensão (Chromium real)
-node e2e/live.mjs https://dz23-ai-compare.vercel.app/
-```
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 1.1 | app.html + background + content + popup | `docs/fase-1.md`; E2E popup | PASS |
+| 1.2 | Permissões mínimas | `storage`, `unlimitedStorage`, `declarativeNetRequest`, `sidePanel`; sem scripting/cookies/tabs/history/identity | PASS |
+| 1.2b | hosts opcionais API/Ollama/gateway | `optional_host_permissions` + teste | PASS |
+| 1.2c | DNR opcional | mantido fixo pelo modo padrão de painéis | PARTIAL (desvio) |
+| 1.2d | Domínio personalizado em runtime | pedido existe; Chrome exige origem declarada | PARTIAL |
+| 1.3 | CSP sem inline/eval | manifesto + lint + testes | PASS |
 
-## Não testado
+## Fase 2 — segurança do modo embutido
 
-- Preenchimento e leitura de resposta em cada provedor com conta logada (captcha,
-  Cloudflare, login).
-- Conclusão de um lote completo com respostas reais.
-- Abertura do side panel em versões distintas de Chrome/Edge.
-- Iframe de provedor personalizado (CSP estática impede; abre em aba).
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 2.1 | Origem/fonte validadas | `protocol.ts` + `content.ts`; testes | PASS |
+| 2.2 | Inerte fora de missão | guarda de iframe | PASS |
+| 2.3 | Regra por aba (`tabIds`) | `background.ts`; frames reais carregam | PASS |
+| 2.4 | Adaptadores como dados + schema | `adapters.json` + zod no build | PASS |
+| 2.5 | Ataque externo | E2E: página externa não embute nem comanda | PASS |
+| 2.5b | Provedor simulado com XFO | fixture local + build de teste | NOT_TESTED |
+
+## Fase 3 — catálogo e modalidades
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 3.1 | 30 plataformas, classificação individual | `compatibility.js`, `docs/catalogo.md` | PASS |
+| 3.2 | Adicionar pela interface | Diretório → Provedor personalizado | PASS |
+| 3.3 | Remover/exportar/importar | `catalog.js` + 5 testes + UI | PASS (file picker: NOT_TESTED) |
+| 3.4 | Ferramentas especializadas como atalho | `toolOnly` | PASS |
+| 3.5 | Resposta com modalidade/latência | `record` guarda agente/etapa/horário | PARTIAL |
+
+## Fase 4 — participantes Web
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 4.1 | Preencher/enviar/ler | `content.ts`; frames reais carregam; preenchimento não exercitado com conta | PARTIAL |
+| 4.2 | Estados por participante | workspace/E2E status real | PASS |
+| 4.3 | Login/limite detectados | `loginMarker`/`limitMarker` no adapter | PASS (real: NOT_TESTED) |
+| 4.4 | Sessão normal do navegador | iframes usam perfil do Chromium no E2E | PASS |
+| 4.5 | Debate com 3 contas reais | exige o dono | NOT_TESTED |
+| 4.6 | Abas orquestradas como padrão | modo embutido virou padrão por adendo visual | PARTIAL (desvio declarado) |
+
+## Fase 5 — API local e Zero Cost Lock
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 5.1 | Adaptadores HTTP por provedor | não implementados | NOT_TESTED |
+| 5.3 | Chaves cifradas AES-GCM/PBKDF2 | não implementado | NOT_TESTED |
+| 5.4 | Reserva/UNKNOWN/vencido/pago | `budget.js` + 5 testes | PASS (integração na execução: NOT_TESTED) |
+
+## Fase 6 — consensus com réplica
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 6.1 | 5 etapas com crítica/réplica/síntese/voto | `debate.js` + testes de consenso/DEADLOCK | PASS |
+| 6.2 | JSON com uma correção | `orchestrator.js` + teste | PASS |
+| 6.3 | Verificação de fatos com fonte | não implementada | NOT_TESTED |
+| 6.4 | Qualidade do consenso | auto-voto sinalizado, objeções abertas; resto pendente | PARTIAL |
+| 6.5 | 10 modos com prompts distintos | teste compara os 10 | PASS |
+| 6.6 | Time até 24 + concorrência 1–12 | `createDebate` + teste | PASS |
+| 6.7 | Placar ponderado | `scoreProposals` + teste | PASS |
+| 6.8 | Contexto enxuto | `truncateAll` + teste 8k×3 | PASS |
+| 6.9 | CONSENSUS/PARTIAL/DEADLOCK/ABORTED | testes | PASS |
+| 6.12 | Orquestrador integrado ao workspace | botão Iniciar debate + transporte por painel | PASS (contas reais: NOT_TESTED) |
+
+## Fase 7 — persistência e retomada
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 7.1 | Checkpoint por passo | `checkpoint.js` + 6 testes | PASS |
+| 7.2 | IndexedDB + boot | grava a cada etapa; lê no boot | PASS |
+| 7.3 | Retomar continua | `runDebate` com estado existente + 2 testes | PASS |
+| 7.4 | Conflito com decisão | diálogo Capturar/Reenviar/Pular | PASS (E2E: NOT_TESTED) |
+| 7.6 | Export/import e cota | export/import existentes; 20 MB não testado | PARTIAL |
+
+## Fase 8 — interface
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 8.1 | Layouts 1–9 e 6/9 ≥1920 | CSS + E2E screenshots 1366/1920/2560 | PASS (6/9 com 6+ IAs: NOT_TESTED) |
+| 8.2 | Expandir, reordenar, remover | E2E expandir/Esc; drag implementado | PASS (drag sem E2E) |
+| 8.3 | Redimensionar por divisores | não implementado | NOT_TESTED |
+| 8.4 | Barra flutuante + Ctrl+Enter | workspace + E2E | PASS |
+| 8.5 | Tela de debate (etapa/objeções/síntese) | painel de debate | PASS (placar/votos na tela: PARTIAL) |
+| 8.6 | Tema/teclado/WCAG | dark/light + foco; axe não rodado | PARTIAL |
+
+## Fase 9 — API Cloud
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 9.1 | Gateway com chaves no backend | `server/gateway.mjs` + `/api/health` unconfigured | BLOCKED_BY_EXTERNAL_DEPENDENCY (sem chaves na Vercel) |
+| 9.2 | Token cifrado no cliente | não implementado | NOT_TESTED |
+
+## Fase 10 — qualidade e entrega
+
+| ID | Critério | Evidência | Estado |
+|---|---|---|---|
+| 10.1 | Lint/tsc/unidade | `npm run check` verde | PASS |
+| 10.2 | Integração do orquestrador | 7 testes de orchestrator | PASS |
+| 10.3 | E2E extensão real | 9/9 (Chromium + extensão) | PASS |
+| 10.4 | Testes de ataque | 1 ataque externo + headers negativos | PASS |
+| 10.5 | Persistência/duplicata | testes de checkpoint/retomada | PASS |
+| 10.6 | Axe/WCAG | não executado | NOT_TESTED |
+| 10.7 | Contas reais | depende do dono | BLOCKED_BY_EXTERNAL_DEPENDENCY |
+| 10.8 | Release ZIP + docs + handoff | este pacote | PASS |
+
+## Bloqueios externos reais
+
+1. **Contas Web logadas** do dono para provar preenchimento/envio/leitura e o
+   debate completo com 3 IAs.
+2. **Chaves de API** (OpenRouter/Gemini/etc.) para validar a modalidade API Local
+   e o Zero Cost Lock integrado.
+3. **Vercel env** (`DZ23_ACCESS_TOKEN` + chave) para `/api/health` = configured.
+4. **Chrome Web Store** (conta paga + revisão) — publicação fora do escopo.
