@@ -920,7 +920,9 @@ function updateDebateUI(event) {
   const trail = document.getElementById('debate-synthesis');
   const status = event?.status ?? debate.status ?? 'RUNNING';
   if (summary) {
-    const latencies = (debate.records ?? []).map((item) => item.elapsedMs).filter((value) => Number.isFinite(value));
+    const latencies = (debate.records ?? [])
+      .map((item) => (Number.isFinite(item.elapsedMs) ? item.elapsedMs : item.latencyMs))
+      .filter((value) => Number.isFinite(value));
     const average = latencies.length ? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length) : null;
     summary.textContent = `Modo ${debate.mode ?? 'consensus'} · rodada ${debate.round ?? 1} · etapa ${debate.stage ?? 'proposal'}${
       debate.agreement != null ? ` · aprovação ${debate.agreement}%` : ''
