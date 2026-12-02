@@ -2431,8 +2431,8 @@ async function createMissionFromForm(form) {
     toast('Selecione ao menos duas IAs.', 'error');
     return;
   }
-  if (teamIds.length > 8) {
-    toast('Máximo de 8 participantes.', 'error');
+  if (teamIds.length > 64) {
+    toast('Máximo de 64 participantes.', 'error');
     return;
   }
   try {
