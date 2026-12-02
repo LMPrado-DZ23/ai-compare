@@ -539,6 +539,32 @@ function bindEvents() {
     renderView();
   });
 
+  delegate(document.body, 'change', '[name="team-mode"]', (event, element) => {
+    const mode = element.value;
+    for (const panel of document.querySelectorAll('[data-team-panel]')) {
+      panel.hidden = panel.dataset.teamPanel !== mode;
+    }
+  });
+
+  delegate(document.body, 'click', '[data-action="team-add"]', () => {
+    const rows = document.querySelectorAll('[data-team-row]');
+    const last = rows[rows.length - 1];
+    if (!last || rows.length >= 64) return;
+    const clone = last.cloneNode(true);
+    const input = clone.querySelector('[name="member"]');
+    if (input) input.value = '';
+    last.parentElement.append(clone);
+  });
+
+  delegate(document.body, 'click', '[data-action="team-remove"]', (event, element) => {
+    const rows = document.querySelectorAll('[data-team-row]');
+    if (rows.length <= 2) {
+      toast('A equipe precisa de ao menos 2 participantes.', 'error');
+      return;
+    }
+    element.closest('[data-team-row]')?.remove();
+  });
+
   delegate(document.body, 'click', '[data-directory-filter]', (event, element) => {
     const filter = element.dataset.directoryFilter;
     for (const button of document.querySelectorAll('[data-directory-filter]')) {
@@ -2473,23 +2499,33 @@ async function saveMission() {
 
 async function createMissionFromForm(form) {
   const data = new FormData(form);
-  const teamIds = data.getAll('team').filter((value) => typeof value === 'string');
-  if (teamIds.length < 2) {
+  const mode = String(data.get('team-mode') ?? 'auto');
+  const entries = mode === 'manual'
+    ? [...form.querySelectorAll('[data-team-row]')].map((row) => ({
+        id: String(row.querySelector('[name="member"]')?.value ?? '').trim(),
+        role: String(row.querySelector('[name="member-role"]')?.value ?? ROLES[0]),
+      }))
+    : mode === 'all'
+      ? data.getAll('all-team').map((id) => ({ id: String(id), role: ROLES[0] }))
+      : data.getAll('auto-team').map((id) => ({ id: String(id), role: ROLES[0] }));
+  const seen = new Set();
+  const members = entries.filter((entry) => entry.id && !seen.has(entry.id) && seen.add(entry.id));
+  if (members.length < 2) {
     toast('Selecione ao menos duas IAs.', 'error');
     return;
   }
-  if (teamIds.length > 64) {
+  if (members.length > 64) {
     toast('Máximo de 64 participantes.', 'error');
     return;
   }
   try {
-    const team = teamIds.map((id) => ({ id, role: data.get(`role-${id}`) || ROLES[0] }));
+    const team = members.map((entry) => ({ id: entry.id, role: entry.role }));
     runtime.mission = createMission(data.get('goal'), team, {
       maxRounds: Number(data.get('rounds')),
       target: Number(data.get('target')),
       mode: data.get('mode'),
     });
-    runtime.team = teamIds;
+    runtime.team = members.map((entry) => entry.id);
     await saveMission();
     renderView();
   } catch (error) {

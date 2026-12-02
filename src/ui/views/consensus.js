@@ -6,6 +6,7 @@ import { avatar, badge, emptyState, progressBar } from '../components.js';
 import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
 import { CONSENSUS_MODES } from '../../data/policy.js';
 import { navHref } from '../../lib/paths.js';
+import { DEPARTMENTS } from '../../core/team.js';
 
 const STATUS_LABEL = {
   RUNNING: 'Em andamento',
@@ -45,6 +46,8 @@ function setupView(ctx) {
   const { workspace, state, runtime } = ctx;
   const candidates = providersOf(state);
   const selected = new Set(runtime.team ?? (workspace.providerIds.length ? workspace.providerIds : candidates.slice(0, 4).map((p) => p.id)));
+  const suggested = (runtime.team ?? (workspace.providerIds.length ? workspace.providerIds : candidates.slice(0, 4).map((p) => p.id))).map((id) => candidates.find((p) => p.id === id)).filter(Boolean).slice(0, 4);
+  if (!suggested.length) suggested.push(...candidates.slice(0, 4));
 
   return html`<section class="section">
     ${candidates.length < 2
@@ -117,35 +120,47 @@ function setupView(ctx) {
           </div>
 
           <fieldset class="field team-field">
-            <legend>Equipe (2 a 64 IAs; os 9 painéis são limite visual, não do motor)</legend>
-            <div class="team-grid">
-              ${candidates.map((provider, index) => {
-                const checked = selected.has(provider.id);
-                return html`<div class="team-row ${checked ? 'is-checked' : ''}">
-                  <label class="team-toggle">
-                    <input type="checkbox" name="team" value="${provider.id}" ${checked ? 'checked' : ''} />
-                    ${avatar(provider, 'sm')}
-                    <span>${provider.name}</span>
-                  </label>
-                  <label class="sr-only" for="role-${provider.id}">Papel de ${provider.name}</label>
-                  <select id="role-${provider.id}" name="role-${provider.id}" class="select select-sm">
-                    ${ROLES.map(
-                      (role, roleIndex) => html`<option value="${role}" ${roleIndex === defaultRoleIndex(index) ? 'selected' : ''}>${role}</option>`,
-                    )}
-                  </select>
-                  ${
-                    runtime.providers.length
-                      ? html`<span class="team-model">${
-                          runtime.assignments?.[provider.id]
-                            ? modelLabel(runtime, runtime.assignments[provider.id])
-                            : html`<button type="button" class="link-btn" data-action="open-gateway">definir modelo</button>`
-                        }</span>`
-                      : ''
-                  }
-                </div>`;
-              })}
+            <legend>Equipe de inteligências artificiais</legend>
+            <div class="team-modes" role="radiogroup" aria-label="Modo de seleção da equipe">
+              <label><input type="radio" name="team-mode" value="auto" checked /> Orquestrador escolhe as melhores IAs</label>
+              <label><input type="radio" name="team-mode" value="manual" /> Escolher minha equipe manualmente</label>
+              <label><input type="radio" name="team-mode" value="all" /> Utilizar todas as IAs disponíveis e compatíveis</label>
             </div>
-            <p class="field-hint">${number(candidates.length)} IAs disponíveis neste workspace. Papéis orientam o tom de cada participante.</p>
+            <div class="team-panel" data-team-panel="auto">
+              <p class="field-hint">Sugestão inicial do orquestrador; você pode ajustar antes de criar.</p>
+              <ul class="team-suggested">
+                ${suggested.map((provider, index) => html`<li>${avatar(provider, 'sm')}<span><strong>${provider.name}</strong> · ${ROLES[index % ROLES.length]} · ${DEPARTMENTS[index % DEPARTMENTS.length]}</span></li>`) }
+              </ul>
+              ${suggested.map((provider) => html`<input type="hidden" name="auto-team" value="${provider.id}" />`)}
+            </div>
+            <div class="team-panel" data-team-panel="manual" hidden>
+              <div class="team-grid" id="team-rows">
+                ${suggested.map((provider, index) => html`<div class="team-row" data-team-row>
+                  <input class="input" name="member" list="provider-options" value="${provider.id}" aria-label="Inteligência artificial participante" autocomplete="off" />
+                  <select class="select select-sm" name="member-role" aria-label="Responsabilidade">
+                    ${ROLES.map((role, roleIndex) => html`<option value="${role}" ${roleIndex === index % ROLES.length ? 'selected' : ''}>${role}</option>`)}
+                  </select>
+                  <select class="select select-sm" name="member-dept" aria-label="Departamento">
+                    ${DEPARTMENTS.map((dept, deptIndex) => html`<option value="${dept}" ${deptIndex === index % DEPARTMENTS.length ? 'selected' : ''}>${dept}</option>`)}
+                  </select>
+                  <button type="button" class="icon-btn" data-action="team-remove" aria-label="Remover participante">×</button>
+                </div>`)}
+              </div>
+              <button type="button" class="btn btn-quiet btn-sm" data-action="team-add">+ Adicionar outra IA</button>
+            </div>
+            <div class="team-panel" data-team-panel="all" hidden>
+              <p class="field-hint">${number(candidates.length)} IAs entram na missão (até 64 no motor); impedimentos aparecem no diretório.</p>
+              ${candidates.slice(0, 64).map((provider) => html`<input type="hidden" name="all-team" value="${provider.id}" />`)}
+            </div>
+            <details class="team-advanced">
+              <summary>Orquestrador, sintetizador e revisor</summary>
+              <div class="form-grid">
+                <div class="field"><label for="mission-orchestrator">Orquestrador principal</label><select id="mission-orchestrator" name="orchestrator" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
+                <div class="field"><label for="mission-synthesizer">Sintetizador</label><select id="mission-synthesizer" name="synthesizer" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
+                <div class="field"><label for="mission-reviewer">Revisor independente</label><select id="mission-reviewer" name="reviewer" class="select">${suggested.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</select></div>
+              </div>
+            </details>
+            <datalist id="provider-options">${candidates.map((provider) => html`<option value="${provider.id}">${provider.name}</option>`)}</datalist>
           </fieldset>
 
           <div class="form-actions">

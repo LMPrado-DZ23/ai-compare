@@ -253,8 +253,10 @@ try {
     await page.click('[data-nav="consensus"]');
     await page.waitForSelector('#mission-form');
 
-    for (const provider of ['gemini', 'deepseek']) {
-      await page.uncheck(`input[name="team"][value="${provider}"]`);
+    await page.check('[name="team-mode"][value="manual"]');
+    await page.waitForSelector('[data-team-row]');
+    while ((await page.locator('[data-team-row]').count()) > 2) {
+      await page.click('[data-action="team-remove"]');
     }
     await page.fill('#mission-goal', 'Definir a arquitetura do checkout com rollback seguro.');
     await page.click('#mission-form button[type="submit"]');
@@ -465,13 +467,20 @@ try {
     await context.close();
   });
 
-  await scenario('consensus: equipe lista o catalogo completo', async () => {
+  await scenario('consensus: tres modos de equipe e adicionar participante', async () => {
     const { context, page, errors } = await newPage();
     await page.click('[data-nav="consensus"]');
-    await page.waitForSelector('input[name="team"]');
-    const total = await page.locator('input[name="team"]').count();
-    assert.ok(total >= 37, `esperava >=37 provedores, veio ${total}`);
-    assert.equal(await page.locator('input[name="team"][value="dola"]').count(), 1);
+    await page.waitForSelector('[name="team-mode"]');
+    assert.equal(await page.locator('[name="team-mode"]').count(), 3);
+    assert.equal(await page.locator('[data-team-panel="auto"]:not([hidden])').count(), 1);
+    await page.check('[name="team-mode"][value="manual"]');
+    await page.waitForSelector('[data-team-panel="manual"]:not([hidden])');
+    const before = await page.locator('[data-team-row]').count();
+    await page.click('[data-action="team-add"]');
+    assert.equal(await page.locator('[data-team-row]').count(), before + 1);
+    await page.check('[name="team-mode"][value="all"]');
+    await page.waitForSelector('[data-team-panel="all"]:not([hidden])');
+    assert.ok((await page.locator('input[name="all-team"]').count()) >= 37);
     assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
     await context.close();
   });
