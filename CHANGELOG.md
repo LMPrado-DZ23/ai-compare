@@ -4,6 +4,32 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.6.0] — 2026-12-02
+
+### Adicionado
+
+- **Checkpoint de missão (Fase 7)**: `src/core/checkpoint.js` serializa o debate
+  e os passos da etapa (`pending → sent → answered/skipped`), valida o que vem
+  do IndexedDB e detecta passo **enviado sem resposta**.
+- **Retomada explícita**: banner no workspace quando há missão interrompida, com
+  **Retomar** (restaura painel/trilha) e **Descartar**. Nada é reenviado
+  automaticamente.
+- Conflito de duplicata tem decisão obrigatória: `capture`, `resend` ou `skip`
+  (núcleo testado).
+- Persistência a cada etapa do debate via `setItem('debate-checkpoint')`.
+
+### Testes
+
+- 6 testes novos de checkpoint (transições, conflito, serialização, lixo/versão,
+  missão encerrada).
+- 159 testes de unidade; E2E site 13/13; extensão 8/8.
+
+### Notas
+
+- A UI ainda não pergunta a decisão de conflito (o núcleo já suporta) e a
+  retomada não reenfileira a etapa sozinha — `PARTIAL`, declarado em
+  `docs/fase-7.md`.
+
 ## [4.5.0] — 2026-12-02
 
 ### Adicionado

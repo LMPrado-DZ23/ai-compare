@@ -7,6 +7,7 @@ import { avatar, badge, emptyState, statTile } from '../components.js';
 import { IS_EXTENSION, iframeUrl } from '../../lib/platform.js';
 import { LIMITS } from '../../core/schema.js';
 import { DEBATE_MODES } from '../../core/debate.js';
+import { isResumable } from '../../core/checkpoint.js';
 
 const DEBATE_MODE_LABELS = {
   consensus: 'Consenso',
@@ -49,6 +50,16 @@ export function renderWorkspace(ctx) {
             <span class="verdict-tag">${icon('sparkle', 14)} Veredito</span>
             <p>${verdict}</p>
             <a class="btn btn-quiet btn-sm" href="${navHref('compare')}" data-nav="compare">Comparação detalhada</a>
+          </aside>`
+        : ''
+    }
+
+    ${
+      ctx.runtime?.checkpoint && isResumable(ctx.runtime.checkpoint)
+        ? html`<aside class="resume-banner" role="status">
+            <span>Missão interrompida em r${ctx.runtime.checkpoint.debate.round}/${ctx.runtime.checkpoint.debate.stage}.</span>
+            <button type="button" class="btn btn-quiet btn-sm" data-action="resume-checkpoint">Retomar</button>
+            <button type="button" class="btn btn-quiet btn-sm" data-action="discard-checkpoint">Descartar</button>
           </aside>`
         : ''
     }

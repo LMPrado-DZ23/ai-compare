@@ -2936,3 +2936,19 @@ body.has-expanded {
   max-height: 260px;
   overflow: auto;
 }
+
+.resume-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--info) 40%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--info) 10%, transparent);
+  font-size: 0.8rem;
+}
+
+.resume-banner span {
+  flex: 1;
+}

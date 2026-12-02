@@ -32,6 +32,7 @@ import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
 import { BASE, navHref } from './lib/paths.js';
 import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js';
 import { runDebate } from './core/orchestrator.js';
+import { createCheckpoint, parseCheckpoint, pendingSteps, conflicts } from './core/checkpoint.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -102,6 +103,13 @@ export async function boot() {
   store.setState({ ...state, updatedAt: state.updatedAt || Date.now() }, 'boot');
   runtime.storage.estimate = await storageEstimate();
   runtime.booted = true;
+  if (IS_EXTENSION) {
+    try {
+      runtime.checkpoint = parseCheckpoint(await getItem('debate-checkpoint'));
+    } catch {
+      runtime.checkpoint = null;
+    }
+  }
 
   if (IS_EXTENSION) await enableFrameRules();
   mountShell();
@@ -856,6 +864,10 @@ async function startDebate() {
   }));
   runtime.debateRunning = true;
   runtime.debate = null;
+  const persist = (debate) => {
+    if (!IS_EXTENSION) return;
+    void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id })).catch(() => undefined);
+  };
   updateDebateUI({ type: 'start', debate: { status: 'RUNNING', stage: 'proposal', round: 1, mode, team } });
   try {
     const result = await runDebate({
@@ -863,12 +875,20 @@ async function startDebate() {
       team,
       mode,
       transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
-      onEvent: (event) => updateDebateUI(event),
+      onEvent: (event) => {
+        updateDebateUI(event);
+        if (event.debate && event.debate.status === 'RUNNING') persist(event.debate);
+      },
     });
     runtime.debate = result;
     updateDebateUI({ type: 'done', debate: result });
+    if (result.status !== 'RUNNING') {
+      runtime.checkpoint = null;
+      void removeItem('debate-checkpoint').catch(() => undefined);
+    }
     toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
   } catch (error) {
+    runtime.checkpoint = runtime.debate ? createCheckpoint(runtime.debate, { workspaceId: workspace.id }) : null;
     toast(`Debate interrompido: ${error.message}`, 'error');
   } finally {
     runtime.debateRunning = false;
@@ -988,6 +1008,27 @@ async function handleAction(action, element, event) {
 
       case 'start-debate':
         void startDebate();
+        return;
+
+      case 'resume-checkpoint': {
+        const checkpoint = runtime.checkpoint;
+        if (!checkpoint) return;
+        runtime.debate = checkpoint.debate;
+        updateDebateUI({ type: 'stage', debate: checkpoint.debate });
+        const pending = pendingSteps(checkpoint).length;
+        const conflict = conflicts(checkpoint).length;
+        toast(
+          `Missão r${checkpoint.debate.round}/${checkpoint.debate.stage} carregada: ${pending} passo(s) pendente(s), ${conflict} conflito(s). Reenvie a etapa para continuar.`,
+          'info',
+        );
+        return;
+      }
+
+      case 'discard-checkpoint':
+        runtime.checkpoint = null;
+        runtime.debate = null;
+        void removeItem('debate-checkpoint').catch(() => undefined);
+        renderView();
         return;
 
       case 'ask-panels':
