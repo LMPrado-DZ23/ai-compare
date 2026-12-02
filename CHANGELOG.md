@@ -11,6 +11,18 @@ corrigindo os defeitos encontrados na auditoria.
 
 ### Adicionado
 
+- **Logomarcas dos 30 provedores**: 18 SVGs brancos do Simple Icons (CC0) sobre a
+  cor da marca e 12 favicons oficiais em fundo neutro, com fallback automático
+  para a inicial. Arquivos locais (sem hotlink), com `NOTICE` de fontes e marcas.
+- **Extensão em grade**: abre até 4 IAs lado a lado em janelas posicionadas —
+  alternativa legítima ao iframe bloqueado pelos provedores.
+- **Modo assistido explícito**: quando o deploy não tem gateway, a interface não
+  pede token e mostra o aviso de modo assistido.
+- **Token opcionalmente lembrado** no navegador (consentimento explícito).
+- **Hospedagem em subpasta**: build aceita `BASE_PATH`/`SITE_URL`; GitHub Pages
+  publica em `/ai-compare/` via `pages.yml`, com rewrites gerados por plataforma.
+- **Smoke E2E contra URL pública** (`e2e/live.mjs`).
+
 - Arquitetura modular em ESM nativo: `core`, `data`, `lib`, `state`, `ui`.
 - Consensus Engine com máquina de estados pura, anonimização na revisão,
   votação em JSON validado, objeção bloqueante e limite de rodadas.

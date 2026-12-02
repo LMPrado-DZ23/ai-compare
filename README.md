@@ -91,12 +91,31 @@ os endereços estão corretos e abrem normalmente no navegador.
 
 ![Popup da extensão](docs/screenshot-extension.png)
 
+Baixe o ZIP em **[Releases](https://github.com/LMPrado-DZ23/ai-compare/releases/latest)**,
+extraia e carregue em `chrome://extensions` (Modo do desenvolvedor → Carregar sem
+compactação). Também funciona carregar `dist-extension/` direto:
+
 ```bash
-npm run build:extension   # gera dist-extension/ e sincroniza o catálogo
+npm run build:extension   # gera dist-extension/ e sincroniza catálogo + logos
 ```
 
-Carregue `dist-extension/` em `chrome://extensions` (Modo do desenvolvedor →
-Carregar sem compactação). Detalhes em [extension/README.md](extension/README.md).
+Guia completo em [docs/extensao.md](docs/extensao.md).
+
+## No ar
+
+| O que | URL | Estado |
+|---|---|---|
+| Site (Vercel, com API) | <https://dz23-ai-compare.vercel.app/> | no ar |
+| Espelho estático (GitHub Pages) | <https://lmprado-dz23.github.io/ai-compare/> | no ar, atualizado a cada push |
+| Extensão (ZIP) | [v3.0.0](https://github.com/LMPrado-DZ23/ai-compare/releases/tag/v3.0.0) | disponível |
+
+O Vercel precisa de `DZ23_ACCESS_TOKEN` e de pelo menos uma chave de provedor
+para ligar a execução automática (`/api/health` deve responder
+`"gateway":"configured"`). Sem isso, o site abre em modo assistido.
+
+O GitHub Pages é servido por `.github/workflows/pages.yml` com `BASE_PATH=/ai-compare/`.
+Rota interna nele responde HTTP 404 (limitação do Pages) mas o `404.html` entrega o
+app e a navegação funciona.
 
 ## Deploy na Vercel
 
@@ -107,9 +126,14 @@ Passo a passo completo em **[docs/deploy.md](docs/deploy.md)**. Resumo:
 3. Configure as chaves dos provedores que quiser habilitar.
 4. Deploy. Verifique `/api/health`.
 
-O `vercel.json` já traz CSP, HSTS, `X-Frame-Options`, cache de assets e o rewrite
-de SPA. Nenhuma variável é obrigatória para o site abrir — sem gateway ele é um
-workspace local completo.
+> Se o projeto não estiver ligado ao Git, um push **não** publica sozinho: use
+> **Deployments → Redeploy** ou reconecte em **Settings → Git**. O workflow
+> `deploy-vercel.yml` publica automaticamente quando o segredo `VERCEL_TOKEN`
+> existir no repositório.
+
+O `vercel.json` já traz CSP, HSTS, `X-Frame-Options`, cache de assets e rewrites
+explícitos por rota. Nenhuma variável é obrigatória para o site abrir — sem
+gateway ele é um workspace local completo.
 
 ## Arquitetura
 

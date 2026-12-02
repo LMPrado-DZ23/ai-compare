@@ -393,6 +393,25 @@ export function renderSettings(ctx) {
 
     <section class="settings-card">
       <div class="settings-head">
+        <div class="settings-icon">${icon('globe', 20)}</div>
+        <div>
+          <h2>Extensão do navegador</h2>
+          <p>Leve o catálogo e o prompt para a barra do Chrome ou Edge.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Instalar</strong>
+          <span>Baixe o ZIP, extraia e carregue em chrome://extensions com o Modo do desenvolvedor ativo.</span>
+        </div>
+        <a class="btn btn-ghost" href="https://github.com/LMPrado-DZ23/ai-compare/releases/latest" target="_blank" rel="noopener noreferrer">
+          ${icon('download', 15)} Baixar extensão
+        </a>
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <div class="settings-head">
         <div class="settings-icon">${icon('shield', 20)}</div>
         <div>
           <h2>Privacidade</h2>

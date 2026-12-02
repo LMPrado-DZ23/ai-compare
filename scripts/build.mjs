@@ -51,9 +51,15 @@ let html = await readFile(join(dist, 'index.html'), 'utf8');
 if (!html.includes('<base href="/"')) {
   throw new Error('index.html precisa conter <base href="/" /> para o build ajustar a subpasta.');
 }
-html = html
-  .replace('<base href="/" />', `<base href="${basePath}" />`)
-  .replaceAll('https://ai-compare.vercel.app/', siteUrl);
+const head = (pattern, replacement) => {
+  if (!pattern.test(html)) throw new Error(`index.html sem o padrão esperado: ${pattern}`);
+  html = html.replace(pattern, replacement);
+};
+html = html.replace('<base href="/" />', `<base href="${basePath}" />`);
+head(/(<link rel="canonical" href=")[^"]+(" \/>)/, `$1${siteUrl}$2`);
+head(/(<meta property="og:url" content=")[^"]+(" \/>)/, `$1${siteUrl}$2`);
+head(/(<meta property="og:image" content=")[^"]+(" \/>)/, `$1${siteUrl}assets/og.svg$2`);
+head(/(<meta name="twitter:image" content=")[^"]+(" \/>)/, `$1${siteUrl}assets/og.svg$2`);
 await writeFile(join(dist, 'index.html'), html, 'utf8');
 
 // Fallback de SPA para GitHub Pages (404.html) e hosts que leem _redirects.
