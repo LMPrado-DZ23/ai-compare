@@ -37,4 +37,34 @@ export const CONSENSUS_MODES = [
     label: 'Debate',
     hint: 'Prioriza expor divergências antes de sintetizar.',
   },
+  {
+    id: 'devil',
+    label: 'Advogado do diabo',
+    hint: 'Um participante contesta sempre, por desenho.',
+  },
+  {
+    id: 'audit',
+    label: 'Auditoria técnica',
+    hint: 'Causa raiz, arquitetura, testes, segurança, performance e manutenção.',
+  },
+  {
+    id: 'brainstorm',
+    label: 'Brainstorming',
+    hint: 'Sem voto; ranking por originalidade e cobertura.',
+  },
+  {
+    id: 'experts',
+    label: 'Equipe de especialistas',
+    hint: 'Papéis e departamentos atribuídos pelo orquestrador.',
+  },
+  {
+    id: 'competition',
+    label: 'Competição',
+    hint: 'Eliminação por rodada com base no placar.',
+  },
+  {
+    id: 'super',
+    label: 'Super Consensus',
+    hint: 'Debate + verificação + meta alta + revisor independente.',
+  },
 ];
