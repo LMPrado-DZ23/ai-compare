@@ -4,6 +4,31 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.5.0] — 2026-12-02
+
+### Adicionado
+
+- **Orquestrador ligado ao motor**: `src/core/orchestrator.js` conduz
+  PROPOSAL → CRITIQUE → REBUTTAL → SYNTHESIS → VOTE com transporte injetável,
+  validação antecipada de JSON, **uma tentativa de correção** por resposta,
+  abort por sinal/erro e eventos de progresso.
+- **Iniciar debate no workspace**: seletor com os **10 modos**, time montado a
+  partir dos painéis embutidos e painel de debate (etapa, rodada, aprovação,
+  objeções abertas e síntese) atualizado sem recarregar os iframes.
+- Transporte real usa `DZ23_ASK`/`DZ23_ANSWER` dos painéis; respostas também
+  alimentam a sessão/Histórico.
+
+### Testes
+
+- 5 testes novos do orquestrador (consenso, correção de JSON, inválido
+  persistente, falha de transporte, abort).
+- 153 testes de unidade; E2E site 13/13; extensão 8/8.
+
+### Notas
+
+- O laço completo com **contas Web reais** (preencher/enviar/ler) continua
+  `NOT_TESTED`; Gemini segue só em aba.
+
 ## [4.4.0] — 2026-12-02
 
 ### Segurança

@@ -22,6 +22,8 @@ Data: 2026-12-02 · `src/core/debate.js`, `src/core/budget.js`
 | 6.10 | Falha de participante, quórum ≥ 2 | `missing`; ausência registrada por etapa | PARTIAL (retry/quórum automático na orquestração: NOT_TESTED) |
 | 6.11 | Protocolo Mestre versionado | `docs/protocolo-dz23.md` + `policy.js` | PASS |
 | 5.4 | Zero Cost Lock: UNKNOWN/vencido/pago/fallback e reservas concorrentes | `budget.js` + 5 testes | PASS (integração com o orquestrador: NOT_TESTED) |
+| 6.12 | Orquestrador dirige o laço com transporte injetável, retry de JSON e abort | `src/core/orchestrator.js` + 5 testes (consenso, correção, inválido persistente, falha, abort) | PASS |
+| 6.13 | UI: botão Iniciar debate, 10 modos e painel de status/objeções/síntese | `workspace.js` + `app.js`; E2E confere 10 modos e botão | PARTIAL (transporte real pelos painéis: NOT_TESTED sem contas logadas) |
 
 ## Comandos
 

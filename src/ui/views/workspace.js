@@ -6,6 +6,20 @@ import { answeredCount, providerById, workspaceCounts } from '../context.js';
 import { avatar, badge, emptyState, statTile } from '../components.js';
 import { IS_EXTENSION, iframeUrl } from '../../lib/platform.js';
 import { LIMITS } from '../../core/schema.js';
+import { DEBATE_MODES } from '../../core/debate.js';
+
+const DEBATE_MODE_LABELS = {
+  consensus: 'Consenso',
+  best: 'Melhor resposta',
+  fusion: 'Fusão',
+  debate: 'Debate adversarial',
+  devil: 'Advogado do diabo',
+  audit: 'Auditoria técnica',
+  brainstorm: 'Brainstorming',
+  experts: 'Especialistas',
+  competition: 'Competição',
+  super: 'Super Consensus',
+};
 
 const MAX_DRAFT = 20000;
 
@@ -104,11 +118,31 @@ export function renderWorkspace(ctx) {
         ${
           IS_EXTENSION
             ? html`<button type="button" class="btn btn-ghost" data-action="open-compare-page">${icon('columns', 16)} Grade</button>
+                <label class="sr-only" for="debate-mode">Modo de debate</label>
+                <select id="debate-mode" class="debate-mode" aria-label="Modo de debate">
+                  ${DEBATE_MODES.map((mode) => html`<option value="${mode}">${DEBATE_MODE_LABELS[mode] ?? mode}</option>`)}
+                </select>
+                <button type="button" class="btn btn-ghost" data-action="start-debate">${icon('sparkle', 16)} Iniciar debate</button>
                 <button type="button" class="btn btn-light" data-action="ask-panels">${icon('send', 16)} Enviar a todos</button>`
             : ''
         }
         <button type="button" class="btn btn-primary" data-action="create-session">${icon('arrow', 16)} Nova rodada</button>
       </div>
+    </section>
+
+    <section class="section debate-panel" id="debate-panel" aria-live="polite" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Debate orquestrado</h2>
+          <p id="debate-summary">Aguardando início.</p>
+        </div>
+        <span id="debate-state" class="frame-status">—</span>
+      </div>
+      <ul id="debate-objections" class="debate-objections"></ul>
+      <details class="debate-trail">
+        <summary>Trilha e síntese</summary>
+        <pre id="debate-synthesis"></pre>
+      </details>
     </section>
 
     ${

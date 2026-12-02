@@ -76,6 +76,8 @@ try {
   await scenario('workspace embute provedores em iframes e mantém os demais em aba', async () => {
     assert.equal(await page.locator('article.panel').count(), 4);
     assert.equal(await page.locator('iframe[data-frame]').count(), 3, 'chatgpt, claude e deepseek devem ser iframes');
+    assert.equal(await page.locator('#debate-mode option').count(), 10, 'faltam os 10 modos de debate');
+    assert.equal(await page.locator('[data-action="start-debate"]').count(), 1);
     const frames = await page.evaluate(() =>
       [...document.querySelectorAll('iframe[data-frame]')].map((frame) => ({
         provider: frame.dataset.frame,

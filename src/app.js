@@ -31,6 +31,7 @@ import { formatDateTime } from './lib/format.js';
 import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
 import { BASE, navHref } from './lib/paths.js';
 import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js';
+import { runDebate } from './core/orchestrator.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -68,6 +69,9 @@ const runtime = {
   abort: null,
   runs: {},
   frameStatus: {},
+  pendingAsks: new Map(),
+  debate: null,
+  debateRunning: false,
   gateway: { status: 'unknown', providers: 0 },
   rememberToken: false,
   storage: { mode: storageMode(), estimate: null },
@@ -591,6 +595,20 @@ function setupExtensionBridge() {
 }
 
 function handleFrameMessage(providerId, data) {
+  if (data.type === 'DZ23_ANSWER' && typeof data.id === 'string') {
+    const pending = runtime.pendingAsks.get(data.id);
+    if (pending) {
+      runtime.pendingAsks.delete(data.id);
+      pending.resolve(String(data.text ?? ''));
+    }
+  }
+  if (data.type === 'DZ23_STATUS' && data.state === 'failed' && typeof data.id === 'string') {
+    const pending = runtime.pendingAsks.get(data.id);
+    if (pending) {
+      runtime.pendingAsks.delete(data.id);
+      pending.reject(new Error(data.reason ?? 'falha no provedor'));
+    }
+  }
   if (data.type === 'DZ23_READY') {
     const frame = document.querySelector(`iframe[data-frame="${providerId}"]`);
     if (frame) clearTimeout(frame._dzTimeout);
@@ -782,6 +800,116 @@ function openComparePage(providerId = '') {
   else window.open(target, '_blank', 'noopener');
 }
 
+/* ------------------------------------------------------------------ *
+ * Debate orquestrado usando os painéis reais
+ * ------------------------------------------------------------------ */
+
+/** Envia um prompt a um painel e espera a resposta capturada. */
+function askPanel(providerId, text) {
+  const provider = providerById(store.getState(), providerId);
+  const frame = document.querySelector(`iframe[data-frame="${providerId}"]`);
+  if (!provider || !frame?.contentWindow) return Promise.reject(new Error(`painel ${providerId} indisponível`));
+  const id = `debate-${globalThis.crypto.randomUUID()}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      runtime.pendingAsks.delete(id);
+      reject(new Error(`tempo esgotado em ${provider.name}`));
+    }, 180000);
+    runtime.pendingAsks.set(id, {
+      resolve: (answer) => {
+        clearTimeout(timer);
+        resolve(answer);
+      },
+      reject: (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    });
+    frame.contentWindow.postMessage(
+      { source: 'dz23-app', type: 'DZ23_ASK', id, provider: providerId, text, submit: true },
+      providerOrigin(provider),
+    );
+  });
+}
+
+async function startDebate() {
+  if (runtime.debateRunning) {
+    toast('Já existe um debate em andamento.', 'info');
+    return;
+  }
+  const workspace = currentWorkspace(store.getState());
+  const goal = workspace.draft.trim();
+  if (!goal) {
+    toast('Escreva o objetivo do debate no prompt.', 'error');
+    return;
+  }
+  const frames = [...document.querySelectorAll('iframe[data-frame]')];
+  if (frames.length < 2) {
+    toast('O debate precisa de ao menos 2 painéis embutidos.', 'error');
+    return;
+  }
+  const mode = document.getElementById('debate-mode')?.value || 'consensus';
+  const team = frames.map((frame, index) => ({
+    id: frame.dataset.frame,
+    role: ROLES[Math.min(index + 1, ROLES.length - 1)],
+    modality: 'web',
+  }));
+  runtime.debateRunning = true;
+  runtime.debate = null;
+  updateDebateUI({ type: 'start', debate: { status: 'RUNNING', stage: 'proposal', round: 1, mode, team } });
+  try {
+    const result = await runDebate({
+      goal,
+      team,
+      mode,
+      transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
+      onEvent: (event) => updateDebateUI(event),
+    });
+    runtime.debate = result;
+    updateDebateUI({ type: 'done', debate: result });
+    toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
+  } catch (error) {
+    toast(`Debate interrompido: ${error.message}`, 'error');
+  } finally {
+    runtime.debateRunning = false;
+  }
+}
+
+/** Atualiza só o painel de debate, sem re-renderizar o workspace (iframes). */
+function updateDebateUI(event) {
+  const debate = event?.debate ?? runtime.debate;
+  if (debate) runtime.debate = debate;
+  const panel = document.getElementById('debate-panel');
+  if (!panel || !debate) return;
+  panel.hidden = false;
+  const summary = document.getElementById('debate-summary');
+  const state = document.getElementById('debate-state');
+  const list = document.getElementById('debate-objections');
+  const trail = document.getElementById('debate-synthesis');
+  const status = event?.status ?? debate.status ?? 'RUNNING';
+  if (summary) {
+    summary.textContent = `Modo ${debate.mode ?? 'consensus'} · rodada ${debate.round ?? 1} · etapa ${debate.stage ?? 'proposal'}${
+      debate.agreement != null ? ` · aprovação ${debate.agreement}%` : ''
+    }`;
+  }
+  if (state) {
+    state.textContent = status;
+    state.className = `frame-status ${status === 'CONSENSUS' ? 'ok' : status === 'RUNNING' ? 'info' : 'error'}`;
+  }
+  if (list) {
+    list.replaceChildren();
+    for (const objection of (debate.objections ?? []).filter((item) => item.status === 'open').slice(0, 8)) {
+      const item = document.createElement('li');
+      item.textContent = `${objection.severity} · ${objection.target}: ${objection.claim}`;
+      list.append(item);
+    }
+  }
+  if (trail) {
+    const history = (debate.history ?? []).map((entry) => `r${entry.round}/${entry.stage}`).join(' → ');
+    trail.textContent = `${debate.synthesis ?? ''}${history ? `\n\nEtapas: ${history}` : ''}`;
+  }
+}
+
 function isTypingTarget(target) {
   return target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
@@ -856,6 +984,10 @@ async function handleAction(action, element, event) {
 
       case 'open-library':
         navigate('library');
+        return;
+
+      case 'start-debate':
+        void startDebate();
         return;
 
       case 'ask-panels':
