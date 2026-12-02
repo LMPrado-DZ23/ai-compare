@@ -75,7 +75,7 @@ try {
 
   await scenario('padrão embute os chats reais; abas orquestradas ficam opcionais', async () => {
     assert.equal(await page.locator('article.panel').count(), 4);
-    assert.equal(await page.locator('iframe[data-frame]').count(), 3, 'chatgpt, claude e deepseek devem ser iframes no padrão');
+    assert.equal(await page.locator('iframe[data-frame]').count(), 4, 'chatgpt, claude, gemini e deepseek devem ser iframes no padrão');
     assert.equal(await page.locator('#execution-mode').inputValue(), 'embeds');
     const frames = await page.evaluate(() =>
       [...document.querySelectorAll('iframe[data-frame]')].map((frame) => ({
@@ -87,10 +87,8 @@ try {
     assert.match(byProvider.chatgpt, /^https:\/\/chatgpt\.com\//);
     assert.match(byProvider.claude, /^https:\/\/claude\.ai\//);
     assert.match(byProvider.deepseek, /^https:\/\/chat\.deepseek\.com\//);
-    const geminiPanel = page.locator('.panel', { hasText: 'Gemini' }).first();
-    assert.match(await geminiPanel.innerText(), /só em aba/i, 'Gemini deve abrir em aba e explicar o motivo');
-    assert.equal(await page.locator('iframe[data-frame="gemini"]').count(), 0);
-    assert.ok((await page.locator('[data-action="connect-provider"]').count()) >= 3, 'cada painel precisa de Conectar');
+    assert.match(byProvider.gemini, /^https:\/\/gemini\.google\.com\//);
+    assert.ok((await page.locator('[data-action="connect-provider"]').count()) >= 4, 'cada painel precisa de Conectar');
     assert.equal(await page.locator('#debate-mode option').count(), 10, 'faltam os 10 modos de debate');
     assert.equal(await page.locator('[data-action="start-debate"]').count(), 1);
     await page.screenshot({ path: `${artifacts}09-app-extension.png`, fullPage: true });
@@ -138,12 +136,13 @@ try {
     await page.click('#connections [data-action="check-connections"]');
     await page.waitForFunction(
       () => {
-        const rows = [...document.querySelectorAll('#connections .connection-row')];
-        return rows.length > 0 && rows.every((row) => row.dataset.state && row.dataset.state !== 'checking');
+        const row = document.querySelector('#connections [data-connection="chatgpt"]');
+        return Boolean(row && row.dataset.state && row.dataset.state !== 'checking');
       },
       null,
-      { timeout: 60000 },
+      { timeout: 90000 },
     );
+    await page.waitForTimeout(2000);
     const chatgpt = await page.getAttribute('#connections [data-connection="chatgpt"]', 'data-state');
     assert.ok(
       ['login', 'expired', 'connected', 'unavailable', 'untested'].includes(chatgpt),

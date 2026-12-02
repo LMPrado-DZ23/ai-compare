@@ -16,7 +16,7 @@ autenticada não é integração automática funcional**. Cada linha só sai de
 | W-06 | Qwen (`chat.qwen.ai`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | — | catálogo | — |
 | W-07 | Perplexity (`perplexity.ai`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | bom candidato a verificador (busca) | catálogo | — |
 | W-08 | Le Chat (`chat.mistral.ai`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | — | catálogo | — |
-| W-09 | Kimi (`kimi.com`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | — | catálogo | — |
+| W-09 | Kimi (`kimi.ai`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | — | catálogo | — |
 | W-10 | Copilot (`copilot.com`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | — | catálogo | — |
 | W-11 | Z.ai (`chat.z.ai`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | — | catálogo | — |
 | W-12 | MiniMax (`minimax.io`) | `NOT_TESTED` | `NOT_TESTED` | suportado | sim | `NOT_TESTED` | `NOT_TESTED` | `NOT_TESTED` | sem | — | catálogo | — |
