@@ -408,6 +408,33 @@ function tally(debate) {
 }
 
 /** Avança a etapa; valida o JSON e consolida notas/objeções. */
+export function substituteAgent(debate, agentId, replacement, options = {}) {
+  if (!debate || debate.status !== DEBATE_STATUS.RUNNING) fail('Debate não está em andamento.');
+  if (['synthesis', 'vote'].includes(debate.stage)) fail('Substituição não é permitida após a síntese.');
+  const team = Array.isArray(debate.team) ? debate.team : [];
+  const index = team.findIndex((member) => member.id === agentId);
+  if (index < 0) fail('Participante não encontrado.');
+  if (!replacement || typeof replacement.id !== 'string' || !replacement.id) fail('Substituto sem id.');
+  if (replacement.id === agentId || team.some((member) => member.id === replacement.id)) fail('Substituto já participa.');
+  const role = replacement.role ?? team[index].role;
+  if (!ROLES.includes(role)) fail('Papel inválido no substituto.');
+  const label = debate.labels[agentId];
+  const labels = { ...debate.labels, [replacement.id]: label };
+  delete labels[agentId];
+  return {
+    ...debate,
+    team: team.map((member, position) =>
+      position === index ? { id: replacement.id, role, modality: replacement.modality ?? member.modality ?? 'web' } : member,
+    ),
+    labels,
+    synthesizerId: debate.synthesizerId === agentId ? replacement.id : debate.synthesizerId,
+    substitutions: [
+      ...(Array.isArray(debate.substitutions) ? debate.substitutions : []),
+      { at: options.now ?? Date.now(), from: agentId, to: replacement.id, stage: debate.stage, round: debate.round, label },
+    ],
+  };
+}
+
 export function advance(debate, options = {}) {
   if (debate.status !== DEBATE_STATUS.RUNNING) fail('Debate não está ativo.');
   const pending = missing(debate);

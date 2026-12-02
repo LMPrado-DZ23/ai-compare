@@ -12,8 +12,8 @@ Data: 2026-12-02 · commit de código auditado: `13aca96` · commits posteriores
 | Falsificação de `Sec-Fetch-*` | **CONFIRMED → FIXED** | `requestHeaders` removido em `4bb221e`; teste agora exige ausência |
 | Regra dinâmica global de XFO/CSP para domínio personalizado | **CONFIRMED → FIXED** | `updateDynamicRules` removido; provedor personalizado usa aba |
 | `postMessage` com `targetOrigin` curinga | **NOT_REPRODUCED** | `compare.js` usa `providerOrigin(provider)`; `content.ts` valida origem e `window.parent` |
-| Heap OOM em `tests/schema.test.mjs` | **NOT_REPRODUCED** | 14/14 em ~3,3 s; suíte completa 255/255 |
-| Lint 26 arquivos / 102 testes | **ALREADY_FIXED** | 48 arquivos, 0 avisos; 255 testes |
+| Heap OOM em `tests/schema.test.mjs` | **NOT_REPRODUCED** | 14/14 em ~3,3 s; suíte completa 257/257 |
+| Lint 26 arquivos / 102 testes | **ALREADY_FIXED** | 48 arquivos, 0 avisos; 257 testes |
 | Contagens 24 / 30 IAs | **ALREADY_FIXED** | catálogo 37; motor até 64; 9 painéis é limite visual |
 | Gateway não configurado no deploy | **BLOCKED_BY_EXTERNAL_DEPENDENCY** | `/settings` sem chaves; modo assistido ativo |
 | Missão real com IAs/contas | **BLOCKED** | sem sessões autenticadas neste ambiente |
@@ -29,7 +29,7 @@ Data: 2026-12-02 · commit de código auditado: `13aca96` · commits posteriores
 ## Comandos executados
 
 - `node --test tests/schema.test.mjs` → 14/14, sem OOM.
-- `npm run check` → CHECK=0 (lint, typecheck, 255 testes, build).
+- `npm run check` → CHECK=0 (lint, typecheck, 257 testes, build).
 - `node e2e/run.mjs` → 21/21 (site).
 - `node scripts/lint.mjs` → 48 arquivos, 0 avisos.
 
@@ -51,7 +51,7 @@ Data: 2026-12-02 · commit de código auditado: `13aca96` · commits posteriores
 - **10 modos de consenso**: `CONSENSUS_MODES` passou de 4 para 10 (devil, audit, brainstorm, experts, competition, super), alinhado a `DEBATE_MODES`; teste garante os 10 ids.
 - **Consistencia do catalogo**: teste compara catalogo (37), `extension/config/providers.json`, `host_permissions` e versao do manifest com `package.json` — impede a divergencia 24/30/37.
 - **Regressao de seguranca**: teste exige ausencia de `Sec-Fetch`, `updateDynamicRules`, COOP/COEP e `main_frame`; exige `tabIds`, `SUB_FRAME`, origem explicita no `postMessage` e checagem de origem no content script.
-- Suite: 255 testes; CHECK=0.
+- Suite: 257 testes; CHECK=0.
 
 ## Gateway (P0) — codigo e testes
 
