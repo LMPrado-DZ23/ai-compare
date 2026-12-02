@@ -19,12 +19,12 @@ Data: 2026-12-02 · versão 4.19.2
 
 ## Cobertura por suíte
 
-- **Unidade (167):** schema/estado, migração v1→v2, URLs inseguras, consensus
+- **Unidade (209):** schema/estado, migração v1→v2, URLs inseguras, consensus
   legado, debate (5 etapas, DEADLOCK, 10 modos, contexto), orquestrador (laço,
   retry de JSON, retomada, abort), orçamento (UNKNOWN/vencido/pago/reservas),
   checkpoint (passos, conflito, serialização), catálogo (export/import/merge),
   protocolo DZ23, adaptadores, manifesto/DNR/CSP, Vercel/Netlify/hospedagem.
-- **E2E site (13):** boot, rodada, captura, workspaces, tema, paleta, foco,
+- **E2E site (14):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso legado completo, exportação/importação, XSS,
   mobile, persistência, modo assistido sem token.
 - **E2E extensão (9):** Workspace com 3 provedores reais em iframe, layouts 1–9

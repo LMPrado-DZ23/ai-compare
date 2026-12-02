@@ -15,7 +15,7 @@ independente nesta sessão). Cada item traz o comando e a saída.
 | DNR restrita | `background.ts` | `updateSessionRules` + `tabIds`, `sub_frame`, domínios do catálogo, só XFO/CSP/CSP-RO |
 | COOP/COEP intactos | `background.ts` | nenhuma remoção `cross-origin-*` |
 | Chaves não vazam | `keys.js` + teste | payload não contém texto claro; export não inclui chaves |
-| Testes e E2E | `npm run check`, E2E | **189 testes**, site 13/13, extensão 9/9 |
+| Testes e E2E | `npm run check`, E2E | **209 testes**, site 14/14, extensão 9/9 |
 
 ## Riscos residuais (declarados)
 

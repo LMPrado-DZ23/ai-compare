@@ -53,8 +53,8 @@ O servidor local já expõe `/api/gateway` e `/api/health` com o mesmo código d
 npm run lint        # CSP, catálogo, URLs, segredos, manifest, extensão
 npm run typecheck   # TypeScript strict da camada de extensão (tsc)
 npm test            # 209 testes de unidade (node:test)
-npm run test:e2e    # 13 cenários reais do site em Chromium
-npm run test:e2e:extension  # 6 cenários com a extensão carregada de verdade
+npm run test:e2e    # 14 cenários reais do site em Chromium
+npm run test:e2e:extension  # 9 cenários com a extensão carregada de verdade
 npm run build       # gera dist/ e dist-extension/
 ```
 
@@ -64,10 +64,10 @@ O que a suíte cobre de fato:
   gateway, escape de HTML, vistas, Vercel, Cloudflare/Netlify, **protocolo
   DZ23_ASK/STATUS/ANSWER**, **schema zod da config remota (válido, inválido,
   fallback, cache)**, adaptadores e manifesto/DNR/CSP da extensão.
-- **E2E do site (13):** boot, rodada, captura, workspaces, tema, paleta, foco,
+- **E2E do site (14):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso completo, exportação, importação, XSS, mobile,
   persistência e modo assistido sem token.
-- **E2E da extensão (6):** Workspace com 3 provedores em iframes reais (ChatGPT,
+- **E2E da extensão (9):** Workspace com 3 provedores em iframes reais (ChatGPT,
   Claude, DeepSeek), origem forjada ignorada, `compare.html` com q/sites/lote,
   site na Vercel sem iframes e headers anti-enquadramento preservados no topo.
 
