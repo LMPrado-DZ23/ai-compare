@@ -1,0 +1,419 @@
+import { html } from '../../lib/dom.js';
+import { icon } from '../../lib/icons.js';
+import { formatDateTime, number, relativeTime, truncate } from '../../lib/format.js';
+import { allSessions, answeredCount, matchesSearch, providerById, providersOf } from '../context.js';
+import { avatar, badge, emptyState } from '../components.js';
+import { CATEGORIES, PROVIDERS } from '../../data/providers.js';
+import { PROMPT_PACKS, TEMPLATES } from '../../data/templates.js';
+
+/* ------------------------------------------------------------------ *
+ * Histórico
+ * ------------------------------------------------------------------ */
+
+export function renderHistory(ctx) {
+  const { state, runtime } = ctx;
+  const sessions = allSessions(state).filter(
+    (session) =>
+      (!runtime.historyWorkspace || session.workspaceId === runtime.historyWorkspace) &&
+      matchesSearch(session, runtime.search),
+  );
+
+  return html`<section class="view view-history">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow">Seu registro</span>
+        <h1>Histórico</h1>
+        <p>${number(allSessions(state).length)} rodadas salvas neste dispositivo.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn btn-ghost" data-action="export-data">${icon('download', 16)} Exportar dados</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-field">
+        ${icon('search', 17)}
+        <input id="history-search" type="search" placeholder="Pesquisar em prompts e respostas…" value="${runtime.search}"
+          aria-label="Pesquisar histórico" data-filter-target="history-list" autocomplete="off" />
+      </div>
+      <label class="select-wrap">
+        <span class="sr-only">Filtrar por workspace</span>
+        <select class="select" data-action="filter-history-workspace">
+          <option value="">Todos os workspaces</option>
+          ${state.workspaces.map(
+            (workspace) => html`<option value="${workspace.id}" ${runtime.historyWorkspace === workspace.id ? 'selected' : ''}>${workspace.name}</option>`,
+          )}
+        </select>
+      </label>
+    </div>
+
+    <div class="list" id="history-list">
+      ${sessions.length
+        ? sessions.slice(0, 200).map(
+            (session) => html`<article class="list-row" data-search="${`${session.prompt} ${Object.values(session.responses ?? {}).join(' ')}`.toLowerCase()}">
+              <div class="list-icon">${icon('message', 18)}</div>
+              <div class="list-main">
+                <span class="list-meta">${session.workspaceName} · ${formatDateTime(session.createdAt)} · ${relativeTime(session.createdAt)}</span>
+                <h3>${truncate(session.prompt || 'Rodada sem prompt', 180)}</h3>
+                <span class="list-sub">${answeredCount(session)} respostas registradas</span>
+              </div>
+              <div class="list-actions">
+                <button type="button" class="icon-btn" data-action="copy-session-prompt" data-session="${session.id}" data-ws="${session.workspaceId}" title="Copiar prompt" aria-label="Copiar prompt">${icon('copy', 16)}</button>
+                <button type="button" class="icon-btn" data-action="open-session" data-session="${session.id}" data-ws="${session.workspaceId}" title="Ver comparação" aria-label="Ver comparação">${icon('chevron', 17)}</button>
+                <button type="button" class="icon-btn icon-btn-danger" data-action="delete-session" data-session="${session.id}" data-ws="${session.workspaceId}" title="Excluir rodada" aria-label="Excluir rodada">${icon('trash', 16)}</button>
+              </div>
+            </article>`,
+          )
+        : html`<div class="empty-inline">${icon('clock', 24)}<p>Nenhuma rodada encontrada com esse filtro.</p></div>`}
+    </div>
+  </section>`;
+}
+
+/* ------------------------------------------------------------------ *
+ * Diretório
+ * ------------------------------------------------------------------ */
+
+export function renderDirectory(ctx) {
+  const { state, workspace, runtime } = ctx;
+  const filter = runtime.providerFilter ?? 'all';
+  const query = (runtime.search ?? '').trim().toLowerCase();
+  const all = providersOf(state);
+  const visible = all.filter(
+    (provider) =>
+      (filter === 'all' || provider.category === filter) &&
+      (!query || `${provider.name} ${provider.company}`.toLowerCase().includes(query)),
+  );
+
+  return html`<section class="view view-directory">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow">Ecossistema</span>
+        <h1>Diretório de IAs</h1>
+        <p>${number(all.length)} serviços oficiais. Os links abrem no site do provedor.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn btn-primary" data-action="new-custom-provider">${icon('plus', 16)} Provedor personalizado</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-field">
+        ${icon('search', 17)}
+        <input id="directory-search" type="search" placeholder="Buscar por nome ou empresa…" value="${runtime.search}"
+          aria-label="Buscar provedores" data-filter-target="directory-grid" autocomplete="off" />
+      </div>
+      <div class="chips" role="group" aria-label="Filtrar por categoria">
+        ${[{ id: 'all', label: 'Todos' }, ...CATEGORIES.filter((category) => category.id !== 'custom')].map(
+          (category) => html`<button type="button" class="chip ${filter === category.id ? 'is-on' : ''}"
+            data-action="filter-providers" data-filter="${category.id}">${category.label}</button>`,
+        )}
+      </div>
+    </div>
+
+    <div class="directory-grid" id="directory-grid">
+      ${visible.map((provider) => {
+        const added = workspace.providerIds.includes(provider.id);
+        return html`<article class="directory-card" data-search="${`${provider.name} ${provider.company}`.toLowerCase()}">
+          <header class="directory-head">
+            ${avatar(provider)}
+            <div>
+              <h3>${provider.name}</h3>
+              <span>${provider.company}</span>
+            </div>
+            <a class="icon-btn" href="${provider.url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${provider.name}" title="Abrir">${icon('external', 16)}</a>
+          </header>
+          <footer class="directory-foot">
+            ${badge(categoryName(provider.category), 'neutral')}
+            <button type="button" class="btn btn-quiet btn-sm" data-action="toggle-provider" data-id="${provider.id}">
+              ${icon(added ? 'check' : 'plus', 15)} ${added ? 'No workspace' : 'Adicionar'}
+            </button>
+          </footer>
+        </article>`;
+      })}
+      ${visible.length ? '' : html`<div class="empty-inline">${icon('search', 24)}<p>Nenhum provedor com esse filtro.</p></div>`}
+    </div>
+  </section>`;
+}
+
+function categoryName(id) {
+  return CATEGORIES.find((category) => category.id === id)?.label ?? 'Serviço';
+}
+
+/* ------------------------------------------------------------------ *
+ * Biblioteca de prompts
+ * ------------------------------------------------------------------ */
+
+export function renderLibrary(ctx) {
+  const { state } = ctx;
+  return html`<section class="view view-library">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow">Produtividade</span>
+        <h1>Biblioteca</h1>
+        <p>Modos de raciocínio e modelos prontos. Aplicar envia o texto para o prompt do workspace.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn btn-primary" data-action="new-template">${icon('plus', 16)} Novo modelo</button>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>Modos de raciocínio</h2>
+          <p>${number(PROMPT_PACKS.length)} enquadramentos para forçar a IA a pensar melhor antes de responder.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        ${PROMPT_PACKS.map(
+          (pack) => html`<article class="prompt-card">
+            <div class="prompt-icon">${icon(pack.icon ?? 'sparkle', 20)}</div>
+            <div class="prompt-main">
+              <span class="eyebrow">${pack.group}</span>
+              <h3>${pack.title}</h3>
+              <p>${pack.summary}</p>
+            </div>
+            <div class="prompt-actions">
+              <button type="button" class="btn btn-quiet btn-sm" data-action="copy-pack" data-id="${pack.id}">${icon('copy', 15)} Copiar</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="apply-pack" data-id="${pack.id}">${icon('arrow', 15)} Usar</button>
+            </div>
+          </article>`,
+        )}
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>Modelos embarcados</h2>
+          <p>Tarefas recorrentes com critério de entrega embutido.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        ${TEMPLATES.map(
+          (template) => html`<article class="prompt-card">
+            <div class="prompt-icon">${icon(iconForGroup(template.group), 20)}</div>
+            <div class="prompt-main">
+              <span class="eyebrow">${template.group}</span>
+              <h3>${template.title}</h3>
+              <p>${truncate(template.prompt, 150)}</p>
+            </div>
+            <div class="prompt-actions">
+              <button type="button" class="btn btn-quiet btn-sm" data-action="copy-template" data-id="${template.id}">${icon('copy', 15)} Copiar</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="apply-template" data-id="${template.id}">${icon('arrow', 15)} Usar</button>
+            </div>
+          </article>`,
+        )}
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>Seus modelos</h2>
+          <p>${state.library.length ? `${number(state.library.length)} salvos neste dispositivo.` : 'Nada salvo ainda.'}</p>
+        </div>
+      </div>
+      ${state.library.length
+        ? html`<div class="card-grid">
+            ${state.library.map(
+              (template) => html`<article class="prompt-card">
+                <div class="prompt-icon">${icon('star', 20)}</div>
+                <div class="prompt-main">
+                  <span class="eyebrow">${template.group}</span>
+                  <h3>${template.title}</h3>
+                  <p>${truncate(template.prompt, 150)}</p>
+                </div>
+                <div class="prompt-actions">
+                  <button type="button" class="btn btn-quiet btn-sm" data-action="copy-template" data-id="${template.id}">${icon('copy', 15)} Copiar</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-action="apply-template" data-id="${template.id}">${icon('arrow', 15)} Usar</button>
+                  <button type="button" class="icon-btn icon-btn-danger" data-action="delete-template" data-id="${template.id}" aria-label="Excluir modelo">${icon('trash', 15)}</button>
+                </div>
+              </article>`,
+            )}
+          </div>`
+        : html`<div class="empty-inline">${icon('book', 24)}<p>Crie um modelo para reutilizar prompts longos.</p></div>`}
+    </section>
+  </section>`;
+}
+
+function iconForGroup(group) {
+  return (
+    {
+      Engenharia: 'code',
+      Design: 'compass',
+      Estratégia: 'scale',
+      Segurança: 'shield',
+      Produtividade: 'zap',
+      Conteúdo: 'file',
+      Aprendizado: 'book',
+    }[group] ?? 'sparkle'
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Configurações
+ * ------------------------------------------------------------------ */
+
+export function renderSettings(ctx) {
+  const { state, runtime, storage } = ctx;
+  const settings = state.settings;
+  const estimate = storage?.estimate;
+
+  return html`<section class="view view-settings">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow">Preferências</span>
+        <h1>Configurações</h1>
+        <p>Aparência, gateway de IA e seus dados.</p>
+      </div>
+    </header>
+
+    <section class="settings-card">
+      <div class="settings-head">
+        <div class="settings-icon">${icon('sun', 20)}</div>
+        <div>
+          <h2>Aparência</h2>
+          <p>Tema e densidade da interface.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Tema</strong>
+          <span>Seguir o sistema evita surpresa ao trocar de ambiente.</span>
+        </div>
+        <div class="segmented" role="group" aria-label="Tema">
+          ${[
+            ['dark', 'Escuro', 'moon'],
+            ['light', 'Claro', 'sun'],
+            ['system', 'Sistema', 'cpu'],
+          ].map(
+            ([value, label, iconName]) => html`<button type="button" class="segmented-btn ${settings.theme === value ? 'is-on' : ''}"
+              data-action="set-theme" data-theme="${value}" aria-pressed="${settings.theme === value ? 'true' : 'false'}">${icon(iconName, 15)} ${label}</button>`,
+          )}
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Densidade compacta</strong>
+          <span>Mais itens visíveis em telas pequenas.</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" data-action="toggle-compact" ${settings.compact ? 'checked' : ''} />
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="sr-only">Densidade compacta</span>
+        </label>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Reduzir movimento</strong>
+          <span>Desliga transições e animações.</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" data-action="toggle-motion" ${settings.reduceMotion ? 'checked' : ''} />
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="sr-only">Reduzir movimento</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <div class="settings-head">
+        <div class="settings-icon">${icon('cpu', 20)}</div>
+        <div>
+          <h2>Gateway de IA</h2>
+          <p>Execução paralela opcional. As chaves ficam no servidor; o token fica só nesta aba.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Token de acesso</strong>
+          <span>${runtime.providers.length ? `${runtime.providers.length} modelos disponíveis` : 'Nenhum gateway conectado nesta sessão'}</span>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-ghost" data-action="open-gateway">${icon('key', 15)} ${runtime.providers.length ? 'Gerenciar' : 'Conectar'}</button>
+          ${runtime.providers.length ? html`<button type="button" class="btn btn-quiet" data-action="forget-gateway">Esquecer</button>` : ''}
+        </div>
+      </div>
+      <p class="settings-note">${icon('info', 15)} O token não é salvo. Ao recarregar a página, você informa de novo. Isso impede que qualquer script leia sua credencial do armazenamento.</p>
+    </section>
+
+    <section class="settings-card">
+      <div class="settings-head">
+        <div class="settings-icon">${icon('download', 20)}</div>
+        <div>
+          <h2>Seus dados</h2>
+          <p>${storageLabel(storage?.mode)}${estimate?.usage ? ` · ${Math.round(estimate.usage / 1024)} KB usados` : ''}</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Backup</strong>
+          <span>Exporte um JSON com workspaces, respostas e modelos.</span>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-ghost" data-action="export-data">${icon('download', 15)} Exportar</button>
+          <button type="button" class="btn btn-quiet" data-action="import-data">${icon('upload', 15)} Importar</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Apagar tudo</strong>
+          <span>Remove workspaces, respostas e modelos deste navegador.</span>
+        </div>
+        <button type="button" class="btn btn-danger-ghost" data-action="reset-data">${icon('trash', 15)} Apagar dados</button>
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <div class="settings-head">
+        <div class="settings-icon">${icon('terminal', 20)}</div>
+        <div>
+          <h2>Atalhos</h2>
+          <p>Funciona com Ctrl ou ⌘.</p>
+        </div>
+      </div>
+      <div class="shortcuts">
+        ${[
+          ['K', 'Abrir paleta de comandos'],
+          ['1…7', 'Trocar de vista'],
+          ['Enter', 'Criar rodada (no prompt)'],
+          ['Esc', 'Fechar diálogo'],
+        ].map(
+          ([keys, label]) => html`<div class="shortcut"><kbd>${keys}</kbd><span>${label}</span></div>`,
+        )}
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <div class="settings-head">
+        <div class="settings-icon">${icon('shield', 20)}</div>
+        <div>
+          <h2>Privacidade</h2>
+          <p>Sem conta, sem rastreamento, sem analytics.</p>
+        </div>
+      </div>
+      <ul class="check-list">
+        <li>${icon('check', 15)} Prompts e respostas ficam neste navegador.</li>
+        <li>${icon('check', 15)} Nenhum cookie de rastreamento é criado.</li>
+        <li>${icon('check', 15)} Chats externos abrem com a sua sessão oficial.</li>
+        <li>${icon('check', 15)} Sem gateway conectado, nada sai do dispositivo.</li>
+      </ul>
+    </section>
+
+    <p class="about-line">
+      DZ23 AI Compare v${runtime.version} · ${number(PROVIDERS.length)} provedores no catálogo ·
+      <a href="https://github.com/LMPrado-DZ23/ai-compare" target="_blank" rel="noopener noreferrer">código aberto (MIT)</a>
+    </p>
+  </section>`;
+}
+
+function storageLabel(mode) {
+  return (
+    {
+      idb: 'Dados no IndexedDB deste navegador',
+      local: 'Dados no armazenamento local (modo de compatibilidade)',
+      memory: 'Armazenamento indisponível: dados só nesta aba',
+    }[mode] ?? 'Armazenamento desconhecido'
+  );
+}

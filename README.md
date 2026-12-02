@@ -1,2 +1,135 @@
-# ai-compare
-DZ23 AI Compare — MultiChat, AI Orchestrator &amp; Consensus Engine
+# DZ23 AI Compare
+
+**Um prompt. Várias IAs. Uma decisão.**
+
+Workspace para comparar respostas de ChatGPT, Gemini, Claude, Grok, DeepSeek,
+Qwen e mais 26 serviços — com registro assistido, comparação lado a lado,
+Consensus Engine com revisão cega e execução paralela opcional por gateway.
+
+[![CI](https://github.com/LMPrado-DZ23/ai-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-compare/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-c8f14e.svg)](LICENSE)
+[![Deploy: Vercel](https://img.shields.io/badge/deploy-Vercel-000000.svg)](docs/deploy.md)
+
+![Tela do workspace](docs/screenshot-workspace.png)
+
+## O que ele faz
+
+| Recurso | Como funciona |
+|---|---|
+| **Workspaces** | Separe contextos (produto, estudo, cliente). Cada um tem seus painéis e histórico. |
+| **Painéis de IA** | Até 12 IAs por workspace. “Abrir chat” leva ao site oficial com a sua sessão. |
+| **Prompt universal** | Escreva uma vez, copie para cada IA e registre a resposta real. |
+| **Comparador** | Respostas lado a lado, progresso, prompt de debate e exportação em Markdown, CSV ou JSON. |
+| **Consensus Engine** | Propostas independentes → revisão cega → síntese → votação. Resultado `CONSENSUS` ou `PARTIAL`, com trilha de evidências. |
+| **Gateway opcional** | Executa o mesmo prompt em vários modelos de uma vez, com chaves no servidor e token do operador. |
+| **Biblioteca** | 8 modos de raciocínio + 8 modelos prontos + seus próprios prompts. |
+| **Privacidade** | Sem conta, sem analytics, sem cookie de rastreamento. Dados no seu navegador. |
+| **PWA** | Instalável, com shell offline e ícones próprios. |
+
+## Requisitos
+
+- Node 20+ (só para desenvolvimento e build; o site em si não tem dependências).
+- Chrome, Edge, Firefox ou Safari recente.
+
+## Rodar localmente
+
+```bash
+git clone https://github.com/LMPrado-DZ23/ai-compare.git
+cd ai-compare
+npm ci
+npm run dev          # http://localhost:4173
+```
+
+Sem gateway, o app funciona 100% no modo assistido (copiar/colar).
+
+Para testar o gateway local, copie `.env.example` para `.env.local`, preencha
+`DZ23_ACCESS_TOKEN` e a chave de pelo menos um provedor, e rode `npm run dev`.
+O servidor local já expõe `/api/gateway` e `/api/health` com o mesmo código da Vercel.
+
+## Qualidade
+
+```bash
+npm run lint        # CSP, catálogo, URLs, segredos, manifest, arquivos
+npm test            # 77 testes de unidade (node:test)
+npm run test:e2e    # 12 cenários reais em Chromium
+npm run build       # gera dist/
+```
+
+O que a suíte cobre de fato:
+
+- **Unidade (77):** normalização/limites do estado, importação e migração v1 → v2,
+  URLs inseguras, Consensus Engine (papéis, anonimização, votos, objeção
+  bloqueante, limite de rodadas), gateway (falha fechada de autenticação, allowlist,
+  bloqueio de custo, timeout, truncamento, ausência de vazamento de chave),
+  cliente do gateway (erros HTTP, abort, concorrência), escape de HTML e render
+  das sete vistas.
+- **E2E (12):** boot, criação de rodada, captura de resposta, renomear workspace e
+  adicionar provedor, tema persistente, paleta de comandos, foco preso no modal,
+  execução paralela com rota interceptada, missão de consenso completa até
+  `CONSENSUS`, exportação, importação, XSS em nome de workspace, layout mobile e
+  persistência após reload.
+
+Screenshots de cada cenário ficam em `e2e/artifacts/` e são publicados como
+artefato no GitHub Actions.
+
+## Deploy na Vercel
+
+Passo a passo completo em **[docs/deploy.md](docs/deploy.md)**. Resumo:
+
+1. Importe o repositório na Vercel (framework **Other**, build `npm run build`, output `dist`).
+2. Configure `DZ23_ACCESS_TOKEN` (32+ caracteres aleatórios).
+3. Configure as chaves dos provedores que quiser habilitar.
+4. Deploy. Verifique `/api/health`.
+
+O `vercel.json` já traz CSP, HSTS, `X-Frame-Options`, cache de assets e o rewrite
+de SPA. Nenhuma variável é obrigatória para o site abrir — sem gateway ele é um
+workspace local completo.
+
+## Arquitetura
+
+```text
+index.html            entrada (ESM nativo, sem build de bundler)
+assets/app.css        design system e layout
+src/main.js           bootstrap e service worker
+src/app.js            shell, rotas, ações, gateway
+src/core/             schema, consensus, storage, gateway-client
+src/data/             catálogo de provedores, prompts, protocolo
+src/lib/              dom (html escapado), ícones, formato, download
+src/ui/               componentes e vistas por rota
+server/gateway.mjs    allowlist, token, cost gate (usado pela Vercel e pelo dev server)
+api/gateway.js        handler serverless
+api/health.js         health check
+tests/ e2e/           unidade e navegador
+```
+
+Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
+
+## Segurança
+
+- Chaves de IA **nunca** vão para o navegador; ficam nas variáveis da Vercel.
+- O token do operador fica só em memória (recarregou, pede de novo).
+- Gateway com **allowlist fixa** de endpoints: não aceita URL do cliente (sem SSRF).
+- Provedor pago só roda com `<PROVEDOR>_ALLOW_COST=true`.
+- Saída do modelo é sempre tratada como dado, nunca instrução.
+- CSP sem script/estilo inline; ver [SECURITY.md](SECURITY.md).
+
+## Limites conhecidos
+
+- **Sem streaming:** a resposta chega completa, não token a token.
+- **Sem sincronização** entre dispositivos ou navegadores.
+- **Token único de operador:** não há multiusuário, contas ou auditoria por usuário.
+- **Rate limit por instância** serverless (best-effort), não distribuído.
+- **Sem i18n:** interface em pt-BR.
+- **Extensão de navegador** não faz parte desta versão (era um produto separado no V2/V3).
+- Cancelar no cliente não garante interromper a cobrança no provedor.
+
+## Roadmap
+
+- v3.1 — streaming das respostas e custo por chamada na interface.
+- v3.2 — extensão MV3 reutilizando este catálogo e núcleo.
+- v3.3 — i18n (pt-BR, en, es) e temas por workspace.
+
+## Licença
+
+MIT — veja [LICENSE](LICENSE). Nomes e marcas citadas pertencem aos respectivos
+titulares; este projeto não é afiliado a nenhum provedor.

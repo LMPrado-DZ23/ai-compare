@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="DZ23 AI Compare">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0c0e"/>
+      <stop offset="1" stop-color="#161a12"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0v48" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <g transform="translate(84,86)">
+    <rect width="56" height="56" rx="14" fill="#c8f14e"/>
+    <path d="M18 14h9c7.6 0 12.8 5.6 12.8 14S34.6 42 27 42h-9V14Zm6.4 5.6v16.8h2.4c4.3 0 6.7-3 6.7-8.4s-2.4-8.4-6.7-8.4h-2.4Z" fill="#12160a"/>
+    <text x="76" y="24" fill="#f2f0ea" font-family="ui-monospace, monospace" font-size="17" letter-spacing="4">DZ23</text>
+    <text x="76" y="46" fill="#969ca5" font-family="ui-monospace, monospace" font-size="12" letter-spacing="5">AI COMPARE</text>
+  </g>
+  <text x="84" y="300" fill="#f2f0ea" font-family="Georgia, serif" font-size="76" letter-spacing="-2">Um prompt.</text>
+  <text x="84" y="384" fill="#f2f0ea" font-family="Georgia, serif" font-size="76" letter-spacing="-2">Várias IAs.</text>
+  <text x="84" y="468" fill="#c8f14e" font-family="Georgia, serif" font-size="76" font-style="italic" letter-spacing="-2">Uma decisão.</text>
+  <text x="84" y="540" fill="#969ca5" font-family="ui-sans-serif, system-ui" font-size="24">Compare respostas, revise com consenso e mantenha tudo no seu navegador.</text>
+  <g transform="translate(84,568)">
+    <circle cx="10" cy="10" r="7" fill="#0d8a6c"/>
+    <circle cx="44" cy="10" r="7" fill="#c2633f"/>
+    <circle cx="78" cy="10" r="7" fill="#3b74d9"/>
+    <circle cx="112" cy="10" r="7" fill="#2b303a"/>
+    <circle cx="146" cy="10" r="7" fill="#3f58cf"/>
+    <circle cx="180" cy="10" r="7" fill="#5a55d6"/>
+    <circle cx="214" cy="10" r="7" fill="#d95f00"/>
+    <circle cx="248" cy="10" r="7" fill="#0e8c99"/>
+    <text x="286" y="16" fill="#969ca5" font-family="ui-monospace, monospace" font-size="15" letter-spacing="2">+ 22 PROVEDORES</text>
+  </g>
+  <g opacity="0.9">
+    <rect x="830" y="150" width="286" height="330" rx="18" fill="#101216" stroke="#2a2e35"/>
+    <rect x="854" y="176" width="120" height="10" rx="5" fill="#c8f14e"/>
+    <rect x="854" y="204" width="238" height="8" rx="4" fill="#2a2e35"/>
+    <rect x="854" y="226" width="200" height="8" rx="4" fill="#2a2e35"/>
+    <rect x="854" y="248" width="222" height="8" rx="4" fill="#2a2e35"/>
+    <rect x="854" y="292" width="238" height="76" rx="12" fill="#16191e" stroke="#2a2e35"/>
+    <rect x="866" y="308" width="140" height="8" rx="4" fill="#3a4048"/>
+    <rect x="866" y="326" width="186" height="8" rx="4" fill="#2a2e35"/>
+    <rect x="866" y="344" width="120" height="8" rx="4" fill="#2a2e35"/>
+    <rect x="854" y="384" width="238" height="76" rx="12" fill="#16191e" stroke="#3d4a24"/>
+    <rect x="866" y="400" width="160" height="8" rx="4" fill="#3a4048"/>
+    <rect x="866" y="418" width="200" height="8" rx="4" fill="#2a2e35"/>
+    <rect x="866" y="436" width="96" height="8" rx="4" fill="#c8f14e"/>
+  </g>
+</svg>

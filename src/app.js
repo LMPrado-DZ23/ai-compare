@@ -1,0 +1,1584 @@
+import { createStore, currentWorkspace, viewSession, withWorkspace } from './state/store.js';
+import {
+  LIMITS,
+  buildExport,
+  initialState,
+  newId,
+  normalizeState,
+  oneLine,
+  parseImport,
+  safeHttpsUrl,
+  text,
+} from './core/schema.js';
+import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
+import { GatewayError, generate, listModels, mapLimit } from './core/gateway-client.js';
+import {
+  ROLES,
+  advance as advanceMission,
+  createMission,
+  isValidMission,
+  participants,
+  progress as missionProgress,
+  promptFor,
+  record as recordAnswer,
+} from './core/consensus.js';
+import { PROVIDERS, PROVIDER_BY_ID } from './data/providers.js';
+import { PROMPT_PACKS, TEMPLATES, debatePrompt } from './data/templates.js';
+import { QUALITY_PROTOCOL } from './data/policy.js';
+import { $, debounce, delegate, html, scrollTop, setHtml } from './lib/dom.js';
+import { icon } from './lib/icons.js';
+import { formatDateTime } from './lib/format.js';
+import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
+import { avatar, badge, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
+import { providerById, providersOf } from './ui/context.js';
+import { renderWorkspace } from './ui/views/workspace.js';
+import { renderCompare } from './ui/views/compare.js';
+import { renderConsensus } from './ui/views/consensus.js';
+import { renderDirectory, renderHistory, renderLibrary, renderSettings } from './ui/views/meta.js';
+
+const VERSION = '3.0.0';
+const ROUTES = ['workspace', 'compare', 'consensus', 'history', 'directory', 'library', 'settings'];
+const ROUTE_TITLES = {
+  workspace: 'Workspace',
+  compare: 'Comparador',
+  consensus: 'Consensus Engine',
+  history: 'Histórico',
+  directory: 'Diretório',
+  library: 'Biblioteca',
+  settings: 'Configurações',
+};
+
+const store = createStore(initialState());
+const runtime = {
+  version: VERSION,
+  search: '',
+  providerFilter: 'all',
+  historyWorkspace: '',
+  sessionId: null,
+  mission: null,
+  team: null,
+  token: '',
+  providers: [],
+  assignments: {},
+  consent: false,
+  busy: false,
+  abort: null,
+  runs: {},
+  storage: { mode: storageMode(), estimate: null },
+  booted: false,
+};
+
+/* ------------------------------------------------------------------ *
+ * Boot
+ * ------------------------------------------------------------------ */
+
+export async function boot() {
+  const mode = await initStorage();
+  runtime.storage.mode = mode;
+
+  const knownProviderIds = new Set(PROVIDERS.map((provider) => provider.id));
+  let stored = await getItem('state');
+  let migratedFrom = '';
+
+  if (!stored) {
+    const legacy = await findLegacyState();
+    if (legacy) {
+      stored = legacy.value;
+      migratedFrom = legacy.origin;
+    }
+  }
+
+  const { state, warnings } = normalizeState(stored, { knownProviderIds });
+  store.setState({ ...state, updatedAt: state.updatedAt || Date.now() }, 'boot');
+  runtime.storage.estimate = await storageEstimate();
+  runtime.booted = true;
+
+  mountShell();
+  routeFromLocation({ replace: true });
+  bindEvents();
+
+  store.subscribe((next, reason) => {
+    const workspace = currentWorkspace(next);
+    runtime.mission = workspace ? runtime.mission : null;
+    if (reason !== 'draft') renderView();
+    schedulePersist();
+  });
+
+  schedulePersist(0);
+
+  if (migratedFrom) {
+    toast('Dados antigos importados para o novo armazenamento.', 'info');
+  }
+  for (const warning of warnings.slice(0, 2)) toast(warning, 'info');
+  if (mode === 'local') toast('IndexedDB indisponível: usando armazenamento de compatibilidade.', 'info');
+  if (mode === 'memory') toast('Armazenamento indisponível: os dados somem ao fechar a aba.', 'error');
+
+  await loadMissionForActiveWorkspace();
+  renderView();
+}
+
+const persist = debounce(async () => {
+  try {
+    const state = store.getState();
+    await setItem('state', { ...state, updatedAt: Date.now() });
+  } catch (error) {
+    toast(error?.message ?? 'Falha ao salvar. Exporte seus dados antes de sair.', 'error');
+  }
+}, 450);
+
+function schedulePersist(delay = 450) {
+  if (delay === 0) {
+    persist.cancel();
+    void setItem('state', { ...store.getState(), updatedAt: Date.now() }).catch(() => {});
+    return;
+  }
+  persist();
+}
+
+/* ------------------------------------------------------------------ *
+ * Shell e rotas
+ * ------------------------------------------------------------------ */
+
+const NAV = [
+  ['workspace', 'grid', 'Workspace'],
+  ['compare', 'columns', 'Comparador'],
+  ['consensus', 'sparkle', 'Consensus'],
+  ['history', 'clock', 'Histórico'],
+  ['directory', 'layers', 'Diretório'],
+  ['library', 'book', 'Biblioteca'],
+  ['settings', 'settings', 'Ajustes'],
+];
+
+function mountShell() {
+  setHtml(
+    document.getElementById('app'),
+    html`<div class="shell">
+      <aside class="rail" id="rail" aria-label="Navegação principal">
+        <a class="brand" href="/workspace" data-nav="workspace" aria-label="DZ23 AI Compare — início">
+          <span class="brand-mark" aria-hidden="true">D<span class="brand-dot"></span></span>
+          <span class="brand-text">DZ23<em>AI COMPARE</em></span>
+        </a>
+        <nav class="rail-nav">
+          ${NAV.map(
+            ([view, iconName, label]) => html`<a class="rail-link" href="/${view}" data-nav="${view}" data-route="${view}" title="${label}">
+              ${icon(iconName, 20)}<span>${label}</span>
+            </a>`,
+          )}
+        </nav>
+        <div class="rail-workspaces" id="rail-workspaces"></div>
+        <div class="rail-foot">
+          <button type="button" class="rail-link" data-action="open-palette" title="Comandos (Ctrl K)">
+            ${icon('terminal', 20)}<span>Comandos</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="frame">
+        <header class="topbar">
+          <button type="button" class="icon-btn rail-toggle" data-action="toggle-rail" aria-label="Abrir menu" aria-expanded="false">${icon('menu', 20)}</button>
+          <div class="topbar-title">
+            <span class="topbar-crumb" id="crumb">Workspace</span>
+            <strong id="topbar-workspace"></strong>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" class="icon-btn" data-action="open-palette" aria-label="Buscar comandos" title="Ctrl K">
+              ${icon('search', 18)}
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="new-session-from-topbar">${icon('plus', 15)} Nova rodada</button>
+          </div>
+        </header>
+        <main id="main" class="main" tabindex="-1"></main>
+      </div>
+    </div>`,
+  );
+}
+
+function routeFromLocation({ replace = false } = {}) {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const view = path === '/' ? 'workspace' : path.slice(1);
+  const target = ROUTES.includes(view) ? view : 'workspace';
+  if (!ROUTES.includes(view) && !replace) {
+    window.history.replaceState({}, '', `/${target}`);
+  }
+  store.update((state) => ({ ...state, activeView: target }), 'route');
+}
+
+function navigate(view, { push = true } = {}) {
+  if (!ROUTES.includes(view)) return;
+  if (push && window.location.pathname !== `/${view}`) {
+    window.history.pushState({}, '', `/${view}`);
+  }
+  runtime.search = '';
+  closeRail();
+  store.update((state) => ({ ...state, activeView: view }), 'navigate');
+  renderView();
+  scrollTop();
+}
+
+function renderView() {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  if (!workspace) return;
+
+  const ctx = {
+    state,
+    workspace,
+    settings: state.settings,
+    runtime,
+    storage: runtime.storage,
+    allProviders: providersOf(state),
+    lastSession: workspace.sessions.at(-1) ?? null,
+    mission: runtime.mission,
+  };
+
+  const roots = {
+    workspace: renderWorkspace,
+    compare: renderCompare,
+    consensus: renderConsensus,
+    history: renderHistory,
+    directory: renderDirectory,
+    library: renderLibrary,
+    settings: renderSettings,
+  };
+
+  const view = ROUTES.includes(state.activeView) ? state.activeView : 'workspace';
+  setHtml(document.getElementById('main'), roots[view](ctx));
+
+  document.querySelectorAll('[data-route]').forEach((link) => {
+    const active = link.dataset.route === view;
+    link.classList.toggle('is-active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+
+  const crumb = document.getElementById('crumb');
+  if (crumb) crumb.textContent = ROUTE_TITLES[view];
+  const workspaceLabel = document.getElementById('topbar-workspace');
+  if (workspaceLabel) workspaceLabel.textContent = view === 'workspace' ? workspace.name : '';
+  document.title = `${ROUTE_TITLES[view]} — DZ23 AI Compare`;
+
+  renderRail(state);
+  applyDensity();
+  mountDraftCounter();
+}
+
+function renderRail(state) {
+  const container = document.getElementById('rail-workspaces');
+  if (!container) return;
+  setHtml(
+    container,
+    html`<div class="rail-section">
+      <span class="rail-section-label">Workspaces</span>
+      <button type="button" class="icon-btn rail-add" data-action="new-workspace" aria-label="Novo workspace" title="Novo workspace">${icon('plus', 15)}</button>
+    </div>
+    <div class="spaces">
+      ${state.workspaces.map(
+        (workspace) => html`<button type="button" class="space-btn ${workspace.id === state.activeId ? 'is-active' : ''}"
+          data-action="select-workspace" data-space="${workspace.id}" title="${workspace.name}">
+          <span class="space-dot" aria-hidden="true"></span>
+          <span class="space-name">${workspace.name}</span>
+          <span class="space-count">${workspace.providerIds.length}</span>
+        </button>`,
+      )}
+    </div>`,
+  );
+}
+
+function applyDensity() {
+  const settings = store.getState().settings;
+  document.documentElement.dataset.density = settings.compact ? 'compact' : 'cozy';
+  document.documentElement.dataset.motion = settings.reduceMotion ? 'reduced' : 'full';
+  document.documentElement.dataset.theme = resolveTheme(settings.theme);
+}
+
+function resolveTheme(theme) {
+  if (theme === 'system') {
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  return theme === 'light' ? 'light' : 'dark';
+}
+
+/* ------------------------------------------------------------------ *
+ * Eventos
+ * ------------------------------------------------------------------ */
+
+function bindEvents() {
+  delegate(document.body, 'click', '[data-action]', (event, element) => {
+    const action = element.dataset.action;
+    if (action === 'open-provider') return; // deixa o link seguir
+    event.preventDefault();
+    void handleAction(action, element, event);
+  });
+
+  delegate(document.body, 'click', '[data-nav]', (event, element) => {
+    const view = element.dataset.nav;
+    if (!view) return;
+    event.preventDefault();
+    navigate(view);
+  });
+
+  delegate(document.body, 'change', '[data-action="select-session"]', (event, element) => {
+    runtime.sessionId = element.value;
+    renderView();
+  });
+
+  delegate(document.body, 'change', '[data-action="filter-history-workspace"]', (event, element) => {
+    runtime.historyWorkspace = element.value;
+    renderView();
+  });
+
+  delegate(document.body, 'change', '[data-action="toggle-compact"]', (event, element) => {
+    updateSettings({ compact: element.checked });
+  });
+
+  delegate(document.body, 'change', '[data-action="toggle-motion"]', (event, element) => {
+    updateSettings({ reduceMotion: element.checked });
+  });
+
+  document.body.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+
+    if (target.id === 'prompt-main') {
+      const workspace = currentWorkspace(store.getState());
+      store.update(
+        (state) => withWorkspace(state, workspace.id, { draft: target.value.slice(0, LIMITS.draft) }),
+        'draft',
+      );
+      const counter = document.getElementById('draft-count');
+      if (counter) counter.textContent = `${target.value.length} / ${LIMITS.draft.toLocaleString('pt-BR')}`;
+      return;
+    }
+
+    if (target.matches('[data-filter-target]')) {
+      filterList(target.dataset.filterTarget, target.value);
+    }
+  });
+
+  document.body.addEventListener('keydown', (event) => {
+    const meta = event.metaKey || event.ctrlKey;
+    if (meta && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      openPalette();
+      return;
+    }
+    if (meta && /^[1-7]$/.test(event.key)) {
+      event.preventDefault();
+      navigate(ROUTES[Number(event.key) - 1]);
+      return;
+    }
+    if (event.key === 'Enter' && meta && event.target?.id === 'prompt-main') {
+      event.preventDefault();
+      void createSession();
+    }
+    if (event.key === '/' && !isTypingTarget(event.target) && !isModalOpen()) {
+      event.preventDefault();
+      openPalette();
+    }
+  });
+
+  window.addEventListener('popstate', () => routeFromLocation({ replace: true }));
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    if (store.getState().settings.theme === 'system') applyDensity();
+  });
+
+  document.getElementById('mission-form')?.addEventListener('submit', () => {});
+
+  document.body.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.id === 'mission-form') {
+      event.preventDefault();
+      void createMissionFromForm(form);
+    }
+  });
+
+  delegate(document.body, 'click', '[data-action="toggle-rail"]', () => toggleRail());
+  delegate(document.body, 'click', '.rail-link[data-nav]', () => closeRail());
+}
+
+function isTypingTarget(target) {
+  return target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+function filterList(targetId, query) {
+  const term = query.trim().toLowerCase();
+  const container = document.getElementById(targetId);
+  if (!container) return;
+  for (const node of container.children) {
+    const haystack = node.dataset.search ?? '';
+    node.hidden = Boolean(term) && !haystack.includes(term);
+  }
+}
+
+function toggleRail() {
+  const rail = document.getElementById('rail');
+  const button = document.querySelector('[data-action="toggle-rail"]');
+  const open = rail?.classList.toggle('is-open');
+  button?.setAttribute('aria-expanded', String(Boolean(open)));
+  document.body.classList.toggle('has-rail-open', Boolean(open));
+}
+
+function closeRail() {
+  document.getElementById('rail')?.classList.remove('is-open');
+  document.querySelector('[data-action="toggle-rail"]')?.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('has-rail-open');
+}
+
+/* ------------------------------------------------------------------ *
+ * Ações
+ * ------------------------------------------------------------------ */
+
+async function handleAction(action, element, event) {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  const id = element.dataset.id;
+  const sessionId = element.dataset.session;
+
+  try {
+    switch (action) {
+      case 'open-palette':
+        openPalette();
+        return;
+
+      case 'new-session-from-topbar':
+        navigate('workspace');
+        setTimeout(() => document.getElementById('prompt-main')?.focus(), 60);
+        return;
+
+      case 'set-theme':
+        updateSettings({ theme: element.dataset.theme });
+        return;
+
+      case 'open-add-provider':
+        openProviderModal();
+        return;
+
+      case 'toggle-provider':
+        toggleProvider(id);
+        return;
+
+      case 'remove-provider':
+        updateWorkspace(workspace.id, (current) => ({
+          providerIds: current.providerIds.filter((providerId) => providerId !== id),
+        }));
+        renderView();
+        return;
+
+      case 'open-library':
+        navigate('library');
+        return;
+
+      case 'capture':
+        openCaptureModal(id, sessionId ?? runtime.sessionId);
+        return;
+
+      case 'create-session':
+        await createSession();
+        return;
+
+      case 'clear-draft':
+        updateWorkspace(workspace.id, () => ({ draft: '' }));
+        renderView();
+        toast('Prompt limpo.');
+        return;
+
+      case 'copy-prompt':
+        await copyText(workspace.draft);
+        toast(workspace.draft ? 'Prompt copiado.' : 'O prompt está vazio.');
+        return;
+
+      case 'copy-session-prompt': {
+        const target = findSession(state, sessionId, element.dataset.ws);
+        await copyText(target?.session?.prompt ?? workspace.draft);
+        toast('Prompt copiado.');
+        return;
+      }
+
+      case 'copy-response': {
+        const session = viewSession(workspace, runtime.sessionId);
+        await copyText(session?.responses?.[id] ?? '');
+        toast('Resposta copiada.');
+        return;
+      }
+
+      case 'edit-workspace':
+        openWorkspaceModal(workspace);
+        return;
+
+      case 'new-workspace':
+        openWorkspaceModal(null);
+        return;
+
+      case 'select-workspace':
+        selectWorkspace(element.dataset.space);
+        return;
+
+      case 'delete-workspace':
+        await deleteWorkspace(workspace);
+        return;
+
+      case 'debate-prompt': {
+        const session = viewSession(workspace, runtime.sessionId);
+        if (!session) return;
+        const answers = Object.entries(session.responses ?? {})
+          .filter(([, value]) => value.trim())
+          .map(([providerId, value]) => ({ name: providerById(state, providerId)?.name ?? providerId, text: value }));
+        if (answers.length < 2) {
+          toast('Registre ao menos duas respostas.', 'error');
+          return;
+        }
+        await copyText(debatePrompt({ prompt: session.prompt, answers }));
+        toast('Prompt de debate copiado. Cole em uma IA supervisora.');
+        return;
+      }
+
+      case 'export-compare-md':
+      case 'export-compare-csv':
+      case 'export-compare-json':
+        exportCompare(workspace, action.replace('export-compare-', ''));
+        return;
+
+      case 'delete-session':
+        await deleteSession(state, sessionId, element.dataset.ws);
+        return;
+
+      case 'open-session': {
+        const workspaceId = element.dataset.ws;
+        store.update((current) => ({ ...current, activeId: workspaceId ?? current.activeId }), 'select-workspace');
+        runtime.sessionId = sessionId;
+        await loadMissionForActiveWorkspace();
+        navigate('compare');
+        return;
+      }
+
+      case 'export-data':
+        exportData();
+        return;
+
+      case 'import-data':
+        await importData();
+        return;
+
+      case 'reset-data':
+        await resetData();
+        return;
+
+      case 'open-gateway':
+        openGatewayModal();
+        return;
+
+      case 'forget-gateway':
+        forgetGateway();
+        return;
+
+      case 'filter-providers':
+        runtime.providerFilter = element.dataset.filter;
+        renderView();
+        return;
+
+      case 'new-custom-provider':
+        openCustomProviderModal();
+        return;
+
+      case 'apply-pack': {
+        const pack = PROMPT_PACKS.find((item) => item.id === id);
+        if (pack) applyToComposer(pack.prompt);
+        return;
+      }
+
+      case 'copy-pack': {
+        const pack = PROMPT_PACKS.find((item) => item.id === id);
+        if (pack) {
+          await copyText(pack.prompt);
+          toast('Prompt copiado.');
+        }
+        return;
+      }
+
+      case 'apply-template': {
+        const template = [...TEMPLATES, ...store.getState().library].find((item) => item.id === id);
+        if (template) applyToComposer(template.prompt);
+        return;
+      }
+
+      case 'copy-template': {
+        const template = [...TEMPLATES, ...store.getState().library].find((item) => item.id === id);
+        if (template) {
+          await copyText(template.prompt);
+          toast('Modelo copiado.');
+        }
+        return;
+      }
+
+      case 'new-template':
+        openTemplateModal();
+        return;
+
+      case 'delete-template':
+        await deleteTemplate(id);
+        return;
+
+      case 'advance-stage':
+        advanceStage();
+        return;
+
+      case 'save-answer':
+        saveAnswer(id);
+        return;
+
+      case 'copy-agent-prompt':
+        await copyText(promptFor(runtime.mission, id));
+        toast('Prompt do participante copiado.');
+        return;
+
+      case 'run-agent':
+        await runAgents([id]);
+        return;
+
+      case 'run-stage':
+        await runAgents(participants(runtime.mission).map((agent) => agent.id));
+        return;
+
+      case 'run-mission':
+        await runMission();
+        return;
+
+      case 'run-gateway-compare':
+        await runGatewayCompare();
+        return;
+
+      case 'cancel-run':
+        runtime.abort?.abort();
+        return;
+
+      case 'export-mission':
+        exportMission();
+        return;
+
+      case 'new-mission':
+        await newMission();
+        return;
+
+      default:
+        console.warn('[app] ação não tratada:', action);
+    }
+  } catch (error) {
+    console.error('[app]', action, error);
+    toast(error?.message ?? 'Algo deu errado nessa ação.', 'error');
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Estado: helpers
+ * ------------------------------------------------------------------ */
+
+function updateWorkspace(workspaceId, patch) {
+  store.update((state) => withWorkspace(state, workspaceId, typeof patch === 'function' ? patch(currentWorkspace(state)) : patch), 'workspace');
+}
+
+function updateSettings(patch) {
+  store.update((state) => ({ ...state, settings: { ...state.settings, ...patch } }), 'settings');
+  applyDensity();
+  renderView();
+  // Preferência não pode se perder se a aba fechar logo após a troca.
+  schedulePersist(0);
+}
+
+function selectWorkspace(workspaceId) {
+  if (!workspaceId) return;
+  store.update((state) => ({ ...state, activeId: workspaceId, activeView: 'workspace' }), 'select-workspace');
+  runtime.sessionId = null;
+  runtime.mission = null;
+  void loadMissionForActiveWorkspace();
+  closeRail();
+  navigate('workspace');
+}
+
+function toggleProvider(providerId) {
+  const workspace = currentWorkspace(store.getState());
+  if (!workspace) return;
+  const exists = workspace.providerIds.includes(providerId);
+  if (!exists && workspace.providerIds.length >= LIMITS.panels) {
+    toast(`Limite de ${LIMITS.panels} painéis por workspace.`, 'error');
+    return;
+  }
+  updateWorkspace(workspace.id, (current) => ({
+    providerIds: exists
+      ? current.providerIds.filter((item) => item !== providerId)
+      : [...current.providerIds, providerId],
+  }));
+  renderView();
+  if (isModalOpen()) openProviderModal();
+}
+
+function findSession(state, sessionId, workspaceId) {
+  const workspaces = workspaceId ? state.workspaces.filter((workspace) => workspace.id === workspaceId) : state.workspaces;
+  for (const workspace of workspaces) {
+    const session = workspace.sessions.find((item) => item.id === sessionId);
+    if (session) return { workspace, session };
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ *
+ * Workspaces
+ * ------------------------------------------------------------------ */
+
+function openWorkspaceModal(workspace) {
+  const editing = Boolean(workspace);
+  const dialog = showModal({
+    title: editing ? 'Editar workspace' : 'Novo workspace',
+    body: html`<form id="workspace-form" class="form">
+      <div class="field">
+        <label for="ws-name">Nome</label>
+        <input id="ws-name" name="name" class="input" maxlength="75" required value="${editing ? workspace.name : ''}" />
+      </div>
+      <div class="field">
+        <label for="ws-description">Descrição</label>
+        <textarea id="ws-description" name="description" class="input" rows="3" maxlength="180">${editing ? workspace.description : ''}</textarea>
+      </div>
+      <div class="modal-actions">
+        ${editing && store.getState().workspaces.length > 1 ? html`<button type="button" class="btn btn-danger-ghost" data-delete>${icon('trash', 15)} Excluir workspace</button>` : ''}
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">${icon('check', 15)} Salvar</button>
+      </div>
+    </form>`,
+  });
+
+  const form = dialog.element.querySelector('#workspace-form');
+  dialog.element.querySelector('[data-delete]')?.addEventListener('click', async () => {
+    const confirmed = await confirmDialog({
+      title: 'Excluir workspace',
+      body: 'Todas as rodadas e respostas deste workspace serão apagadas. Essa ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+      danger: true,
+    });
+    if (!confirmed) return;
+    store.update((state) => {
+      const remaining = state.workspaces.filter((item) => item.id !== workspace.id);
+      return { ...state, workspaces: remaining, activeId: remaining[0].id };
+    }, 'delete-workspace');
+    dialog.close();
+    runtime.mission = null;
+    await loadMissionForActiveWorkspace();
+    navigate('workspace');
+    toast('Workspace excluído.');
+  });
+
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const name = oneLine(data.get('name'), LIMITS.name);
+    if (!name) {
+      toast('Informe um nome.', 'error');
+      return;
+    }
+    const description = oneLine(data.get('description'), LIMITS.description);
+    if (editing) {
+      updateWorkspace(workspace.id, { name, description });
+    } else {
+      const created = {
+        id: newId('ws'),
+        name,
+        description,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        providerIds: [],
+        sessions: [],
+        draft: '',
+      };
+      store.update((state) => ({ ...state, workspaces: [...state.workspaces, created], activeId: created.id }), 'new-workspace');
+    }
+    dialog.close();
+    renderView();
+    toast(editing ? 'Workspace atualizado.' : 'Workspace criado.');
+  });
+}
+
+async function deleteWorkspace(workspace) {
+  const confirmed = await confirmDialog({
+    title: `Excluir “${workspace.name}”?`,
+    body: 'As rodadas e respostas deste workspace serão removidas deste navegador.',
+    confirmLabel: 'Excluir workspace',
+    danger: true,
+  });
+  if (!confirmed) return;
+  store.update((state) => {
+    const remaining = state.workspaces.filter((item) => item.id !== workspace.id);
+    return { ...state, workspaces: remaining, activeId: remaining[0]?.id ?? state.activeId };
+  }, 'delete-workspace');
+  await removeItem(`mission:${workspace.id}`);
+  runtime.mission = null;
+  navigate('workspace');
+}
+
+function openProviderModal() {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  const all = providersOf(state);
+  const dialog = showModal({
+    title: 'Painéis do workspace',
+    size: 'lg',
+    body: html`<p class="modal-text">Escolha até ${LIMITS.panels} IAs. Cada painel abre o site oficial em outra aba.</p>
+      <div class="provider-picker">
+        ${all.map(
+          (provider) => html`<button type="button" class="provider-option ${workspace.providerIds.includes(provider.id) ? 'is-on' : ''}"
+            data-action="toggle-provider" data-id="${provider.id}">
+            ${avatar(provider, 'sm')}
+            <span class="provider-option-text"><strong>${provider.name}</strong><small>${provider.company}</small></span>
+            <span class="provider-option-mark">${icon(workspace.providerIds.includes(provider.id) ? 'check' : 'plus', 16)}</span>
+          </button>`,
+        )}
+      </div>`,
+    footer: html`<span class="muted">${workspace.providerIds.length} de ${LIMITS.panels} selecionados</span>
+      <button type="button" class="btn btn-primary" data-modal-close>Concluir</button>`,
+  });
+  return dialog;
+}
+
+/* ------------------------------------------------------------------ *
+ * Rodadas e respostas
+ * ------------------------------------------------------------------ */
+
+async function createSession() {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  const prompt = workspace.draft.trim();
+  if (!prompt) {
+    toast('Escreva o prompt antes de criar a rodada.', 'error');
+    document.getElementById('prompt-main')?.focus();
+    return;
+  }
+  if (!workspace.providerIds.length) {
+    toast('Adicione ao menos uma IA ao workspace.', 'error');
+    openProviderModal();
+    return;
+  }
+  const session = { id: newId('round'), createdAt: Date.now(), prompt, responses: {} };
+  updateWorkspace(workspace.id, (current) => ({ sessions: [...current.sessions, session].slice(-LIMITS.sessionsPerWorkspace) }));
+  runtime.sessionId = session.id;
+  navigate('compare');
+  toast('Rodada criada. Registre as respostas.');
+}
+
+function openCaptureModal(providerId, sessionId) {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  const provider = providerById(state, providerId);
+  const session = viewSession(workspace, sessionId ?? runtime.sessionId);
+  if (!session) {
+    toast('Crie uma rodada primeiro.', 'error');
+    navigate('workspace');
+    return;
+  }
+  const dialog = showModal({
+    title: `Resposta de ${provider?.name ?? 'IA'}`,
+    size: 'lg',
+    body: html`<p class="modal-text">Cole a resposta real recebida no site oficial. Ela fica salva só neste navegador.</p>
+      <form id="capture-form" class="form">
+        <div class="field">
+          <label for="capture-text" class="sr-only">Resposta</label>
+          <textarea id="capture-text" class="input" rows="12" maxlength="${LIMITS.response}"
+            placeholder="Cole aqui a resposta…">${session.responses?.[providerId] ?? ''}</textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+          <button type="submit" class="btn btn-primary">${icon('check', 15)} Salvar resposta</button>
+        </div>
+      </form>`,
+  });
+  const form = dialog.element.querySelector('#capture-form');
+  dialog.element.querySelector('#capture-text')?.focus();
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = text(dialog.element.querySelector('#capture-text')?.value ?? '', LIMITS.response).trim();
+    if (!value) {
+      toast('A resposta está vazia.', 'error');
+      return;
+    }
+    setResponse(workspace.id, session.id, providerId, value);
+    dialog.close();
+    renderView();
+    toast('Resposta salva.');
+  });
+}
+
+function setResponse(workspaceId, sessionId, providerId, value) {
+  store.update(
+    (state) => ({
+      ...state,
+      workspaces: state.workspaces.map((workspace) =>
+        workspace.id !== workspaceId
+          ? workspace
+          : {
+              ...workspace,
+              updatedAt: Date.now(),
+              sessions: workspace.sessions.map((session) =>
+                session.id !== sessionId
+                  ? session
+                  : { ...session, responses: { ...session.responses, [providerId]: value.slice(0, LIMITS.response) } },
+              ),
+            },
+      ),
+    }),
+    'response',
+  );
+}
+
+async function deleteSession(state, sessionId, workspaceId) {
+  const found = findSession(state, sessionId, workspaceId) ?? findSession(state, sessionId, runtime.sessionId);
+  if (!found) return;
+  const confirmed = await confirmDialog({
+    title: 'Excluir rodada',
+    body: 'O prompt e as respostas registradas nesta rodada serão apagados.',
+    confirmLabel: 'Excluir',
+    danger: true,
+  });
+  if (!confirmed) return;
+  store.update(
+    (current) => ({
+      ...current,
+      workspaces: current.workspaces.map((workspace) =>
+        workspace.id !== found.workspace.id
+          ? workspace
+          : { ...workspace, sessions: workspace.sessions.filter((session) => session.id !== found.session.id) },
+      ),
+    }),
+    'delete-session',
+  );
+  toast('Rodada excluída.');
+}
+
+/* ------------------------------------------------------------------ *
+ * Exportação
+ * ------------------------------------------------------------------ */
+
+function exportData() {
+  const state = store.getState();
+  downloadFile(
+    `dz23-ai-compare-${new Date().toISOString().slice(0, 10)}.json`,
+    JSON.stringify(buildExport(state), null, 2),
+    'application/json',
+  );
+  toast('Backup exportado.');
+}
+
+async function importData() {
+  const file = await pickFile();
+  if (!file) return;
+  let parsed;
+  try {
+    const content = await readFile(file);
+    parsed = parseImport(content, { knownProviderIds: new Set(PROVIDERS.map((provider) => provider.id)) });
+  } catch (error) {
+    toast(error?.message ?? 'Backup inválido.', 'error');
+    return;
+  }
+  const confirmed = await confirmDialog({
+    title: 'Substituir seus dados?',
+    body: `O backup traz ${parsed.state.workspaces.length} workspace(s). Os dados atuais serão substituídos.`,
+    confirmLabel: 'Importar e substituir',
+  });
+  if (!confirmed) return;
+  store.setState({ ...parsed.state, updatedAt: Date.now() }, 'import');
+  await loadMissionForActiveWorkspace();
+  navigate('workspace');
+  toast(`Backup importado. ${parsed.warnings[0] ?? ''}`.trim(), parsed.warnings.length ? 'info' : 'ok');
+}
+
+async function resetData() {
+  const confirmed = await confirmDialog({
+    title: 'Apagar todos os dados',
+    body: 'Workspaces, respostas e modelos serão removidos deste navegador. Exporte um backup antes.',
+    confirmLabel: 'Apagar tudo',
+    danger: true,
+  });
+  if (!confirmed) return;
+  await removeItem('state');
+  const fresh = normalizeState(null, { knownProviderIds: new Set(PROVIDERS.map((provider) => provider.id)) }).state;
+  store.setState({ ...fresh, updatedAt: Date.now() }, 'reset');
+  runtime.mission = null;
+  await removeItem(`mission:${currentWorkspace(store.getState()).id}`);
+  navigate('workspace');
+  toast('Dados apagados.');
+}
+
+function exportCompare(workspace, format) {
+  const session = viewSession(workspace, runtime.sessionId);
+  if (!session) return;
+  const state = store.getState();
+  const rows = workspace.providerIds
+    .map((providerId) => ({ provider: providerById(state, providerId), answer: session.responses?.[providerId] ?? '' }))
+    .filter((row) => row.provider);
+
+  if (format === 'json') {
+    downloadFile(
+      `dz23-compare-${session.id}.json`,
+      JSON.stringify({ workspace: workspace.name, session }, null, 2),
+      'application/json',
+    );
+  } else if (format === 'csv') {
+    const escape = (value) => `"${String(value).replace(/"/g, '""')}"`;
+    const csv = [
+      ['provedor', 'empresa', 'resposta'].map(escape).join(','),
+      ...rows.map((row) => [row.provider.name, row.provider.company, row.answer].map(escape).join(',')),
+    ].join('\n');
+    downloadFile(`dz23-compare-${session.id}.csv`, `\uFEFF${csv}`, 'text/csv;charset=utf-8');
+  } else {
+    const markdown = [
+      `# Comparação — ${workspace.name}`,
+      '',
+      `Data: ${formatDateTime(session.createdAt)}`,
+      '',
+      '## Prompt',
+      '',
+      session.prompt,
+      '',
+      ...rows.map((row) => `## ${row.provider.name} (${row.provider.company})\n\n${row.answer || '_sem resposta_'}\n`),
+    ].join('\n');
+    downloadFile(`dz23-compare-${session.id}.md`, markdown, 'text/markdown;charset=utf-8');
+  }
+  toast('Comparação exportada.');
+}
+
+/* ------------------------------------------------------------------ *
+ * Compositor / biblioteca
+ * ------------------------------------------------------------------ */
+
+function applyToComposer(promptText) {
+  const workspace = currentWorkspace(store.getState());
+  const draft = workspace.draft.trim();
+  const next = draft ? `${draft}\n\n${promptText}` : promptText;
+  updateWorkspace(workspace.id, { draft: next.slice(0, LIMITS.draft) });
+  navigate('workspace');
+  setTimeout(() => {
+    const field = document.getElementById('prompt-main');
+    if (field) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  }, 60);
+  toast('Prompt aplicado.');
+}
+
+function openTemplateModal() {
+  const dialog = showModal({
+    title: 'Novo modelo de prompt',
+    body: html`<form id="template-form" class="form">
+      <div class="field"><label for="tpl-title">Título</label><input id="tpl-title" class="input" maxlength="80" required /></div>
+      <div class="field"><label for="tpl-group">Grupo</label><input id="tpl-group" class="input" maxlength="40" placeholder="Pessoal" /></div>
+      <div class="field"><label for="tpl-prompt">Prompt</label><textarea id="tpl-prompt" class="input" rows="8" maxlength="20000" required></textarea></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">${icon('check', 15)} Salvar modelo</button>
+      </div>
+    </form>`,
+  });
+  dialog.element.querySelector('#template-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const title = oneLine(dialog.element.querySelector('#tpl-title')?.value, LIMITS.title);
+    const promptValue = text(dialog.element.querySelector('#tpl-prompt')?.value, LIMITS.prompt).trim();
+    if (!title || !promptValue) {
+      toast('Título e prompt são obrigatórios.', 'error');
+      return;
+    }
+    const entry = {
+      id: newId('tpl'),
+      title,
+      group: oneLine(dialog.element.querySelector('#tpl-group')?.value, LIMITS.group) || 'Pessoal',
+      prompt: promptValue,
+    };
+    store.update((state) => ({ ...state, library: [...state.library, entry].slice(-LIMITS.library) }), 'library');
+    dialog.close();
+    renderView();
+    toast('Modelo salvo.');
+  });
+}
+
+async function deleteTemplate(id) {
+  const confirmed = await confirmDialog({ title: 'Excluir modelo', body: 'O modelo será removido da biblioteca.', confirmLabel: 'Excluir', danger: true });
+  if (!confirmed) return;
+  store.update((state) => ({ ...state, library: state.library.filter((item) => item.id !== id) }), 'library');
+  renderView();
+  toast('Modelo excluído.');
+}
+
+function openCustomProviderModal() {
+  const dialog = showModal({
+    title: 'Provedor personalizado',
+    body: html`<p class="modal-text">Apenas endereços HTTPS públicos. O link abre em outra aba.</p>
+      <form id="custom-form" class="form">
+        <div class="field"><label for="cp-name">Nome</label><input id="cp-name" class="input" maxlength="65" required placeholder="Minha IA" /></div>
+        <div class="field"><label for="cp-url">Endereço</label><input id="cp-url" class="input" type="url" required placeholder="https://exemplo.com" /></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+          <button type="submit" class="btn btn-primary">${icon('plus', 15)} Adicionar</button>
+        </div>
+      </form>`,
+  });
+  dialog.element.querySelector('#custom-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = oneLine(dialog.element.querySelector('#cp-name')?.value, 65);
+    const url = safeHttpsUrl(dialog.element.querySelector('#cp-url')?.value);
+    if (!name || !url) {
+      toast('Informe nome e um endereço HTTPS válido.', 'error');
+      return;
+    }
+    const entry = {
+      id: newId('custom'),
+      name,
+      company: 'Personalizado',
+      url: url.toString(),
+      color: '#5e7469',
+      initial: name[0].toUpperCase(),
+      category: 'custom',
+    };
+    store.update((state) => ({ ...state, customProviders: [...state.customProviders, entry].slice(-LIMITS.customProviders) }), 'custom-provider');
+    dialog.close();
+    renderView();
+    toast('Provedor adicionado ao diretório.');
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Gateway
+ * ------------------------------------------------------------------ */
+
+function openGatewayModal() {
+  let status = runtime.token ? (runtime.providers.length ? '' : 'Conecte para listar os modelos.') : '';
+  const dialog = showModal({
+    title: 'Gateway de IA',
+    size: 'lg',
+    body: html`<div id="gateway-body"></div>`,
+    footer: html`<span class="muted">O token fica apenas nesta aba.</span>
+      <button type="button" class="btn btn-ghost" data-modal-close>Fechar</button>`,
+  });
+  const body = dialog.element.querySelector('#gateway-body');
+
+  function renderBody() {
+    const workspace = currentWorkspace(store.getState());
+    const missing = workspace.providerIds.filter((providerId) => !runtime.assignments[providerId]);
+    setHtml(
+      body,
+      html`<p class="modal-text">
+          O gateway executa o mesmo prompt em várias IAs ao mesmo tempo. As chaves ficam no servidor (Vercel); aqui você informa o
+          <strong>token do operador</strong> — não é uma chave de IA.
+        </p>
+        <div class="field">
+          <label for="gateway-token">Token de acesso</label>
+          <div class="input-row">
+            <input id="gateway-token" class="input" type="password" autocomplete="off" spellcheck="false"
+              placeholder="cole o DZ23_ACCESS_TOKEN" value="${runtime.token}" />
+            <button type="button" class="btn btn-ghost" data-connect>${icon('link', 15)} Conectar</button>
+            ${runtime.providers.length ? html`<button type="button" class="btn btn-quiet" data-forget>Esquecer</button>` : ''}
+          </div>
+          <span class="field-hint">${status || (runtime.providers.length ? 'Conectado.' : 'Nada é salvo: ao recarregar, informe de novo.')}</span>
+        </div>
+        ${
+          runtime.providers.length
+            ? html`<div class="gateway-models">
+                <h3>Modelos por participante</h3>
+                <p class="muted small">${missing.length ? `${missing.length} sem modelo` : 'Todos configurados'}.</p>
+                <div class="assign-list">
+                  ${workspace.providerIds.map((providerId) => {
+                    const provider = providerById(store.getState(), providerId);
+                    if (!provider) return '';
+                    return html`<div class="assign-row">
+                      ${avatar(provider, 'sm')}
+                      <span class="assign-name">${provider.name}</span>
+                      <select class="select select-sm" data-assign="${providerId}">
+                        <option value="">— executar manualmente —</option>
+                        ${runtime.providers.map(
+                          (model) => html`<option value="${model.id}" ${runtime.assignments[providerId] === model.id ? 'selected' : ''}>
+                            ${model.id} · ${model.model}
+                          </option>`,
+                        )}
+                      </select>
+                    </div>`;
+                  })}
+                </div>
+                <label class="checkbox-line">
+                  <input type="checkbox" data-consent ${runtime.consent ? 'checked' : ''} />
+                  Autorizo enviar o conteúdo do prompt aos modelos selecionados.
+                </label>
+              </div>`
+            : ''
+        }`,
+    );
+
+    body.querySelector('[data-connect]')?.addEventListener('click', async () => {
+      const input = body.querySelector('#gateway-token');
+      const token = input?.value.trim() ?? '';
+      if (!token) {
+        status = 'Informe o token.';
+        renderBody();
+        return;
+      }
+      status = 'Conectando…';
+      renderBody();
+      try {
+        const { providers } = await listModels(token);
+        runtime.token = token;
+        runtime.providers = providers;
+        for (const provider of providers) {
+          if (!runtime.assignments[provider.id]) runtime.assignments[provider.id] = provider.id;
+        }
+        status = providers.length ? 'Conectado.' : 'O servidor não tem provedores habilitados.';
+        renderBody();
+        renderView();
+      } catch (error) {
+        runtime.token = '';
+        runtime.providers = [];
+        status = error?.message ?? 'Falha ao conectar.';
+        renderBody();
+      }
+    });
+
+    body.querySelector('[data-forget]')?.addEventListener('click', () => {
+      forgetGateway();
+      status = 'Token esquecido.';
+      renderBody();
+    });
+
+    body.querySelectorAll('[data-assign]').forEach((select) => {
+      select.addEventListener('change', () => {
+        if (select.value) runtime.assignments[select.dataset.assign] = select.value;
+        else delete runtime.assignments[select.dataset.assign];
+        renderView();
+      });
+    });
+
+    body.querySelector('[data-consent]')?.addEventListener('change', (event) => {
+      runtime.consent = event.target.checked;
+    });
+  }
+
+  renderBody();
+  return dialog;
+}
+
+function forgetGateway() {
+  runtime.token = '';
+  runtime.providers = [];
+  runtime.assignments = {};
+  runtime.consent = false;
+  toast('Token esquecido.');
+  renderView();
+}
+
+function ensureGatewayReady(targetIds) {
+  if (!runtime.token || !runtime.providers.length) {
+    toast('Conecte o gateway para executar automaticamente.', 'info');
+    openGatewayModal();
+    return false;
+  }
+  if (!runtime.consent) {
+    toast('Autorize o envio do conteúdo aos modelos.', 'info');
+    openGatewayModal();
+    return false;
+  }
+  const unmatched = targetIds.filter((id) => !runtime.assignments[id]);
+  if (unmatched.length) {
+    toast(`${unmatched.length} participante(s) sem modelo atribuído.`, 'error');
+    openGatewayModal();
+    return false;
+  }
+  return true;
+}
+
+async function runGatewayCompare() {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  const session = viewSession(workspace, runtime.sessionId);
+  if (!session) return;
+  const pending = workspace.providerIds.filter((id) => !session.responses?.[id]?.trim());
+  if (!pending.length) {
+    toast('Todas as respostas já estão registradas.');
+    return;
+  }
+  const targets = pending.filter((id) => runtime.assignments[id]);
+  const withoutModel = pending.length - targets.length;
+  if (!targets.length) {
+    toast(withoutModel ? 'Nenhum participante pendente tem modelo atribuído.' : 'Conecte o gateway para executar.', 'info');
+    openGatewayModal();
+    return;
+  }
+  if (withoutModel) toast(`${withoutModel} IA(s) sem modelo ficaram de fora.`, 'info');
+  if (!ensureGatewayReady(targets)) return;
+
+  runtime.busy = true;
+  runtime.abort = new AbortController();
+  runtime.runs = Object.fromEntries(targets.map((id) => [id, { status: 'running', model: runtime.assignments[id] }]));
+  renderView();
+
+  let ok = 0;
+  let failed = 0;
+  await mapLimit(targets, 3, async (providerId) => {
+    try {
+      const result = await generate(
+        runtime.token,
+        { provider: runtime.assignments[providerId], prompt: session.prompt },
+        { signal: runtime.abort.signal },
+      );
+      setResponse(workspace.id, session.id, providerId, result.text);
+      runtime.runs[providerId] = { status: 'done', model: result.model, usage: result.usage };
+      ok += 1;
+    } catch (error) {
+      failed += 1;
+      runtime.runs[providerId] = { status: 'error', error: error?.message ?? 'Falha' };
+    }
+    renderView();
+  });
+
+  runtime.busy = false;
+  runtime.abort = null;
+  renderView();
+  toast(
+    failed ? `${ok} resposta(s) registrada(s), ${failed} falha(s).` : `${ok} resposta(s) registrada(s).`,
+    failed ? 'error' : 'ok',
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Consensus Engine
+ * ------------------------------------------------------------------ */
+
+async function loadMissionForActiveWorkspace() {
+  const workspace = currentWorkspace(store.getState());
+  if (!workspace) return;
+  try {
+    const stored = await getItem(`mission:${workspace.id}`);
+    runtime.mission = isValidMission(stored) ? stored : null;
+  } catch {
+    runtime.mission = null;
+  }
+}
+
+async function saveMission() {
+  const workspace = currentWorkspace(store.getState());
+  if (!workspace) return;
+  if (!runtime.mission) {
+    await removeItem(`mission:${workspace.id}`);
+    return;
+  }
+  try {
+    await setItem(`mission:${workspace.id}`, runtime.mission);
+  } catch (error) {
+    toast(error?.message ?? 'Falha ao salvar a missão. Exporte antes de sair.', 'error');
+  }
+}
+
+async function createMissionFromForm(form) {
+  const data = new FormData(form);
+  const teamIds = data.getAll('team').filter((value) => typeof value === 'string');
+  if (teamIds.length < 2) {
+    toast('Selecione ao menos duas IAs.', 'error');
+    return;
+  }
+  if (teamIds.length > 8) {
+    toast('Máximo de 8 participantes.', 'error');
+    return;
+  }
+  try {
+    const team = teamIds.map((id) => ({ id, role: data.get(`role-${id}`) || ROLES[0] }));
+    runtime.mission = createMission(data.get('goal'), team, {
+      maxRounds: Number(data.get('rounds')),
+      target: Number(data.get('target')),
+      mode: data.get('mode'),
+    });
+    runtime.team = teamIds;
+    await saveMission();
+    renderView();
+  } catch (error) {
+    toast(error?.message ?? 'Não foi possível criar a missão.', 'error');
+  }
+}
+
+function saveAnswer(agentId) {
+  const mission = runtime.mission;
+  const field = document.querySelector(`[data-answer="${agentId}"]`);
+  if (!mission || !field) return;
+  try {
+    runtime.mission = recordAnswer(mission, agentId, field.value, { source: 'Web assistido' });
+    void saveMission();
+    renderView();
+  } catch (error) {
+    toast(error?.message ?? 'Resposta inválida.', 'error');
+  }
+}
+
+function advanceStage() {
+  try {
+    runtime.mission = advanceMission(runtime.mission);
+    void saveMission();
+    renderView();
+    const { status } = runtime.mission;
+    if (status === 'CONSENSUS') toast('Consenso atingido.');
+    else if (status === 'PARTIAL') toast('Limite de rodadas: resultado parcial.', 'info');
+  } catch (error) {
+    toast(error?.message ?? 'Não foi possível avançar.', 'error');
+  }
+}
+
+async function runAgents(agentIds) {
+  const mission = runtime.mission;
+  if (!mission || mission.status !== 'RUNNING') return;
+  const targets = agentIds.filter(
+    (agentId) =>
+      !mission.records.some((item) => item.agent === agentId && item.round === mission.round && item.stage === mission.stage),
+  );
+  if (!targets.length) {
+    toast('Todos os participantes desta etapa já responderam.');
+    return;
+  }
+  if (!ensureGatewayReady(targets)) return;
+
+  runtime.busy = true;
+  runtime.abort = new AbortController();
+  runtime.runs = Object.fromEntries(targets.map((id) => [id, { status: 'running', model: runtime.assignments[id] }]));
+  renderView();
+
+  let failed = 0;
+  await mapLimit(targets, 3, async (agentId) => {
+    try {
+      const result = await generate(
+        runtime.token,
+        { provider: runtime.assignments[agentId], prompt: promptFor(runtime.mission, agentId) },
+        { signal: runtime.abort.signal },
+      );
+      runtime.mission = recordAnswer(runtime.mission, agentId, result.text, {
+        source: `${result.provider} / ${result.model}`,
+      });
+      const last = runtime.mission.records.at(-1);
+      if (last) {
+        last.usage = result.usage;
+        last.latencyMs = result.latencyMs;
+      }
+      runtime.runs[agentId] = { status: 'done', model: result.model };
+      await saveMission();
+    } catch (error) {
+      failed += 1;
+      runtime.runs[agentId] = { status: 'error', error: error?.message ?? 'Falha' };
+    }
+    renderView();
+  });
+
+  runtime.busy = false;
+  runtime.abort = null;
+  renderView();
+  toast(failed ? `Execução concluída com ${failed} falha(s).` : 'Etapa executada.', failed ? 'error' : 'ok');
+}
+
+async function runMission() {
+  if (!runtime.mission) return;
+  if (!ensureGatewayReady(runtime.mission.team.map((agent) => agent.id))) return;
+  let guard = 0;
+  while (runtime.mission?.status === 'RUNNING' && guard < 60) {
+    guard += 1;
+    await runAgents(participants(runtime.mission).map((agent) => agent.id));
+    if (runtime.mission.status !== 'RUNNING') break;
+    const pending = missionProgress(runtime.mission);
+    if (pending.done < pending.total) break;
+    try {
+      runtime.mission = advanceMission(runtime.mission);
+      await saveMission();
+      renderView();
+    } catch (error) {
+      toast(error?.message ?? 'Falha ao avançar.', 'error');
+      break;
+    }
+  }
+  toast(runtime.mission?.status === 'CONSENSUS' ? 'Missão concluída com consenso.' : 'Missão finalizada.');
+}
+
+async function newMission() {
+  const confirmed = await confirmDialog({
+    title: 'Começar nova missão',
+    body: 'A missão atual será substituída neste workspace. Exporte antes se quiser guardar o histórico.',
+    confirmLabel: 'Nova missão',
+  });
+  if (!confirmed) return;
+  runtime.mission = null;
+  runtime.runs = {};
+  await saveMission();
+  renderView();
+}
+
+function exportMission() {
+  if (!runtime.mission) return;
+  downloadFile(
+    `dz23-mission-${runtime.mission.id}.json`,
+    JSON.stringify({ mission: runtime.mission, protocol: QUALITY_PROTOCOL }, null, 2),
+    'application/json',
+  );
+  toast('Missão exportada.');
+}
+
+/* ------------------------------------------------------------------ *
+ * Paleta de comandos
+ * ------------------------------------------------------------------ */
+
+function openPalette() {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  showPalette([
+    ...NAV.map(([view, iconName, label]) => ({
+      title: `Ir para ${label}`,
+      hint: 'navegação',
+      icon: iconName,
+      run: () => navigate(view),
+    })),
+    {
+      title: 'Criar rodada',
+      hint: 'prompt atual',
+      icon: 'plus',
+      run: () => void createSession(),
+    },
+    {
+      title: 'Adicionar ou remover IAs',
+      hint: workspace.name,
+      icon: 'grid',
+      run: () => openProviderModal(),
+    },
+    {
+      title: 'Exportar backup',
+      hint: 'JSON',
+      icon: 'download',
+      run: () => exportData(),
+    },
+    {
+      title: 'Importar backup',
+      hint: 'JSON',
+      icon: 'upload',
+      run: () => void importData(),
+    },
+    {
+      title: 'Conectar gateway de IA',
+      hint: 'execução paralela',
+      icon: 'cpu',
+      run: () => openGatewayModal(),
+    },
+    {
+      title: 'Alternar tema',
+      hint: state.settings.theme,
+      icon: state.settings.theme === 'dark' ? 'sun' : 'moon',
+      run: () => updateSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' }),
+    },
+    {
+      title: 'Abrir biblioteca de prompts',
+      hint: 'modelos e modos',
+      icon: 'book',
+      run: () => navigate('library'),
+    },
+  ]);
+}
+
+function mountDraftCounter() {
+  const field = document.getElementById('prompt-main');
+  const counter = document.getElementById('draft-count');
+  if (field && counter) counter.textContent = `${field.value.length} / ${LIMITS.draft.toLocaleString('pt-BR')}`;
+}
+
+/* Exposto para os testes de integração em navegador. */
+export const __app = { store, runtime, navigate, openPalette, handleAction };

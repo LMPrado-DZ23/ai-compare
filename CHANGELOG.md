@@ -1,0 +1,66 @@
+# Changelog
+
+Todas as mudanças relevantes deste projeto. Formato baseado em
+[Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
+semântico.
+
+## [3.0.0] — 2026-12-02
+
+Reescrita completa a partir do release candidate V3, mantendo o produto e
+corrigindo os defeitos encontrados na auditoria.
+
+### Adicionado
+
+- Arquitetura modular em ESM nativo: `core`, `data`, `lib`, `state`, `ui`.
+- Consensus Engine com máquina de estados pura, anonimização na revisão,
+  votação em JSON validado, objeção bloqueante e limite de rodadas.
+- Gateway privado com allowlist fixa, token de operador em tempo constante,
+  bloqueio de custo por provedor, timeout de 25 s e rate limit por instância.
+- Execução paralela no comparador (até 3 requisições simultâneas) e missão
+  automática no Consensus.
+- Persistência em IndexedDB com migração do banco v1 e fallback para
+  `localStorage` e memória, com aviso de degradação.
+- 8 modos de raciocínio e 8 modelos de prompt na biblioteca.
+- PWA: manifest, service worker, ícones 192/512/180, `robots.txt`, `sitemap.xml`
+  e card social (`assets/og.svg`).
+- Exportação de comparação em Markdown, CSV e JSON.
+- Paleta de comandos (Ctrl/⌘ K), atalhos de vista (Ctrl/⌘ 1–7) e trap de foco
+  em diálogos com retorno ao gatilho.
+- Suíte de 77 testes de unidade e 12 cenários E2E em Chromium.
+- CI no GitHub Actions (lint, unidade, build e E2E com artefatos).
+
+### Corrigido
+
+- **CSP quebrava os avatares:** estilos inline removidos; cores por
+  `data-brand` no CSS.
+- **Perda silenciosa de dados** ao estourar a cota do `localStorage`.
+- **Re-render a cada tecla** em buscas e no prompt (agora filtragem local e
+  persistência com debounce).
+- **Token do operador reinjetado no DOM** a cada render; agora fica só em memória.
+- **Consensus exigia todas as chaves** e alternava provedores por paridade;
+  agora há atribuição explícita por participante.
+- **`openrouter/free` inválido** como modelo padrão; trocado por modelo
+  `:free` real.
+- **Resposta longa derrubava a chamada;** agora é truncada com aviso.
+- **`npm run dev`** dependia de pacote não instalado; agora há servidor próprio.
+- Documentação divergente sobre a contagem de testes; agora os números são os da
+  execução real.
+
+### Removido
+
+- `dist/` versionado e a duplicação de fontes.
+- Código comprimido em linhas únicas e o bundle manual sem módulos.
+- Extensão MV3 desta versão (permanece no repositório histórico; volta na v3.2).
+
+### Segurança
+
+- `style-src 'self'` mantido, agora compatível com a interface.
+- `script-src 'self'` sem exceções.
+- `frame-ancestors 'none'`, `object-src 'none'`, HSTS e cache de assets.
+- Nenhuma dependência de runtime no site.
+
+## [2.0.0] — 2026-12-01
+
+- Versão anterior recebida: Consensus Engine, 25 papéis, BYOK direto do
+  navegador, 18 testes, sem verificação de navegador. Mantida apenas como
+  histórico; substituída pela 3.0.0.

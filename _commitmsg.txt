@@ -1,0 +1,23 @@
+feat: reescreve o DZ23 AI Compare para v3.0.0
+
+Reconstrução completa a partir do release candidate V3, corrigindo os
+defeitos da auditoria e elevando o projeto a estado de produção.
+
+Principais mudanças:
+- arquitetura modular em ESM nativo (core, data, lib, state, ui) sem bundler
+- Consensus Engine puro: revisão anônima, votação JSON validada, objeção
+  bloqueante, limite de rodadas e trilha de evidências exportável
+- gateway privado com allowlist fixa, token em comparação de tempo
+  constante, bloqueio de custo por provedor, timeout e rate limit
+- execução paralela no comparador e missão automática no Consensus
+- persistência em IndexedDB com migração do banco v1 e fallback para
+  localStorage/memória com aviso de degradação
+- PWA (manifest, service worker, ícones), robots, sitemap e card social
+- acessibilidade: foco preso em diálogos, aria-current, atalhos, contraste
+- suíte de 77 testes de unidade e 12 cenários E2E reais em Chromium
+- CI no GitHub Actions, README, docs de arquitetura e deploy, LICENSE MIT
+
+Correções: CSP bloqueando avatares, perda silenciosa de dados por cota,
+token reinjetado no DOM, modelo openrouter inválido, re-render a cada
+tecla, import inexistente em app.js, npm run dev quebrado, contagem de
+testes divergente na documentação.
