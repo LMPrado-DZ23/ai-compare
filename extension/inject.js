@@ -75,7 +75,7 @@
   }
 
   window.addEventListener('message', async (event) => {
-    if (event.source !== window.parent) return;
+    if (event.source !== window.parent || event.origin !== chrome.runtime.getURL('').replace(/\/$/, '')) return;
     const data = event.data;
     if (!data || data.source !== 'dz23-panel' || data.type !== 'fill') return;
     const input = await waitForInput();
@@ -84,13 +84,23 @@
       return;
     }
     const ok = setText(input, String(data.text ?? ''));
-    reply('status', { ok, reason: ok ? 'prompt preenchido' : 'campo não editável' });
-    if (ok && data.submit) {
-      setTimeout(() => {
-        const send = findFirst(config.send);
-        if (send) send.click();
-      }, 350);
+    if (!ok) {
+      reply('status', { ok: false, reason: 'campo não editável' });
+      return;
     }
+    if (!data.submit) {
+      reply('status', { ok: true, submitted: false, reason: 'prompt preenchido' });
+      return;
+    }
+    setTimeout(() => {
+      const send = findFirst(config.send);
+      if (!send || send.disabled || send.getAttribute('aria-disabled') === 'true') {
+        reply('status', { ok: false, reason: 'botão de envio indisponível; verifique o chat' });
+        return;
+      }
+      send.click();
+      reply('status', { ok: true, submitted: true, reason: 'clique de envio acionado; entrega não confirmada' });
+    }, 350);
   });
 
   reply('ready', { ok: true });
