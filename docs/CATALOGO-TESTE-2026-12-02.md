@@ -49,7 +49,8 @@ Cada linha: carregou? tem campo? pede login? bloqueia bot? A classificação é 
 ## O que foi APROVADO
 
 - **Uso como atalho no diretório**: todos os 34 (o link abre o site).
-- **Participante automático (WEB_COMPATIBLE)**: apenas ChatGPT, Claude e DeepSeek, que já tinham E2E de iframe real; os demais seguem `NOT_TESTED` para automação.
+- **Iframe testado (só renderização)**: ChatGPT, Claude e DeepSeek carregam embutidos no E2E. Isso **não** aprova preencher/enviar/ler: essas três continuam `NOT_TESTED` para automação, como registra `docs/fase-4.md`.
+- **Nenhum provedor está aprovado como automático** nesta rodada.
 - **Sem login**: dos 5 sem parede, **Duck.ai e DeepAI** são os únicos candidatos a chat anônimo; Kimi/HuggingChat/AI Studio parecem landing/login implícito. **Nenhum dos 5 tem envio automatizado aprovado** — o Duck.ai tem modal de consentimento e o DeepAI mostrou área de conta.
 
 ## O que NÃO foi testado
