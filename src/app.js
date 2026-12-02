@@ -13,6 +13,7 @@ import {
 import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
+import { chatEntry, finalEntry } from './core/transcript.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
 import {
@@ -961,6 +962,26 @@ async function startDebate(goalOverride) {
   }
 }
 
+/** Anexa uma mensagem ao chat do debate, sem duplicar chave repetida. */
+function appendChatEntry(entry) {
+  const chat = document.getElementById('debate-chat');
+  if (!chat) return;
+  const key = String(entry.key ?? '').replace(/"/g, '');
+  if (key && chat.querySelector(`[data-key="${key}"]`)) return;
+  const item = document.createElement('li');
+  item.className = 'debate-msg';
+  item.dataset.key = key;
+  const head = document.createElement('div');
+  head.className = 'debate-msg-head';
+  head.textContent = `${entry.who} · ${entry.label}`;
+  const body = document.createElement('p');
+  body.className = 'debate-msg-body';
+  body.textContent = entry.body;
+  item.append(head, body);
+  chat.append(item);
+  chat.scrollTop = chat.scrollHeight;
+}
+
 /** Atualiza só o painel de debate, sem re-renderizar o workspace (iframes). */
 function updateDebateUI(event) {
   const debate = event?.debate ?? runtime.debate;
@@ -994,6 +1015,20 @@ function updateDebateUI(event) {
   if (trail) {
     const history = (debate.history ?? []).map((entry) => `r${entry.round}/${entry.stage}`).join(' → ');
     trail.textContent = `${debate.synthesis ?? ''}${history ? `\n\nEtapas: ${history}` : ''}`;
+  }
+  const chat = document.getElementById('debate-chat');
+  if (chat) {
+    if (event?.type === 'start' || event?.type === 'resume') chat.replaceChildren();
+    if (event?.type === 'recorded') {
+      const record = [...(debate.records ?? [])]
+        .reverse()
+        .find((item) => item.agentId === event.agentId && item.stage === event.stage && (item.round ?? 0) === (event.round ?? debate.round));
+      if (record) {
+        const name = (debate.team ?? []).find((agent) => agent.id === record.agentId)?.name ?? record.agentId;
+        appendChatEntry(chatEntry(record, name));
+      }
+    }
+    if (event?.type === 'done') appendChatEntry(finalEntry(debate));
   }
 }
 

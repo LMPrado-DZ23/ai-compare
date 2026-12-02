@@ -149,6 +149,7 @@ export function renderWorkspace(ctx) {
         </div>
         <span id="debate-state" class="frame-status">—</span>
       </div>
+      <ol id="debate-chat" class="debate-chat" aria-live="polite"></ol>
       <ul id="debate-objections" class="debate-objections"></ul>
       <details class="debate-trail">
         <summary>Trilha e síntese</summary>
