@@ -8,7 +8,7 @@ Consensus Engine com revisão cega e execução paralela opcional por gateway.
 
 [![CI](https://github.com/LMPrado-DZ23/ai-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-compare/actions/workflows/ci.yml)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-c8f14e.svg)](LICENSE)
-[![Deploy: Vercel](https://img.shields.io/badge/deploy-Vercel-000000.svg)](docs/deploy.md)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/LMPrado-DZ23/ai-compare)
 
 ![Tela do workspace](docs/screenshot-workspace.png)
 
