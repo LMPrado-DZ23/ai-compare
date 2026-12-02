@@ -4,6 +4,27 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.22.0] — 2026-12-02
+
+### Adicionado
+
+- **Catálogo com 37 plataformas**: Lumo (Proton), Brave Leo e EcoGPT, sem remover
+  nenhuma das 34 anteriores.
+- **Classificação de autenticação** por provedor: sem login, convidado limitado,
+  login, local e não testado — conservadora, sem inferir acesso.
+- **Filtros no Diretório**: Todas, Sem login, Gratuitas, Minhas IAs, Por API e
+  Locais.
+- **Chat do debate**: proposta, crítica (objeções com severidade), réplica
+  (veredito), voto e resultado final, com autor identificado; texto inserido com
+  `textContent` e sem duplicatas.
+- **Correção**: o chat procurava `agentId`, mas o registro grava `agent`;
+  `findRecord` aceita os dois, com teste de regressão.
+
+### Limites declarados
+
+- Envio real em Lumo, Brave Leo e EcoGPT: **não testado**.
+- Missão real com contas Web autenticadas: **não testada**.
+- 227 testes; E2E site 16/16; extensão 10/10.
 ## [4.21.0] — 2026-12-02
 
 ### Adicionado

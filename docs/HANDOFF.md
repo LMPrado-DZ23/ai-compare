@@ -1,6 +1,6 @@
 # Handoff técnico — DZ23 AI Compare
 
-Versão 4.21.0 · repo `LMPrado-DZ23/ai-compare` · site
+Versão 4.22.0 · repo `LMPrado-DZ23/ai-compare` · site
 `https://dz23-ai-compare.vercel.app/`
 
 ## O que é
