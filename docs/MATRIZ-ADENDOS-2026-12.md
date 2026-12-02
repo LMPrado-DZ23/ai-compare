@@ -10,7 +10,7 @@ Legenda: PASS = verificado com evidência executada · PARTIAL = parte verificad
 | Filtros do diretório | 6 filtros funcionais | E2E "diretorio: filtro sem login" (21/21) | PASS |
 | 10 modos de consenso | política e motor alinhados | `policy-audit` (10 ids) + testes de modo | PASS (código) |
 | Modos com IAs reais | comportamento por modo em execução real | não executado | NOT_TESTED |
-| Equipe: 3 modos | auto/manual/todas com missão real | E2E modos + missão com 2 manuais | PASS |
+| Equipe: 3 modos | auto/manual/todas na UI e missão com 2 participantes | E2E modos + missão com respostas manuais (sem IA real) | PARTIAL |
 | Campos por participante | modalidade/modelo/prioridade/fallback/papel/departamento | `team.test` + E2E persistência após reload | PASS (config) |
 | Equipes nomeadas | salvar/carregar/duplicar/excluir | `team.test` + E2E isolado | PASS |
 | Substituição no motor | preserva histórico, novo rótulo, sem votos | `substitution.test` (2) | PASS |
@@ -22,7 +22,7 @@ Legenda: PASS = verificado com evidência executada · PARTIAL = parte verificad
 | Prompt Master | documento executável com instruções preservadas | `handoff.test` (2) | PASS |
 | Segurança DNR | sem Sec-Fetch/COOP/COEP/main_frame; tabIds | `extension-security.test` (3) | PASS |
 | Gateway | auth, allowlist, CORS restrito, 401/405/413/429 | `gateway.test` + `gateway-handler.test` (5) | PARTIAL (deploy BLOCKED) |
-| Pix | CRC16, copiar, ampliar, salvar | `pix.test` (3) + E2E Pix | PASS (leitura física NOT_TESTED) |
+| Pix | CRC16, copiar, abrir/fechar ampliado | `pix.test` (3) + E2E Pix; salvar imagem e leitura física não exercitados | PARTIAL |
 | Build resiliente | dist travado não derruba build | `fs-utils.test` (4) | PASS |
 | Missão real CRM | contas Web/API reais | sem credenciais | BLOCKED |
 | Release/deploy | autorização + cota Vercel | não liberado | BLOCKED |
