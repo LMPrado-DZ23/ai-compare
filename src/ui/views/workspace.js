@@ -159,6 +159,11 @@ export function renderWorkspace(ctx) {
         <input id="substitute-with" class="input" placeholder="id da IA substituta" aria-label="IA substituta" autocomplete="off" disabled />
         <button type="button" class="btn btn-quiet btn-sm" data-action="substitute-agent" disabled>Substituir</button>
       </div>
+      <div class="debate-ask">
+        <select id="ask-agent" class="select select-sm" aria-label="IA para a pergunta direcionada" disabled></select>
+        <input id="ask-text" class="input" placeholder="pergunta só para esta IA" aria-label="Pergunta direcionada" autocomplete="off" disabled />
+        <button type="button" class="btn btn-quiet btn-sm" data-action="ask-agent" disabled>Perguntar</button>
+      </div>
       <ol id="debate-chat" class="debate-chat" aria-live="polite"></ol>
       <button type="button" class="btn btn-ghost btn-sm" data-action="copy-master">Copiar Prompt Master</button>
       <ul id="debate-objections" class="debate-objections"></ul>

@@ -3226,3 +3226,17 @@ body.has-expanded {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.debate-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+
+@media (max-width: 520px) {
+  .debate-ask {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

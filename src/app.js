@@ -1208,6 +1208,16 @@ function populateSubstitute(debate) {
   if (input) input.disabled = !allowed;
   const button = document.querySelector('[data-action="substitute-agent"]');
   if (button) button.disabled = !allowed;
+  const askAgent = document.getElementById('ask-agent');
+  if (askAgent) {
+    askAgent.replaceChildren(...(debate?.team ?? []).map((member) => new Option(`${member.id} · ${member.role}`, member.id)));
+    askAgent.disabled = debate?.status !== 'RUNNING';
+  }
+  const askText = document.getElementById('ask-text');
+  const askButton = document.querySelector('[data-action="ask-agent"]');
+  const askAllowed = debate?.status === 'RUNNING';
+  if (askText) askText.disabled = !askAllowed;
+  if (askButton) askButton.disabled = !askAllowed;
 }
 
 /** Anexa uma mensagem ao chat do debate, sem duplicar chave repetida. */function appendChatEntry(entry) {
@@ -1977,6 +1987,28 @@ async function handleAction(action, element, event) {
       case 'run-gateway-compare':
         await runGatewayCompare();
         return;
+
+      case 'ask-agent': {
+        if (!runtime.debate || runtime.debate.status !== 'RUNNING') {
+          toast('Nenhuma missão em andamento.', 'error');
+          return;
+        }
+        const agentId = document.getElementById('ask-agent')?.value;
+        const question = document.getElementById('ask-text')?.value.trim();
+        if (!agentId || !question) {
+          toast('Escolha a IA e escreva a pergunta.', 'error');
+          return;
+        }
+        try {
+          const answer = await askPanel(agentId, applyRequirements(question, runtime.extraRequirements));
+          appendChatEntry({ key: `ask-q-${Date.now()}`, who: 'Você', label: agentId, body: question });
+          appendChatEntry({ key: `ask-a-${Date.now()}`, who: agentId, label: 'Resposta avulsa', body: String(answer) });
+          document.getElementById('ask-text').value = '';
+        } catch (error) {
+          toast(`Pergunta direcionada: ${error.message}`, 'error');
+        }
+        return;
+      }
 
       case 'copy-master': {
         if (!runtime.debate?.synthesis) {
