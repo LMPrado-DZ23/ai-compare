@@ -3047,3 +3047,32 @@ body.has-expanded {
     transition: none;
   }
 }
+
+.orchestrator-chat {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.orchestrator-chat textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.orchestrator-chat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.orchestrator-chat-foot span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  max-width: 60ch;
+}

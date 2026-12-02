@@ -21,9 +21,9 @@ export function startBattle(participants, { random = Math.random } = {}) {
   const a = swapped ? ids[second] : ids[first];
   const b = swapped ? ids[first] : ids[second];
   return {
-    a,
-    b,
-    reveal: { a, b },
+    left: a,
+    right: b,
+    reveal: { left: a, right: b },
     vote(choice, ladder, k = ELO_K) {
       const normalized = String(choice).toLowerCase();
       if (!BATTLE_CHOICES.includes(normalized)) throw new Error('Voto inválido.');

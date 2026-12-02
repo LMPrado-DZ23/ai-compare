@@ -9,9 +9,9 @@ function seeded(seq) {
 
 test('sorteia dois distintos e esconde o mapeamento em A/B', () => {
   const battle = startBattle(['chatgpt', 'claude', 'deepseek'], { random: seeded([0.1, 0.9, 0.2]) });
-  assert.ok(battle.a && battle.b);
-  assert.notEqual(battle.a, battle.b);
-  assert.deepEqual(battle.reveal, { a: battle.a, b: battle.b });
+  assert.ok(battle.left && battle.right);
+  assert.notEqual(battle.left, battle.right);
+  assert.deepEqual(battle.reveal, { left: battle.left, right: battle.right });
   assert.throws(() => startBattle(['x']), /2 participantes/);
   assert.throws(() => startBattle(['x', 'x']), /distintos/);
 });

@@ -1210,6 +1210,23 @@ async function handleAction(action, element, event) {
         navigate('library');
         return;
 
+      case 'ask-orchestrator': {
+        const text = document.getElementById('orchestrator-input')?.value.trim() ?? '';
+        if (!text) {
+          toast('Escreva o que você quer do orquestrador.', 'error');
+          return;
+        }
+        const goal = document.getElementById('mission-goal');
+        const form = document.getElementById('mission-form');
+        if (!goal || !form) {
+          toast('Adicione pelo menos duas IAs no workspace primeiro.', 'error');
+          return;
+        }
+        goal.value = text;
+        form.requestSubmit();
+        return;
+      }
+
       case 'start-debate':
         void startDebate();
         return;

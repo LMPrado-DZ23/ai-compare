@@ -54,7 +54,16 @@ function setupView(ctx) {
           body: 'A missão precisa de dois participantes ou mais. Configure os painéis no workspace primeiro.',
           action: html`<a class="btn btn-primary" href="${navHref('workspace')}" data-nav="workspace">${icon('arrow', 16)} Configurar workspace</a>`,
         })
-      : html`<form id="mission-form" class="form mission-form">
+      : html`<section class="orchestrator-chat" aria-label="Conversa com o orquestrador">
+          <label for="orchestrator-input"><strong>Fale só com o orquestrador</strong></label>
+          <textarea id="orchestrator-input" rows="3" maxlength="12000"
+            placeholder="Escreva o que você quer. O orquestrador consulta as IAs, faz crítica e réplica e devolve a melhor resposta com a trilha."></textarea>
+          <div class="orchestrator-chat-foot">
+            <span>Ele escolhe a equipe do workspace, roda as rodadas e só te devolve o resultado final.</span>
+            <button type="button" class="btn btn-primary" data-action="ask-orchestrator">${icon('arrow', 16)} Enviar ao orquestrador</button>
+          </div>
+        </section>
+        <form id="mission-form" class="form mission-form">
           <div class="field">
             <label for="mission-goal">Objetivo da missão</label>
             <textarea id="mission-goal" name="goal" rows="5" maxlength="12000" required
