@@ -4,6 +4,27 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.21.0] — 2026-12-02
+
+### Adicionado
+
+- **Anexos de texto no orquestrador**: até 5 arquivos (txt/md/csv/json/log/
+  yaml/js/ts/html/css), 20 mil caracteres por arquivo e 60 mil no total, com
+  chips na interface e o conteúdo entrando no objetivo da missão.
+- **Privacidade**: o anexo **não** é gravado no rascunho, no armazenamento nem
+  na exportação; `preparePrompt` mantém o conteúdo só na memória da missão
+  (`startDebate(goalOverride)`).
+
+### Corrigido
+
+- Truncamento respeita o teto exato, incluindo o marcador de corte.
+- Testes cobrem limite exato e ausência do anexo no draft persistido.
+
+### Limites declarados
+
+- **Imagens não são suportadas** (nem upload Web nem multimodal de API).
+- **PDF/DOCX não são extraídos**; usar texto puro/colar.
+- 219 testes; E2E site 15/15; extensão 10/10.
 ## [4.20.0] — 2026-12-02
 
 ### Adicionado
