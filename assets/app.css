@@ -3212,3 +3212,11 @@ body.has-expanded {
 
 .team-status[data-tone='ok'] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .team-status[data-tone='neutral'] { opacity: 0.8; }
+
+.debate-substitute {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 12px;
+  align-items: center;
+}

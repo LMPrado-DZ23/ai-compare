@@ -14,6 +14,7 @@ import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEsti
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
+import { substituteAgent } from './core/debate.js';
 import { addRequirement, applyRequirements } from './core/requirements.js';
 import { normalizeConfig, createTemplate, upsertTemplate, duplicateTemplate } from './core/team.js';
 import { compatibilityFor } from './data/compatibility.js';
@@ -1189,6 +1190,16 @@ function renderMemory(entries) {
   );
 }
 
+function populateSubstitute(debate) {
+  const select = document.getElementById('substitute-agent');
+  if (!select) return;
+  const allowed = debate?.status === 'RUNNING' && !['synthesis', 'vote'].includes(debate.stage);
+  select.replaceChildren(...(debate?.team ?? []).map((member) => new Option(`${member.id} · ${member.role}`, member.id)));
+  select.disabled = !allowed;
+  const button = document.querySelector('[data-action="substitute-agent"]');
+  if (button) button.disabled = !allowed;
+}
+
 /** Anexa uma mensagem ao chat do debate, sem duplicar chave repetida. */function appendChatEntry(entry) {
   const chat = document.getElementById('debate-chat');
   if (!chat) return;
@@ -1254,6 +1265,7 @@ function updateDebateUI(event) {
       }
     }
     if (event?.type === 'done') appendChatEntry(finalEntry(debate));
+    populateSubstitute(debate);
   }
 }
 
@@ -1928,6 +1940,34 @@ async function handleAction(action, element, event) {
       case 'run-gateway-compare':
         await runGatewayCompare();
         return;
+
+      case 'substitute-agent': {
+        if (!runtime.debate || runtime.debate.status !== 'RUNNING') {
+          toast('Nenhuma missão em andamento.', 'error');
+          return;
+        }
+        const agentId = document.getElementById('substitute-agent')?.value;
+        const replacement = document.getElementById('substitute-with')?.value.trim();
+        const member = runtime.debate.team.find((item) => item.id === agentId);
+        if (!member || !replacement) {
+          toast('Selecione o participante e informe a IA substituta.', 'error');
+          return;
+        }
+        try {
+          const next = substituteAgent(runtime.debate, agentId, { id: replacement, role: member.role }, { now: Date.now() });
+          runtime.debate = next;
+          updateDebateUI({ type: 'stage', debate: next });
+          const workspace = currentWorkspace(store.getState());
+          void setItem('debate-checkpoint', createCheckpoint(next, { workspaceId: workspace.id, requirements: runtime.extraRequirements })).catch(() => undefined);
+          const last = next.substitutions.at(-1);
+          appendChatEntry({ key: `sub-${last.at}`, who: 'Orquestrador', label: 'Substituição', body: `${agentId} → ${replacement} (rótulo ${last.historyLabel} → ${last.label})` });
+          document.getElementById('substitute-with').value = '';
+          toast('Participante substituído; histórico preservado.');
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+        return;
+      }
 
       case 'add-requirement': {
         const field = document.getElementById('debate-requirement');

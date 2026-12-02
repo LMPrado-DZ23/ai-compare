@@ -154,6 +154,11 @@ export function renderWorkspace(ctx) {
         <textarea id="debate-requirement" rows="2" maxlength="2000" placeholder="Acrescentar requisito (vale para os próximos prompts)"></textarea>
         <button type="button" class="btn btn-ghost btn-sm" data-action="add-requirement">Acrescentar requisito</button>
       </div>
+      <div class="debate-substitute">
+        <select id="substitute-agent" class="select select-sm" aria-label="Participante a substituir"></select>
+        <input id="substitute-with" class="input" placeholder="id da IA substituta" aria-label="IA substituta" autocomplete="off" />
+        <button type="button" class="btn btn-quiet btn-sm" data-action="substitute-agent">Substituir</button>
+      </div>
       <ol id="debate-chat" class="debate-chat" aria-live="polite"></ol>
       <ul id="debate-objections" class="debate-objections"></ul>
       <details class="debate-trail">
