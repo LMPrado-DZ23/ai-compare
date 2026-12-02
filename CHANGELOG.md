@@ -4,6 +4,18 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.17.0] — 2026-12-02
+
+### Adicionado
+
+- **Limitador de concorrência (Fase 5.2)**: `src/core/limiter.js` com fila em
+  ordem, no máximo N tarefas simultâneas, rejeição que não trava a fila e
+  validação de entrada. 3 testes determinísticos.
+
+### Notas
+
+- O limitador ainda não está ligado ao laço do orquestrador; integração fica
+  `NOT_TESTED`.
 ## [4.16.0] — 2026-12-02
 
 ### Adicionado
