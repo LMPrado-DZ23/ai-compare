@@ -75,6 +75,14 @@ test('parseCheckpoint rejeita lixo e checkpoint de versão antiga', () => {
   );
 });
 
+test('checkpoint preserva requisitos adicionais no round-trip', () => {
+  const checkpoint = createCheckpoint(fresh(), { workspaceId: 'ws1', now: NOW, requirements: ['usar Postgres', 'sem fonte paga'] });
+  const parsed = parseCheckpoint(JSON.parse(JSON.stringify(checkpoint)));
+  assert.deepEqual(parsed.requirements, ['usar Postgres', 'sem fonte paga']);
+  const noisy = createCheckpoint(fresh(), { requirements: ['ok', 42, '', 'x'.repeat(3000)] });
+  assert.deepEqual(noisy.requirements, ['ok', 'x'.repeat(2000)]);
+});
+
 test('missão encerrada não é resumível', () => {
   const debate = { ...fresh(), status: 'CONSENSUS' };
   const checkpoint = createCheckpoint(debate, { now: NOW });

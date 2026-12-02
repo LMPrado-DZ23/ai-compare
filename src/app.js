@@ -1020,7 +1020,7 @@ async function startDebate(goalOverride) {
   runtime.extraRequirements = [];
   const persist = (debate) => {
     if (!IS_EXTENSION) return;
-    void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id })).catch(() => undefined);
+    void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id, requirements: runtime.extraRequirements })).catch(() => undefined);
   };
   updateDebateUI({ type: 'start', debate: { status: 'RUNNING', stage: 'proposal', round: 1, mode, team } });
   try {
@@ -1042,7 +1042,7 @@ async function startDebate(goalOverride) {
     }
     toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
   } catch (error) {
-    runtime.checkpoint = runtime.debate ? createCheckpoint(runtime.debate, { workspaceId: workspace.id }) : null;
+    runtime.checkpoint = runtime.debate ? createCheckpoint(runtime.debate, { workspaceId: workspace.id, requirements: runtime.extraRequirements }) : null;
     toast(`Debate interrompido: ${error.message}`, 'error');
   } finally {
     runtime.debateRunning = false;
@@ -1236,6 +1236,7 @@ async function continueDebate(checkpoint) {
   if (runtime.debateRunning) return;
   runtime.debateRunning = true;
   runtime.debate = checkpoint.debate;
+  runtime.extraRequirements = Array.isArray(checkpoint.requirements) ? checkpoint.requirements : [];
   document.querySelector('.resume-banner')?.remove();
   updateDebateUI({ type: 'resume', debate: checkpoint.debate });
   try {
@@ -1252,7 +1253,7 @@ async function continueDebate(checkpoint) {
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING' && IS_EXTENSION) {
-          const next = createCheckpoint(event.debate, { workspaceId: checkpoint.workspaceId || undefined });
+          const next = createCheckpoint(event.debate, { workspaceId: checkpoint.workspaceId || undefined, requirements: runtime.extraRequirements });
           runtime.checkpoint = next;
           void setItem('debate-checkpoint', next).catch(() => undefined);
         }
