@@ -13,7 +13,7 @@ import {
 import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
-import { chatEntry, finalEntry } from './core/transcript.js';
+import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
 import {
@@ -1020,11 +1020,10 @@ function updateDebateUI(event) {
   if (chat) {
     if (event?.type === 'start' || event?.type === 'resume') chat.replaceChildren();
     if (event?.type === 'recorded') {
-      const record = [...(debate.records ?? [])]
-        .reverse()
-        .find((item) => item.agentId === event.agentId && item.stage === event.stage && (item.round ?? 0) === (event.round ?? debate.round));
+      const record = findRecord(debate.records, { agentId: event.agentId, stage: event.stage, round: event.round ?? debate.round });
       if (record) {
-        const name = (debate.team ?? []).find((agent) => agent.id === record.agentId)?.name ?? record.agentId;
+        const id = record.agent ?? record.agentId;
+        const name = (debate.team ?? []).find((agent) => agent.id === id)?.name ?? id;
         appendChatEntry(chatEntry(record, name));
       }
     }

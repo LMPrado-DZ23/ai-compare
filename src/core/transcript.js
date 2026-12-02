@@ -18,6 +18,14 @@ function parseJson(raw) {
   }
 }
 
+export function findRecord(records, { agentId, stage, round }) {
+  return (
+    [...(Array.isArray(records) ? records : [])]
+      .reverse()
+      .find((item) => (item.agent ?? item.agentId) === agentId && item.stage === stage && (item.round ?? 0) === (round ?? 0)) ?? null
+  );
+}
+
 export function chatEntry(record, agentName) {
   const stage = record?.stage ?? 'proposal';
   const raw = String(record?.text ?? '');
@@ -44,8 +52,8 @@ export function chatEntry(record, agentName) {
     if (data) body = `${data.approve ? 'Aprova' : 'Não aprova'}${data.reason ? `: ${data.reason}` : ''}${Array.isArray(data.blocking) && data.blocking.length ? ` (bloqueios: ${data.blocking.join(', ')})` : ''}`;
   }
   return {
-    key: `${record?.round ?? 0}:${stage}:${record?.agentId ?? '?'}`,
-    who: agentName || record?.agentId || 'Participante',
+    key: `${record?.round ?? 0}:${stage}:${record?.agent ?? record?.agentId ?? '?'}`,
+    who: agentName || record?.agent || record?.agentId || 'Participante',
     label,
     body: body.slice(0, 2000),
   };

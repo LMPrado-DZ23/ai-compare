@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chatEntry, finalEntry } from '../src/core/transcript.js';
+import { chatEntry, finalEntry, findRecord } from '../src/core/transcript.js';
 
 test('proposta vira mensagem com autor e rotulo', () => {
   const entry = chatEntry({ stage: 'proposal', agentId: 'a', round: 1, text: 'minha proposta' }, 'ChatGPT');
@@ -30,6 +30,17 @@ test('replica e voto sao resumidos', () => {
   assert.match(rebut.body, /concede/);
   const vote = chatEntry({ stage: 'vote', agentId: 'c', round: 2, text: JSON.stringify({ approve: true, reason: 'ok', blocking: [] }) }, 'C');
   assert.match(vote.body, /Aprova/);
+});
+
+test('encontra registro pelo campo agent (nao agentId) — regressao', () => {
+  const records = [
+    { agent: 'a', stage: 'proposal', round: 1, text: 'um' },
+    { agent: 'b', stage: 'critique', round: 1, text: 'dois' },
+    { agent: 'a', stage: 'proposal', round: 2, text: 'tres' },
+  ];
+  assert.equal(findRecord(records, { agentId: 'a', stage: 'proposal', round: 2 })?.text, 'tres');
+  assert.equal(findRecord(records, { agentId: 'c', stage: 'proposal', round: 1 }), null);
+  assert.equal(findRecord(records, { agentId: 'b', stage: 'proposal', round: 1 }), null);
 });
 
 test('JSON invalido e mantido como texto e final resume status', () => {
