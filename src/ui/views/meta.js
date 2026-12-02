@@ -44,6 +44,7 @@ export function connectionsSection(ctx) {
           <span class="connection-time">${checked}</span>
           <div class="connection-actions">
             <button type="button" class="btn btn-quiet btn-sm" data-action="check-connection" data-id="${provider.id}">Verificar</button>
+            <button type="button" class="btn btn-quiet btn-sm" data-action="test-connection" data-id="${provider.id}">Testar envio</button>
             ${needsLogin ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="connect-provider" data-id="${provider.id}">Conectar</button>` : ''}
             <a class="btn btn-ghost btn-sm" href="${provider.url}" target="_blank" rel="noopener noreferrer">Abrir</a>
           </div>

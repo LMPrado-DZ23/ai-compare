@@ -140,6 +140,7 @@ export function renderWorkspace(ctx) {
                   ${DEBATE_MODES.map((mode) => html`<option value="${mode}">${DEBATE_MODE_LABELS[mode] ?? mode}</option>`)}
                 </select>
                 <button type="button" class="btn btn-ghost" data-action="start-debate">${icon('sparkle', 16)} Iniciar debate</button>
+                <button type="button" class="btn btn-ghost" data-action="start-quick-debate" title="Roda o consenso com 3 IAs operacionais">${icon('sparkle', 16)} Missão rápida (3)</button>
                 <button type="button" class="btn btn-light" data-action="ask-panels">${icon('send', 16)} Enviar a todos</button>`
             : ''
         }

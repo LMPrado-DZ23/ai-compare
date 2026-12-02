@@ -168,10 +168,8 @@ export async function boot() {
   } catch {
     /* segue sem histórico de conexões */
   }
-  if (IS_EXTENSION) {
-    const bootWorkspace = currentWorkspace(store.getState());
-    void checkConnections(bootWorkspace?.providerIds ?? [], { silent: true }).catch(() => undefined);
-  }
+  // Não abrimos abas no boot: verificar conexões é ação do usuário e só abre
+  // abas quando ele pede (ou quando a missão começa, restrita aos participantes).
 
   store.subscribe((next, reason) => {
     const workspace = currentWorkspace(next);
@@ -1254,7 +1252,41 @@ async function preflightTabs(participants) {
   return ready;
 }
 
-async function startDebate(goalOverride) {  if (runtime.debateRunning) {
+/** Missão rápida: 3 provedores operacionais (não dispara em 13 contas de uma vez). */
+async function startQuickDebate() {
+  const workspace = currentWorkspace(store.getState());
+  const all = workspace.providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean);
+  if (all.length < 2) {
+    toast('Adicione ao menos 2 IAs ao workspace.', 'error');
+    return;
+  }
+  const known = all.filter((provider) => CONNECTION_STATES[runtime.connections[provider.id]?.state]?.operational);
+  const picks = (known.length >= 2 ? known : all).slice(0, 3);
+  await startDebate(undefined, picks.map((provider) => provider.id));
+}
+
+/** Teste real de um provedor: envia um prompt curto pela aba e mostra o que voltou. */
+async function testConnection(providerId) {
+  const provider = providerById(store.getState(), providerId);
+  if (!provider || !IS_EXTENSION) return;
+  toast(`Testando ${provider.name} na aba real…`);
+  setFrameStatus(providerId, 'testando envio…', 'info');
+  try {
+    const answer = await askTab(providerId, 'Responda apenas com a palavra: ok');
+    runtime.connections[providerId] = connectionRecord({ state: 'connected', detail: `teste ok: ${answer.slice(0, 60)}` }, Date.now(), 'live');
+    setFrameStatus(providerId, 'teste ok', 'ok');
+    toast(`${provider.name}: respondeu "${answer.slice(0, 80)}"`);
+  } catch (error) {
+    const classified = classifyProbe({ ok: false, reason: String(error?.message ?? error) }, provider, runtime.connections[providerId]?.state);
+    runtime.connections[providerId] = connectionRecord(classified, Date.now(), 'live');
+    setFrameStatus(providerId, connectionLabel(runtime.connections[providerId]), CONNECTION_STATES[classified.state]?.tone ?? '');
+    toast(`${provider.name}: ${classified.detail}`, 'error');
+  }
+  await persistConnections();
+  renderView();
+}
+
+async function startDebate(goalOverride, participantIds) {  if (runtime.debateRunning) {
     toast('Já existe um debate em andamento.', 'info');
     return;
   }
@@ -1268,9 +1300,12 @@ async function startDebate(goalOverride) {  if (runtime.debateRunning) {
   }
   const mode = document.getElementById('debate-mode')?.value || 'consensus';
   const useTabs = IS_EXTENSION;
-  const participants = useTabs
+  const requested = Array.isArray(participantIds) && participantIds.length
+    ? participantIds.map((id) => providerById(store.getState(), id)).filter(Boolean)
+    : null;
+  const participants = requested ?? (useTabs
     ? workspace.providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean)
-    : [...document.querySelectorAll('iframe[data-frame]')].map((frame) => providerById(store.getState(), frame.dataset.frame)).filter(Boolean);
+    : [...document.querySelectorAll('iframe[data-frame]')].map((frame) => providerById(store.getState(), frame.dataset.frame)).filter(Boolean));
   if (participants.length < 2) {
     toast(useTabs ? 'O debate precisa de ao menos 2 IAs no workspace.' : 'O debate precisa de ao menos 2 painéis embutidos.', 'error');
     return;
@@ -2014,6 +2049,14 @@ async function handleAction(action, element, event) {
         renderView();
         return;
       }
+
+      case 'start-quick-debate':
+        void startQuickDebate();
+        return;
+
+      case 'test-connection':
+        void testConnection(id);
+        return;
 
       case 'check-connections': {
         if (!IS_EXTENSION) {
