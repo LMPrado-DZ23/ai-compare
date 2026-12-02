@@ -14,6 +14,7 @@ import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEsti
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
+import { composeWithMemory, createMemoryEntry, upsertMemory } from './core/memory.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
 import {
@@ -913,7 +914,9 @@ async function startDebate(goalOverride) {
     return;
   }
   const workspace = currentWorkspace(store.getState());
-  const goal = (typeof goalOverride === 'string' && goalOverride.trim() ? goalOverride : workspace.draft).trim();
+  const baseGoal = (typeof goalOverride === 'string' && goalOverride.trim() ? goalOverride : workspace.draft).trim();
+  const memory = await getItem(memoryKey(workspace.id)).catch(() => []);
+  const goal = composeWithMemory(baseGoal, memory);
   if (!goal) {
     toast('Escreva o objetivo do debate no prompt.', 'error');
     return;
@@ -962,8 +965,23 @@ async function startDebate(goalOverride) {
   }
 }
 
-/** Anexa uma mensagem ao chat do debate, sem duplicar chave repetida. */
-function appendChatEntry(entry) {
+function memoryKey(workspaceId) {
+  return `project-memory-${workspaceId}`;
+}
+
+function renderMemory(entries) {
+  const list = document.getElementById('memory-list');
+  if (!list) return;
+  list.replaceChildren(
+    ...(Array.isArray(entries) ? entries : []).map((entry) => {
+      const item = document.createElement('li');
+      item.textContent = `${entry.kind}: ${entry.text}`;
+      return item;
+    }),
+  );
+}
+
+/** Anexa uma mensagem ao chat do debate, sem duplicar chave repetida. */function appendChatEntry(entry) {
   const chat = document.getElementById('debate-chat');
   if (!chat) return;
   const key = String(entry.key ?? '').replace(/"/g, '');
@@ -1293,6 +1311,23 @@ async function handleAction(action, element, event) {
       case 'open-library':
         navigate('library');
         return;
+
+      case 'add-memory': {
+        const text = document.getElementById('memory-text')?.value.trim() ?? '';
+        const kind = document.getElementById('memory-kind')?.value ?? 'requisito';
+        if (!text) {
+          toast('Escreva o item da memória.', 'error');
+          return;
+        }
+        const workspace = currentWorkspace(store.getState());
+        const existing = await getItem(memoryKey(workspace.id)).catch(() => []);
+        const next = upsertMemory(existing, createMemoryEntry({ kind, text }));
+        await setItem(memoryKey(workspace.id), next);
+        renderMemory(next);
+        document.getElementById('memory-text').value = '';
+        toast('Memória do projeto atualizada.');
+        return;
+      }
 
       case 'ask-orchestrator': {
         const text = document.getElementById('orchestrator-input')?.value.trim() ?? '';

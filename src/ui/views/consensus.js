@@ -54,7 +54,29 @@ function setupView(ctx) {
           body: 'A missão precisa de dois participantes ou mais. Configure os painéis no workspace primeiro.',
           action: html`<a class="btn btn-primary" href="${navHref('workspace')}" data-nav="workspace">${icon('arrow', 16)} Configurar workspace</a>`,
         })
-      : html`<section class="orchestrator-chat" aria-label="Conversa com o orquestrador">
+      : html`<section class="project-memory" aria-label="Memória do projeto">
+          <h2>Memória do projeto</h2>
+          <p class="field-hint">O orquestrador leva estes itens para todas as missões deste workspace.</p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="memory-kind">Tipo</label>
+              <select id="memory-kind" class="select">
+                <option value="requisito">Requisito</option>
+                <option value="decisao">Decisão</option>
+                <option value="preferencia">Preferência</option>
+                <option value="restricao">Restrição</option>
+                <option value="arquitetura">Arquitetura</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="memory-text">Item</label>
+              <textarea id="memory-text" rows="2" maxlength="2000" placeholder="Ex.: stack Node + Postgres; nunca usar fonte paga."></textarea>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost" data-action="add-memory">Adicionar à memória</button>
+          <ul id="memory-list" class="memory-list" aria-live="polite"></ul>
+        </section>
+        <section class="orchestrator-chat" aria-label="Conversa com o orquestrador">
           <label for="orchestrator-input"><strong>Fale só com o orquestrador</strong></label>
           <textarea id="orchestrator-input" rows="3" maxlength="12000"
             placeholder="Escreva o que você quer. O orquestrador consulta as IAs, faz crítica e réplica e devolve a melhor resposta com a trilha."></textarea>
