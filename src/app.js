@@ -14,6 +14,7 @@ import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEsti
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
 import { chatEntry, finalEntry, findRecord } from './core/transcript.js';
+import { addRequirement, applyRequirements } from './core/requirements.js';
 import { normalizeConfig, createTemplate, upsertTemplate, duplicateTemplate } from './core/team.js';
 import { composeWithMemory, createMemoryEntry, upsertMemory } from './core/memory.js';
 import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
@@ -79,6 +80,8 @@ const runtime = {
   runs: {},
   frameStatus: {},
   pendingAsks: new Map(),
+  /** @type {string[]} */
+  extraRequirements: [],
   /** @type {Array<{name: string, text: string, chars: number}>} */
   attachments: [],
   /** @type {ReturnType<typeof createKeyStore> | null} */
@@ -1014,6 +1017,7 @@ async function startDebate(goalOverride) {
   }));
   runtime.debateRunning = true;
   runtime.debate = null;
+  runtime.extraRequirements = [];
   const persist = (debate) => {
     if (!IS_EXTENSION) return;
     void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id })).catch(() => undefined);
@@ -1024,7 +1028,7 @@ async function startDebate(goalOverride) {
       goal,
       team,
       mode,
-      transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
+      transport: ({ agentId, prompt }) => askPanel(agentId, applyRequirements(prompt, runtime.extraRequirements)),
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING') persist(event.debate);
@@ -1244,7 +1248,7 @@ async function continueDebate(checkpoint) {
       synthesizerId: checkpoint.debate.synthesizerId,
       debate: checkpoint.debate,
       checkpoint,
-      transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
+      transport: ({ agentId, prompt }) => askPanel(agentId, applyRequirements(prompt, runtime.extraRequirements)),
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING' && IS_EXTENSION) {
@@ -1897,6 +1901,20 @@ async function handleAction(action, element, event) {
       case 'run-gateway-compare':
         await runGatewayCompare();
         return;
+
+      case 'add-requirement': {
+        const field = document.getElementById('debate-requirement');
+        try {
+          runtime.extraRequirements = addRequirement(runtime.extraRequirements, field?.value ?? '');
+        } catch (error) {
+          toast(error.message, 'error');
+          return;
+        }
+        if (field) field.value = '';
+        appendChatEntry({ key: `req-${Date.now()}`, who: 'Você', label: 'Requisito', body: runtime.extraRequirements.at(-1) });
+        toast('Requisito acrescentado aos próximos prompts.');
+        return;
+      }
 
       case 'cancel-run':
         runtime.abort?.abort();

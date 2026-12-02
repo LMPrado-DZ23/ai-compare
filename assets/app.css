@@ -3185,3 +3185,18 @@ body.has-expanded {
   padding: 20px;
   text-align: center;
 }
+
+.debate-requirement {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.debate-requirement textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.debate-requirement .btn {
+  justify-self: start;
+}

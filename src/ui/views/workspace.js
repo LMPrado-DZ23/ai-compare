@@ -149,6 +149,11 @@ export function renderWorkspace(ctx) {
         </div>
         <span id="debate-state" class="frame-status">—</span>
       </div>
+      <div class="debate-requirement">
+        <label class="sr-only" for="debate-requirement">Acrescentar requisito à missão</label>
+        <textarea id="debate-requirement" rows="2" maxlength="2000" placeholder="Acrescentar requisito (vale para os próximos prompts)"></textarea>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="add-requirement">Acrescentar requisito</button>
+      </div>
       <ol id="debate-chat" class="debate-chat" aria-live="polite"></ol>
       <ul id="debate-objections" class="debate-objections"></ul>
       <details class="debate-trail">
