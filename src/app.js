@@ -32,7 +32,7 @@ import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
 import { BASE, navHref } from './lib/paths.js';
 import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js';
 import { runDebate } from './core/orchestrator.js';
-import { createCheckpoint, parseCheckpoint } from './core/checkpoint.js';
+import { createCheckpoint, parseCheckpoint, conflicts, resolveConflict } from './core/checkpoint.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -941,6 +941,112 @@ function updateDebateUI(event) {
   }
 }
 
+/** Continua a missão a partir do checkpoint, pulando passos já respondidos. */
+async function continueDebate(checkpoint) {
+  if (runtime.debateRunning) return;
+  runtime.debateRunning = true;
+  runtime.debate = checkpoint.debate;
+  document.querySelector('.resume-banner')?.remove();
+  updateDebateUI({ type: 'resume', debate: checkpoint.debate });
+  try {
+    const result = await runDebate({
+      goal: checkpoint.debate.goal,
+      team: checkpoint.debate.team,
+      mode: checkpoint.debate.mode,
+      maxRounds: checkpoint.debate.maxRounds,
+      target: checkpoint.debate.target,
+      synthesizerId: checkpoint.debate.synthesizerId,
+      debate: checkpoint.debate,
+      checkpoint,
+      transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
+      onEvent: (event) => {
+        updateDebateUI(event);
+        if (event.debate && event.debate.status === 'RUNNING' && IS_EXTENSION) {
+          const next = createCheckpoint(event.debate, { workspaceId: checkpoint.workspaceId || undefined });
+          runtime.checkpoint = next;
+          void setItem('debate-checkpoint', next).catch(() => undefined);
+        }
+      },
+    });
+    runtime.debate = result;
+    updateDebateUI({ type: 'done', debate: result });
+    runtime.checkpoint = null;
+    void removeItem('debate-checkpoint').catch(() => undefined);
+    toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
+  } catch (error) {
+    toast(`Retomada: ${error.message}`, 'error');
+  } finally {
+    runtime.debateRunning = false;
+  }
+}
+
+/** Diálogo de conflito: capturar o que existe, reenviar ou pular. */
+function openConflictDialog(checkpoint) {
+  const items = conflicts(checkpoint);
+  if (!items.length) {
+    void continueDebate(checkpoint);
+    return;
+  }
+  const dialog = document.createElement('dialog');
+  dialog.className = 'conflict-dialog';
+  const title = document.createElement('h2');
+  title.textContent = 'Passos enviados sem resposta';
+  const intro = document.createElement('p');
+  intro.textContent = 'Escolha o que fazer em cada conflito. Nada é reenviado sem a sua decisão.';
+  const list = document.createElement('div');
+  list.className = 'conflict-list';
+  const names = new Map(providersOf(store.getState()).map((provider) => [provider.id, provider.name]));
+  for (const item of items) {
+    const row = document.createElement('section');
+    row.className = 'conflict-row';
+    const label = document.createElement('strong');
+    label.textContent = names.get(item.agent) ?? item.agent;
+    const area = document.createElement('textarea');
+    area.rows = 3;
+    area.placeholder = 'Cole a resposta que já existe (usada em Capturar)';
+    const actions = document.createElement('div');
+    actions.className = 'conflict-actions';
+    const decide = (decision) => {
+      try {
+        runtime.checkpoint = resolveConflict(runtime.checkpoint, item.agent, decision, area.value);
+        row.remove();
+        if (!conflicts(runtime.checkpoint).length) {
+          dialog.close();
+          dialog.remove();
+          void continueDebate(runtime.checkpoint);
+        }
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    };
+    for (const [decision, text] of [
+      ['capture', 'Capturar'],
+      ['resend', 'Reenviar'],
+      ['skip', 'Pular'],
+    ]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-quiet btn-sm';
+      button.textContent = text;
+      button.addEventListener('click', () => decide(decision));
+      actions.append(button);
+    }
+    row.append(label, area, actions);
+    list.append(row);
+  }
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'btn btn-ghost';
+  close.textContent = 'Fechar';
+  close.addEventListener('click', () => {
+    dialog.close();
+    dialog.remove();
+  });
+  dialog.append(title, intro, list, close);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function isTypingTarget(target) {
   return target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
@@ -1024,40 +1130,11 @@ async function handleAction(action, element, event) {
       case 'resume-checkpoint': {
         const checkpoint = runtime.checkpoint;
         if (!checkpoint || runtime.debateRunning) return;
-        runtime.debateRunning = true;
-        runtime.debate = checkpoint.debate;
-        document.querySelector('.resume-banner')?.remove();
-        updateDebateUI({ type: 'resume', debate: checkpoint.debate });
-        try {
-          const result = await runDebate({
-            goal: checkpoint.debate.goal,
-            team: checkpoint.debate.team,
-            mode: checkpoint.debate.mode,
-            maxRounds: checkpoint.debate.maxRounds,
-            target: checkpoint.debate.target,
-            synthesizerId: checkpoint.debate.synthesizerId,
-            debate: checkpoint.debate,
-            checkpoint,
-            transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
-            onEvent: (event) => {
-              updateDebateUI(event);
-              if (event.debate && event.debate.status === 'RUNNING' && IS_EXTENSION) {
-                const next = createCheckpoint(event.debate, { workspaceId: checkpoint.workspaceId || undefined });
-                runtime.checkpoint = next;
-                void setItem('debate-checkpoint', next).catch(() => undefined);
-              }
-            },
-          });
-          runtime.debate = result;
-          updateDebateUI({ type: 'done', debate: result });
-          runtime.checkpoint = null;
-          void removeItem('debate-checkpoint').catch(() => undefined);
-          toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
-        } catch (error) {
-          toast(`Retomada: ${error.message}`, 'error');
-        } finally {
-          runtime.debateRunning = false;
+        if (conflicts(checkpoint).length) {
+          openConflictDialog(checkpoint);
+          return;
         }
+        await continueDebate(checkpoint);
         return;
       }
 

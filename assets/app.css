@@ -2952,3 +2952,60 @@ body.has-expanded {
 .resume-banner span {
   flex: 1;
 }
+
+.conflict-dialog {
+  width: min(560px, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.conflict-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.conflict-dialog h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display, Georgia, serif);
+}
+
+.conflict-dialog p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.conflict-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.conflict-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.conflict-row textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.conflict-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

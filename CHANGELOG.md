@@ -4,6 +4,21 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.9.0] — 2026-12-02
+
+### Adicionado
+
+- **Diálogo de conflito na retomada**: quando há passo `sent` sem resposta, o
+  workspace lista cada participante com **Capturar** (colar a resposta existente),
+  **Reenviar** ou **Pular**; só depois de resolver todos a missão continua.
+- Nada é reenviado automaticamente; a decisão é sempre do usuário.
+- Fase 7 passa a ter UI completa para o núcleo que já existia.
+
+### Testes
+
+- 162 testes de unidade; E2E site 13/13; extensão 9/9; check verde.
+- E2E do diálogo (criar checkpoint com conflito e clicar) ainda `NOT_TESTED`.
+
 ## [4.8.0] — 2026-12-02
 
 ### Adicionado
