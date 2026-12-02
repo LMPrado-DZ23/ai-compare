@@ -3100,3 +3100,7 @@ body.has-expanded {
   font-size: 0.78rem;
   color: var(--muted);
 }
+
+[data-brand='lumo'] { --brand: #6d4aff; }
+[data-brand='braveleo'] { --brand: #fb542b; }
+[data-brand='ecogpt'] { --brand: #16a34a; }
