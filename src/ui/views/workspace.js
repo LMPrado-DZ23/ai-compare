@@ -5,6 +5,7 @@ import { navHref } from '../../lib/paths.js';
 import { answeredCount, providerById, workspaceCounts } from '../context.js';
 import { avatar, badge, emptyState, statTile } from '../components.js';
 import { IS_EXTENSION, iframeUrl } from '../../lib/platform.js';
+import { LIMITS } from '../../core/schema.js';
 
 const MAX_DRAFT = 20000;
 
@@ -39,7 +40,7 @@ export function renderWorkspace(ctx) {
     }
 
     <div class="stats">
-      ${statTile('Painéis ativos', String(counts.panels).padStart(2, '0'), 'de 12 possíveis')}
+      ${statTile('Painéis ativos', String(counts.panels).padStart(2, '0'), `de ${LIMITS.panels} participantes`)}
       ${statTile('Rodadas', String(counts.sessions).padStart(2, '0'), 'salvas neste workspace')}
       ${statTile('Respostas', String(counts.answers).padStart(2, '0'), 'registradas manualmente')}
     </div>
@@ -70,7 +71,7 @@ export function renderWorkspace(ctx) {
       <div class="panel-grid layout-${layout} ${providers.length <= 2 ? 'is-sparse' : ''}" data-layout="${layout}">
         ${providers.map((provider, index) => panelCard(ctx, provider, index))}
         ${
-          providers.length < 12
+          providers.length < LIMITS.panels
             ? html`<button type="button" class="panel panel-add" data-action="open-add-provider">
                 <span class="panel-add-icon">${icon('plus', 22)}</span>
                 <strong>Adicionar painel</strong>

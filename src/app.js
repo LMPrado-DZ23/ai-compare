@@ -1572,10 +1572,19 @@ function openCustomProviderModal() {
       initial: name[0].toUpperCase(),
       category: 'custom',
     };
-    store.update((state) => ({ ...state, customProviders: [...state.customProviders, entry].slice(-LIMITS.customProviders) }), 'custom-provider');
+    store.update((state) => ({ ...state, customProviders: [...state.customProviders, entry] }), 'custom-provider');
     dialog.close();
     renderView();
-    toast('Provedor adicionado ao diretório.');
+    toast('Provedor adicionado ao diretório como não testado.');
+    if (IS_EXTENSION && typeof chrome !== 'undefined' && chrome.runtime?.id) {
+      chrome.runtime
+        .sendMessage({ type: 'DZ23_ALLOW_ORIGIN', origin: url.origin })
+        .then((result) => {
+          if (result?.ok) toast('Permissão de host concedida para o novo provedor.');
+          else toast('Sem permissão de host: o provedor fica disponível para abrir em aba.', 'info');
+        })
+        .catch(() => undefined);
+    }
   });
 }
 

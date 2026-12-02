@@ -3,6 +3,7 @@ import { icon } from '../../lib/icons.js';
 import { formatDateTime, number, relativeTime, truncate } from '../../lib/format.js';
 import { allSessions, answeredCount, matchesSearch, providersOf } from '../context.js';
 import { avatar, badge } from '../components.js';
+import { compatibilityFor } from '../../data/compatibility.js';
 import { CATEGORIES, PROVIDERS } from '../../data/providers.js';
 import { PROMPT_PACKS, TEMPLATES } from '../../data/templates.js';
 
@@ -113,6 +114,14 @@ export function renderDirectory(ctx) {
     <div class="directory-grid" id="directory-grid">
       ${visible.map((provider) => {
         const added = workspace.providerIds.includes(provider.id);
+        const compat = compatibilityFor(provider.id);
+        const iframeLabel =
+          compat?.iframe === 'verified'
+            ? 'iframe testado'
+            : compat?.iframe === 'unavailable'
+              ? 'só em aba'
+              : 'iframe não testado';
+        const iframeTone = compat?.iframe === 'verified' ? 'ok' : compat?.iframe === 'unavailable' ? 'neutral' : 'info';
         return html`<article class="directory-card" data-search="${`${provider.name} ${provider.company}`.toLowerCase()}">
           <header class="directory-head">
             ${avatar(provider)}
@@ -124,6 +133,8 @@ export function renderDirectory(ctx) {
           </header>
           <footer class="directory-foot">
             ${badge(categoryName(provider.category), 'neutral')}
+            ${badge(iframeLabel, iframeTone)}
+            ${badge(compat?.modality ?? 'web', 'neutral')}
             <button type="button" class="btn btn-quiet btn-sm" data-action="toggle-provider" data-id="${provider.id}">
               ${icon(added ? 'check' : 'plus', 15)} ${added ? 'No workspace' : 'Adicionar'}
             </button>

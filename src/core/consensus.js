@@ -64,7 +64,10 @@ export const CONSENSUS_LIMITS = Object.freeze({
   goal: 12000,
   answer: 30000,
   teamMin: 2,
-  teamMax: 8,
+  teamMax: 24,
+  concurrencyMin: 1,
+  concurrencyMax: 12,
+  concurrencyDefault: 4,
   roundsMin: 1,
   roundsMax: 10,
   targetMin: 60,
@@ -97,6 +100,7 @@ export function createMission(goal, team, options = {}) {
   const maxRounds = options.maxRounds ?? 5;
   const target = options.target ?? 90;
   const mode = options.mode ?? 'consensus';
+  const concurrency = options.concurrency ?? CONSENSUS_LIMITS.concurrencyDefault;
   const idFactory = options.idFactory ?? (() => globalThis.crypto.randomUUID());
   const now = options.now ?? Date.now();
 
@@ -120,6 +124,13 @@ export function createMission(goal, team, options = {}) {
     fail(`Meta deve ser inteiro entre ${CONSENSUS_LIMITS.targetMin} e ${CONSENSUS_LIMITS.targetMax}.`);
   }
   if (!MODES.includes(mode)) fail('Estratégia inválida.');
+  if (
+    !Number.isInteger(concurrency) ||
+    concurrency < CONSENSUS_LIMITS.concurrencyMin ||
+    concurrency > CONSENSUS_LIMITS.concurrencyMax
+  ) {
+    fail(`Concorrência deve ser inteiro entre ${CONSENSUS_LIMITS.concurrencyMin} e ${CONSENSUS_LIMITS.concurrencyMax}.`);
+  }
 
   return {
     id: idFactory(),
@@ -128,6 +139,7 @@ export function createMission(goal, team, options = {}) {
     maxRounds,
     target,
     mode,
+    concurrency,
     round: 1,
     stage: 'proposal',
     status: 'RUNNING',
