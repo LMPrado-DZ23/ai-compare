@@ -26,6 +26,14 @@ test('upsert substitui pelo id e limita o total', () => {
   assert.equal(many.at(-1).id, `id${MEMORY_LIMITS.entries + 4}`);
 });
 
+test('composicao respeita o teto do objetivo de 12000', () => {
+  const base = 'x'.repeat(11_900);
+  const composed = composeWithMemory(base, [createMemoryEntry({ kind: 'requisito', text: 'y'.repeat(4000), at: 1, id: 'r' })]);
+  assert.ok(composed.length <= 12_000, `excedeu: ${composed.length}`);
+  assert.ok(composed.includes('OBJETIVO ATUAL:'));
+  assert.ok(composed.includes(base));
+});
+
 test('bloco de memoria trunca e composicao preserva o objetivo', () => {
   assert.equal(memoryBlock([]), '');
   const entries = [createMemoryEntry({ kind: 'preferencia', text: 'pt-BR', at: 1, id: 'p1' })];

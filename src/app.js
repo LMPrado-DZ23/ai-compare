@@ -416,6 +416,7 @@ function renderView() {
 
   const view = ROUTES.includes(state.activeView) ? state.activeView : 'workspace';
   setHtml(document.getElementById('main'), roots[view](ctx));
+  if (view === 'consensus') void hydrateMemory();
 
   if (IS_EXTENSION) {
     if (runtime.layoutWorkspace !== workspace.id) {
@@ -963,6 +964,14 @@ async function startDebate(goalOverride) {
   } finally {
     runtime.debateRunning = false;
   }
+}
+
+async function hydrateMemory() {
+  const list = document.getElementById('memory-list');
+  if (!list) return;
+  const workspace = currentWorkspace(store.getState());
+  const entries = await getItem(memoryKey(workspace.id)).catch(() => []);
+  renderMemory(entries);
 }
 
 function memoryKey(workspaceId) {

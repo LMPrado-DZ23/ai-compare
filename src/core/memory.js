@@ -34,8 +34,11 @@ export function memoryBlock(entries, maxChars = MEMORY_LIMITS.contextChars) {
   return `${block.slice(0, Math.max(0, maxChars - marker.length))}${marker}`;
 }
 
-export function composeWithMemory(goal, entries, maxChars = MEMORY_LIMITS.contextChars) {
+export const GOAL_MAX = 12_000;
+
+export function composeWithMemory(goal, entries, maxChars = MEMORY_LIMITS.contextChars, goalMax = GOAL_MAX) {
   const base = String(goal ?? '').trim();
-  const block = memoryBlock(entries, maxChars);
+  const room = Math.max(0, goalMax - base.length - '\n\nOBJETIVO ATUAL:\n'.length);
+  const block = memoryBlock(entries, Math.min(maxChars, room));
   return block ? `${block}\n\nOBJETIVO ATUAL:\n${base}` : base;
 }
