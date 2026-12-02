@@ -52,7 +52,7 @@ O servidor local já expõe `/api/gateway` e `/api/health` com o mesmo código d
 ```bash
 npm run lint        # CSP, catálogo, URLs, segredos, manifest, extensão
 npm run typecheck   # TypeScript strict da camada de extensão (tsc)
-npm test            # 218 testes de unidade (node:test)
+npm test            # 219 testes de unidade (node:test)
 npm run test:e2e    # 14 cenários reais do site em Chromium
 npm run test:e2e:extension  # 10 cenários com a extensão carregada de verdade
 npm run build       # gera dist/ e dist-extension/
@@ -60,7 +60,7 @@ npm run build       # gera dist/ e dist-extension/
 
 O que a suíte cobre de fato:
 
-- **Unidade (218):** estado/limites, importação v1 → v2, URLs inseguras, Consensus,
+- **Unidade (219):** estado/limites, importação v1 → v2, URLs inseguras, Consensus,
   gateway, escape de HTML, vistas, Vercel, Cloudflare/Netlify, **protocolo
   DZ23_ASK/STATUS/ANSWER**, **schema zod da config remota (válido, inválido,
   fallback, cache)**, adaptadores e manifesto/DNR/CSP da extensão.
