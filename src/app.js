@@ -12,6 +12,7 @@ import {
 } from './core/schema.js';
 import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
+import { averageLatency } from './core/latency.js';
 import {
   ROLES,
   advance as advanceMission,
@@ -920,10 +921,7 @@ function updateDebateUI(event) {
   const trail = document.getElementById('debate-synthesis');
   const status = event?.status ?? debate.status ?? 'RUNNING';
   if (summary) {
-    const latencies = (debate.records ?? [])
-      .map((item) => (Number.isFinite(item.elapsedMs) ? item.elapsedMs : item.latencyMs))
-      .filter((value) => Number.isFinite(value));
-    const average = latencies.length ? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length) : null;
+    const average = averageLatency(debate.records);
     summary.textContent = `Modo ${debate.mode ?? 'consensus'} · rodada ${debate.round ?? 1} · etapa ${debate.stage ?? 'proposal'}${
       debate.agreement != null ? ` · aprovação ${debate.agreement}%` : ''
     }${average != null ? ` · ${average} ms/resposta` : ''}`;
