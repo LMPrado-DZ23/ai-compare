@@ -4,6 +4,29 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.19.0] — 2026-12-02
+
+### Adicionado
+
+- **UI de chaves em Ajustes**: senha local, desbloquear/bloquear, escolher
+  provedor, salvar chave e **apagar todas** (com confirmação). Cifra AES-GCM +
+  PBKDF2 310k via `keys.js`; `chrome.storage.local` na extensão, memória no site.
+- Camada `keys-store` (save/unlock/lock/list/wipe/add/hasVault) e
+  `chromeAdapter`, com **10 testes**.
+
+### Corrigido
+
+- **Perda de dados**: salvar com senha errada não sobrescreve mais o cofre
+  (guarda em `add`, com teste de regressão que falha se removida).
+- `hasVault` valida o cofre com `parseVault` e **falha fechada** em erro de
+  storage; cofre ilegível/legado não vira impasse (save recria, wipe remove).
+- Sessão preservada: `unlock`/`wipe` com senha errada não derrubam mais o cofre
+  aberto; estado só é registrado após sucesso.
+
+### Testes
+
+- **204 testes**; E2E site 13/13; extensão 9/9.
+- E2E do cofre na extensão: ainda `NOT_TESTED` (ver `docs/PENDENCIAS.md`).
 ## [4.18.1] — 2026-12-02
 
 ### Corrigido

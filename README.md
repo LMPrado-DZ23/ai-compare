@@ -52,7 +52,7 @@ O servidor local já expõe `/api/gateway` e `/api/health` com o mesmo código d
 ```bash
 npm run lint        # CSP, catálogo, URLs, segredos, manifest, extensão
 npm run typecheck   # TypeScript strict da camada de extensão (tsc)
-npm test            # 120 testes de unidade (node:test)
+npm test            # 204 testes de unidade (node:test)
 npm run test:e2e    # 13 cenários reais do site em Chromium
 npm run test:e2e:extension  # 6 cenários com a extensão carregada de verdade
 npm run build       # gera dist/ e dist-extension/
