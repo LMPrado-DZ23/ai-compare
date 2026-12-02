@@ -27,7 +27,7 @@ Data: 2026-12-02 · versão 4.19.2
 - **E2E site (14):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso legado completo, exportação/importação, XSS,
   mobile, persistência, modo assistido sem token.
-- **E2E extensão (9):** Workspace com 3 provedores reais em iframe, layouts 1–9
+- **E2E extensão (10):** Workspace com 3 provedores reais em iframe, layouts 1–9
   e screenshots em 1366/1920/2560, expandir com Esc, origem forjada ignorada,
   `compare.html` com q/sites/lote, **ataque externo**, regressão do site,
   headers anti-enquadramento preservados no topo, popup salvando rascunho.
