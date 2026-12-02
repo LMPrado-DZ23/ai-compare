@@ -58,6 +58,20 @@ test('Anthropic usa x-api-key e content[].text', async () => {
   assert.equal(captured.init.headers['anthropic-version'], '2023-06-01');
 });
 
+test('Gemini usa x-goog-api-key, modelo no caminho e candidates[].content.parts[]', async () => {
+  let captured;
+  const fetchImpl = async (url, init) => {
+    captured = { url, init };
+    return jsonResponse({ candidates: [{ content: { parts: [{ text: 'gemini ok' }] } }] });
+  };
+  const result = await callProvider({ providerId: 'gemini', prompt: 'oi', key: 'g-key', model: 'gemini-2.0-flash', fetchImpl });
+  assert.equal(result.text, 'gemini ok');
+  assert.equal(captured.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent');
+  assert.equal(captured.init.headers['x-goog-api-key'], 'g-key');
+  assert.ok(!captured.url.includes('g-key'), 'chave nunca vai na URL');
+  assert.deepEqual(JSON.parse(captured.init.body), { contents: [{ parts: [{ text: 'oi' }] }] });
+});
+
 test('erros: chave ausente, HTTP, vazio e timeout', async () => {
   await assert.rejects(() => callProvider({ providerId: 'openrouter', prompt: 'x' }), /Chave ausente/);
   await assert.rejects(

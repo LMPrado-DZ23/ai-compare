@@ -29,6 +29,13 @@ export const API_PROVIDERS = Object.freeze({
     auth: 'x-api-key',
     defaultModel: 'claude-3-5-sonnet-latest',
   },
+  gemini: {
+    kind: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    path: '',
+    auth: 'x-goog-api-key',
+    defaultModel: 'gemini-2.0-flash',
+  },
 });
 
 function fail(message, code, cause) {
@@ -41,6 +48,10 @@ function fail(message, code, cause) {
 function extractText(kind, json) {
   if (kind === 'ollama') return json?.message?.content;
   if (kind === 'anthropic') return Array.isArray(json?.content) ? json.content.map((part) => part?.text ?? '').join('') : undefined;
+  if (kind === 'gemini') {
+    const parts = json?.candidates?.[0]?.content?.parts;
+    return Array.isArray(parts) ? parts.map((part) => part?.text ?? '').join('') : undefined;
+  }
   return json?.choices?.[0]?.message?.content;
 }
 
@@ -57,8 +68,13 @@ export async function callProvider(options) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers = { 'content-type': 'application/json' };
   let body;
+  let url = `${spec.baseUrl}${spec.path}`;
   if (spec.kind === 'ollama') {
     body = { model: model ?? spec.defaultModel, stream: false, messages: [{ role: 'user', content: prompt }] };
+  } else if (spec.kind === 'gemini') {
+    headers['x-goog-api-key'] = key;
+    url = `${spec.baseUrl}/models/${encodeURIComponent(model ?? spec.defaultModel)}:generateContent`;
+    body = { contents: [{ parts: [{ text: prompt }] }] };
   } else if (spec.kind === 'anthropic') {
     headers['x-api-key'] = key;
     headers['anthropic-version'] = '2023-06-01';
@@ -69,7 +85,7 @@ export async function callProvider(options) {
   }
 
   try {
-    const response = await fetchImpl(`${spec.baseUrl}${spec.path}`, {
+    const response = await fetchImpl(url, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
