@@ -20,7 +20,7 @@ semântico.
 
 ### Números
 
-- 167 testes de unidade; E2E site 13/13; extensão 9/9; CI/Vercel/Pages verdes.
+- 166 testes de unidade; E2E site 13/13; extensão 9/9; CI/Vercel/Pages verdes.
 
 ## [4.10.0] — 2026-12-02
 
@@ -36,7 +36,7 @@ semântico.
 
 ### Testes
 
-- 167 testes de unidade; E2E site 13/13; extensão 9/9.
+- 166 testes de unidade; E2E site 13/13; extensão 9/9.
 - Importação via seletor de arquivo no navegador: `NOT_TESTED` (unitário cobre).
 ## [4.9.0] — 2026-12-02
 
