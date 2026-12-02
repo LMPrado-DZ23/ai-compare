@@ -3215,8 +3215,14 @@ body.has-expanded {
 
 .debate-substitute {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 8px;
   margin-bottom: 12px;
   align-items: center;
+}
+
+@media (max-width: 520px) {
+  .debate-substitute {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
