@@ -4,6 +4,42 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.3.0] — 2026-12-02
+
+### Adicionado
+
+- **Motor de debate (Fase 6)**: `src/core/debate.js` com
+  PROPOSAL → CRITIQUE → REBUTTAL → SYNTHESIS → VOTE, crítica com notas por
+  critério + objeções validadas, réplica com concessão/defesa, síntese separada,
+  voto sem o autor da síntese, DEADLOCK por objeção bloqueante repetida e placar
+  ponderado.
+- **10 modos**: consenso, melhor, fusão, debate adversarial, advogado do diabo,
+  auditoria técnica, brainstorming (sem voto, com ranking), especialistas,
+  competição (elimina o pior) e super consensus (100%).
+- **Zero Cost Lock (Fase 5.4)**: `src/core/budget.js` com classificação
+  FREE_VERIFIED/PAID/UNKNOWN, validade de 30 dias, bloqueio de UNKNOWN/vencido,
+  autorização de pago com teto, reserva concorrente e commit do consumo real.
+- **Protocolo Mestre** em `docs/protocolo-dz23.md` e matriz em `docs/fase-6.md`.
+
+### Notas
+
+- O motor é puro e testado; a ligação com a UI dos painéis e a captura real de
+  respostas ficam para o próximo ciclo (`NOT_TESTED`).
+
+## [4.2.0] — 2026-12-02
+
+### Adicionado
+
+- **Catálogo preservado e classificado**: 30 plataformas (28 exigidas + Z.ai e
+  Genspark), 25 perfis de especialista, sem teto fixo de provedores cadastrados.
+- Classificação individual por plataforma em `src/data/compatibility.js` e
+  `docs/catalogo.md`; `verified` só ChatGPT, Claude e DeepSeek; `apiVerified`
+  falso em 100%.
+- Provedor personalizado pela interface, com pedido de host em runtime na
+  extensão e status `not-tested`.
+- Workspace com 24 participantes (recorte visual de 9) e orquestrador com até 24
+  e `concurrency` 1–12.
+
 ## [4.1.0] — 2026-12-02
 
 ### Adicionado
