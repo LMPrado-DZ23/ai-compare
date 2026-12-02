@@ -400,6 +400,26 @@ try {
     assert.equal(await page.inputValue('#prompt-main'), 'prompt que precisa sobreviver');
     await context.close();
   });
+
+  await scenario('catalogo: selos e acoes ficam dentro do card', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="directory"]');
+    await page.waitForSelector('.directory-card');
+    const outside = await page.evaluate(() => {
+      let count = 0;
+      for (const card of document.querySelectorAll('.directory-card')) {
+        const box = card.getBoundingClientRect();
+        for (const el of card.querySelectorAll('.directory-foot > *')) {
+          const rect = el.getBoundingClientRect();
+          if (rect.right > box.right + 0.5 || rect.left < box.left - 0.5) count += 1;
+        }
+      }
+      return count;
+    });
+    assert.equal(outside, 0, 'conteudo do card vazando para fora');
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });

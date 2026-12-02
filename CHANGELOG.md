@@ -22,6 +22,9 @@ semântico.
   storage; cofre ilegível/legado não vira impasse (save recria, wipe remove).
 - Sessão preservada: `unlock`/`wipe` com senha errada não derrubam mais o cofre
   aberto; estado só é registrado após sucesso.
+- **Diretório**: selos e botão “Adicionar” não vazam mais para fora do card
+  (`min-width: 0` + `flex-wrap` no rodapé); E2E novo mede 0 elementos fora do
+  card em 30 cards.
 
 ### Testes
 
