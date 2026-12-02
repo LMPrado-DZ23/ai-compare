@@ -26,7 +26,7 @@ test('compõe objetivo com anexos nomeados, sem alterar o texto original', () =>
 
 test('truncamento respeita o teto exato, inclusive o aviso', () => {
   const composed = composeGoal('oi', [createAttachment('a.txt', 'x'.repeat(1000))], 120);
-  assert.ok(composed.length <= 120, `excedeu: ${composed.length}`);
+  assert.equal(composed.length, 120, `esperado teto exato, veio ${composed.length}`);
   assert.ok(composed.endsWith('[... anexos truncados]'));
   const tiny = composeGoal('oi', [createAttachment('a.txt', 'y'.repeat(50))], 5);
   assert.equal(tiny.length, 5);
