@@ -5,21 +5,25 @@ import { rename, rm } from 'node:fs/promises';
  * Ordem: rm → rename para um lado e rm de novo → desiste com aviso (best-effort).
  * Só engole EPERM/EBUSY; qualquer outro erro continua sendo lançado.
  */
-export async function removeDir(path) {
+export async function removeDir(path, { rmFn = rm, renameFn = rename, warn = console.warn } = {}) {
   try {
-    await rm(path, { recursive: true, force: true });
+    await rmFn(path, { recursive: true, force: true });
     return true;
   } catch (error) {
     if (error?.code !== 'EPERM' && error?.code !== 'EBUSY') throw error;
   }
   const aside = `${path}.old-${Date.now()}`;
   try {
-    await rename(path, aside);
+    await renameFn(path, aside);
   } catch (error) {
     if (error?.code !== 'EPERM' && error?.code !== 'EBUSY') throw error;
-    console.warn(`[build] não foi possível limpar ${path} (${error.code}); seguindo sobre o diretório existente.`);
+    warn(`[build] não foi possível limpar ${path} (${error.code}); seguindo sobre o diretório existente.`);
     return false;
   }
-  await rm(aside, { recursive: true, force: true }).catch(() => undefined);
+  try {
+    await rmFn(aside, { recursive: true, force: true });
+  } catch (error) {
+    if (error?.code !== 'EPERM' && error?.code !== 'EBUSY') throw error;
+  }
   return true;
 }
