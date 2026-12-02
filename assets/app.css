@@ -3135,3 +3135,53 @@ body.has-expanded {
   font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
+
+.pix-support {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  max-width: 100%;
+}
+
+.pix-support-head strong { display: block; font-size: 0.85rem; }
+.pix-support-head span { display: block; color: var(--muted); font-size: 0.74rem; line-height: 1.35; }
+
+.pix-qr-btn {
+  justify-self: start;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: zoom-in;
+}
+
+.pix-qr { display: block; width: 132px; height: 132px; max-width: 100%; background: #fff; }
+
+.pix-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.pix-note { margin: 0; color: var(--muted); font-size: 0.72rem; line-height: 1.35; }
+
+.pix-meta { margin: 0; font-size: 0.72rem; color: var(--muted); }
+.pix-meta dt { font-weight: 600; }
+.pix-meta dd { margin: 0 0 4px; }
+
+.pix-dialog {
+  border: none;
+  border-radius: 16px;
+  padding: 0;
+  max-width: min(420px, 92vw);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pix-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+
+.pix-dialog-body {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 20px;
+  text-align: center;
+}

@@ -476,6 +476,21 @@ try {
     await context.close();
   });
 
+  await scenario('pix: secao no menu, QR carregado e copiar', async () => {
+    const { context, page, errors } = await newPage();
+    await page.waitForSelector('.pix-support');
+    assert.match(await page.locator('.pix-support').innerText(), /Apoie o DZ23/);
+    const loaded = await page.locator('.pix-support .pix-qr').evaluate((img) => img.complete && img.naturalWidth > 0);
+    assert.ok(loaded, 'QR Pix nao carregou');
+    await page.click('[data-action="open-pix"]');
+    await page.waitForSelector('#pix-dialog[open]');
+    await page.click('#pix-dialog [data-action="close-pix"]');
+    await page.click('[data-action="copy-pix"]');
+    await page.waitForFunction(() => document.body.innerText.includes('Pix copiado'));
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });

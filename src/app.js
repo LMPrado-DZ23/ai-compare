@@ -34,6 +34,7 @@ import { debounce, delegate, html, scrollTop, setHtml } from './lib/dom.js';
 import { icon } from './lib/icons.js';
 import { formatDateTime } from './lib/format.js';
 import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
+import { PIX } from './data/pix.js';
 import { BASE, navHref } from './lib/paths.js';
 import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js';
 import { runDebate } from './core/orchestrator.js';
@@ -463,7 +464,35 @@ function renderRail(state) {
           <span class="space-count">${workspace.providerIds.length}</span>
         </button>`,
       )}
-    </div>`,
+    </div>
+    <section class="pix-support" aria-label="Apoie o DZ23">
+      <div class="pix-support-head">
+        <strong>${PIX.title}</strong>
+        <span>${PIX.description}</span>
+      </div>
+      <button type="button" class="pix-qr-btn" data-action="open-pix" aria-label="Ampliar QR Code do Pix">
+        <img class="pix-qr" src="${PIX.qr}" alt="QR Code Pix para ${PIX.beneficiary}" width="132" height="132" loading="lazy" />
+      </button>
+      <div class="pix-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-action="copy-pix">Copiar Pix</button>
+        <a class="btn btn-quiet btn-sm" href="${PIX.qr}" download="dz23-pix.jpg">Salvar QR</a>
+      </div>
+      <p class="pix-note">${PIX.notice}</p>
+      <dl class="pix-meta"><dt>Beneficiário</dt><dd>${PIX.beneficiary}</dd></dl>
+    </section>
+    <dialog id="pix-dialog" class="pix-dialog" aria-label="QR Code Pix ampliado">
+      <div class="pix-dialog-body">
+        <h2>${PIX.title}</h2>
+        <img src="${PIX.qr}" alt="QR Code Pix ampliado para ${PIX.beneficiary}" width="320" height="320" />
+        <p>${PIX.description}</p>
+        <p class="pix-note">${PIX.notice}</p>
+        <div class="pix-actions">
+          <button type="button" class="btn btn-primary" data-action="copy-pix">Copiar Pix</button>
+          <a class="btn btn-ghost" href="${PIX.qr}" download="dz23-pix.jpg">Salvar QR</a>
+          <button type="button" class="btn btn-quiet" data-action="close-pix">Fechar</button>
+        </div>
+      </div>
+    </dialog>`,
   );
 }
 
@@ -1361,6 +1390,24 @@ async function handleAction(action, element, event) {
         navigate('workspace');
         await new Promise((resolve) => setTimeout(resolve, 500));
         await startDebate(prepared.goal);
+        return;
+      }
+
+      case 'copy-pix':
+        await copyText(PIX.code);
+        toast('Pix copiado. A contribuição é voluntária.');
+        return;
+
+      case 'open-pix': {
+        const dialog = document.getElementById('pix-dialog');
+        if (dialog instanceof HTMLDialogElement) dialog.showModal();
+        else toast('QR Code indisponível neste navegador.', 'error');
+        return;
+      }
+
+      case 'close-pix': {
+        const dialog = document.getElementById('pix-dialog');
+        if (dialog instanceof HTMLDialogElement) dialog.close();
         return;
       }
 
