@@ -45,7 +45,10 @@
     "https://www.dola.com/*",
     "https://duck.ai/*",
     "https://deepai.org/*",
-    "https://aistudio.xiaomimimo.com/*"
+    "https://aistudio.xiaomimimo.com/*",
+    "https://lumo.proton.me/*",
+    "https://brave.com/*",
+    "https://ecogpt.com/*"
   ],
   "optional_host_permissions": [
     "https://openrouter.ai/*",
@@ -107,7 +110,10 @@
         "https://www.dola.com/*",
         "https://duck.ai/*",
         "https://deepai.org/*",
-        "https://aistudio.xiaomimimo.com/*"
+        "https://aistudio.xiaomimimo.com/*",
+        "https://lumo.proton.me/*",
+        "https://brave.com/*",
+        "https://ecogpt.com/*"
       ],
       "js": [
         "content.js"

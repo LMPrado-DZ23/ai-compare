@@ -507,6 +507,25 @@ function bindEvents() {
     renderView();
   });
 
+  delegate(document.body, 'click', '[data-directory-filter]', (event, element) => {
+    const filter = element.dataset.directoryFilter;
+    for (const button of document.querySelectorAll('[data-directory-filter]')) {
+      const on = button === element;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+    for (const card of document.querySelectorAll('.directory-card')) {
+      const auth = card.dataset.auth;
+      let visible = true;
+      if (filter === 'no-login') visible = ['no-login', 'guest', 'local'].includes(auth ?? '');
+      else if (filter === 'free') visible = card.dataset.free === '1';
+      else if (filter === 'connected') visible = card.dataset.connected === '1';
+      else if (filter === 'api') visible = card.dataset.category === 'code';
+      else if (filter === 'local') visible = auth === 'local';
+      card.hidden = !visible;
+    }
+  });
+
   delegate(document.body, 'change', '#orchestrator-files', async (event, element) => {
     const files = [...(element.files ?? [])].slice(0, ATTACHMENT_LIMITS.files);
     const accepted = [];

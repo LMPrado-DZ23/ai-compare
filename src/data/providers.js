@@ -333,6 +333,33 @@ const BASE_PROVIDERS = [
     initial: 'M',
     category: 'chat',
   },
+  {
+    id: 'lumo',
+    name: 'Lumo',
+    company: 'Proton',
+    url: 'https://lumo.proton.me/',
+    color: '#6d4aff',
+    initial: 'L',
+    category: 'chat',
+  },
+  {
+    id: 'braveleo',
+    name: 'Brave Leo',
+    company: 'Brave',
+    url: 'https://brave.com/leo/',
+    color: '#fb542b',
+    initial: 'B',
+    category: 'chat',
+  },
+  {
+    id: 'ecogpt',
+    name: 'EcoGPT',
+    company: 'EcoGPT',
+    url: 'https://ecogpt.com/',
+    color: '#16a34a',
+    initial: 'E',
+    category: 'chat',
+  },
 ];
 
 /**
@@ -385,6 +412,9 @@ const PROVIDER_FLAGS = {
   duckai: { supportIframe: false, blockedReason: 'consentimento/cookies bloqueiam iframe' },
   deepai: { supportIframe: false, blockedReason: 'enquadramento não testado; use atalho' },
   mimo: { supportIframe: false, blockedReason: 'enquadramento não testado; use atalho' },
+  lumo: { supportIframe: false, blockedReason: 'enquadramento não testado; use atalho' },
+  braveleo: { supportIframe: false, blockedReason: 'recurso do navegador Brave, não é site de chat' },
+  ecogpt: { supportIframe: false, blockedReason: 'enquadramento não testado; use atalho' },
 };
 
 const DEFAULTS = { supportIframe: true, supportUrlQuery: false, enabled: true, hidden: false };

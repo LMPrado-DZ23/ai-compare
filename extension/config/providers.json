@@ -425,6 +425,45 @@
       "blockedReason": "enquadramento não testado; use atalho",
       "enabled": true,
       "hidden": false
+    },
+    {
+      "id": "lumo",
+      "name": "Lumo",
+      "company": "Proton",
+      "url": "https://lumo.proton.me/",
+      "initial": "L",
+      "category": "chat",
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "enquadramento não testado; use atalho",
+      "enabled": true,
+      "hidden": false
+    },
+    {
+      "id": "braveleo",
+      "name": "Brave Leo",
+      "company": "Brave",
+      "url": "https://brave.com/leo/",
+      "initial": "B",
+      "category": "chat",
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "recurso do navegador Brave, não é site de chat",
+      "enabled": true,
+      "hidden": false
+    },
+    {
+      "id": "ecogpt",
+      "name": "EcoGPT",
+      "company": "EcoGPT",
+      "url": "https://ecogpt.com/",
+      "initial": "E",
+      "category": "chat",
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "enquadramento não testado; use atalho",
+      "enabled": true,
+      "hidden": false
     }
   ]
 }

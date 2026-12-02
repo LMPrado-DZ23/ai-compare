@@ -435,6 +435,19 @@ try {
     await context.close();
   });
 
+  await scenario('diretorio: filtro sem login funciona', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="directory"]');
+    await page.waitForSelector('[data-directory-filter="no-login"]');
+    await page.click('[data-directory-filter="no-login"]');
+    const visible = await page.locator('.directory-card:not([hidden])').evaluateAll((nodes) => nodes.map((node) => node.dataset.auth));
+    assert.ok(visible.length > 0, 'filtro sem login nao pode zerar');
+    assert.ok(visible.every((auth) => ['no-login', 'guest', 'local'].includes(auth)), `auth inesperada: ${visible.join(',')}`);
+    await page.click('[data-directory-filter="all"]');
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });

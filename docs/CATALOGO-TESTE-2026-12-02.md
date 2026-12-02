@@ -1,6 +1,6 @@
 # Catálogo testado no navegador — 2026-12-02
 
-Teste real em Chromium (headless) de **todos os 34 provedores** do diretório.
+Teste real em Chromium (headless) de **todos os 37 provedores** do diretório.
 Cada linha: carregou? tem campo? pede login? bloqueia bot? A classificação é conservadora.
 
 | Provedor | HTTP | Campo | Login | Anti-bot | Classificação | O que significa |

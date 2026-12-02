@@ -4,6 +4,7 @@ import { formatDateTime, number, relativeTime, truncate } from '../../lib/format
 import { allSessions, answeredCount, matchesSearch, providersOf } from '../context.js';
 import { avatar, badge } from '../components.js';
 import { compatibilityFor } from '../../data/compatibility.js';
+import { authFor, isFreeTier } from '../../data/auth.js';
 import { CATEGORIES, PROVIDERS } from '../../data/providers.js';
 import { PROMPT_PACKS, TEMPLATES } from '../../data/templates.js';
 
@@ -113,6 +114,15 @@ export function renderDirectory(ctx) {
       </div>
     </div>
 
+    <div class="chips directory-filters" role="group" aria-label="Filtrar por acesso">
+      <button type="button" class="chip is-on" data-directory-filter="all" aria-pressed="true">Todas as IAs</button>
+      <button type="button" class="chip" data-directory-filter="no-login" aria-pressed="false">Sem login</button>
+      <button type="button" class="chip" data-directory-filter="free" aria-pressed="false">Gratuitas</button>
+      <button type="button" class="chip" data-directory-filter="connected" aria-pressed="false">Minhas IAs</button>
+      <button type="button" class="chip" data-directory-filter="api" aria-pressed="false">Por API</button>
+      <button type="button" class="chip" data-directory-filter="local" aria-pressed="false">Locais</button>
+    </div>
+
     <div class="directory-grid" id="directory-grid">
       ${visible.map((provider) => {
         const added = workspace.providerIds.includes(provider.id);
@@ -124,7 +134,7 @@ export function renderDirectory(ctx) {
               ? 'só em aba'
               : 'iframe não testado';
         const iframeTone = compat?.iframe === 'verified' ? 'ok' : compat?.iframe === 'unavailable' ? 'neutral' : 'info';
-        return html`<article class="directory-card" data-search="${`${provider.name} ${provider.company}`.toLowerCase()}">
+        return html`<article class="directory-card" data-search="${`${provider.name} ${provider.company}`.toLowerCase()}" data-auth="${authFor(provider.id)}" data-category="${provider.category}" data-free="${isFreeTier(provider.id) ? '1' : '0'}" data-connected="${added ? '1' : '0'}">
           <header class="directory-head">
             ${avatar(provider)}
             <div>

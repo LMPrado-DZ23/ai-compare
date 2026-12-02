@@ -10,7 +10,7 @@ Data: 2026-12-02 · v4.18.1
 | 9.2 | Extensão fala com o gateway por HTTPS | `gateway-client.js` usa `fetch` para a URL configurada; domínio em `optional_host_permissions` | PASS (código) |
 | 9.3 | Token do operador criptografado | `src/core/keys.js` (AES-GCM/PBKDF2 310k) reutilizável para o token; UI de token ainda não existe | PARTIAL |
 | 9.4 | Zero Cost Lock também no gateway | `server/gateway.mjs` bloqueia sem provedor configurado; `/api/health` responde `unconfigured` | PASS |
-| 9.5 | Sem quebrar o site | site em produção 200 e E2E 15/15; gateway opcional | PASS |
+| 9.5 | Sem quebrar o site | site em produção 200 e E2E 16/16; gateway opcional | PASS |
 | 9.6 | Documentar ativação | `docs/deploy.md` + `docs/extensao.md` (env `DZ23_ACCESS_TOKEN` e chave do provedor) | PASS |
 | 9.7 | Preview ou BLOCKED | env da Vercel não configurada neste ambiente | BLOCKED_BY_EXTERNAL_DEPENDENCY |
 | 9.8 | Extensão usando o gateway de ponta a ponta | exige env + token do dono | NOT_TESTED |

@@ -109,4 +109,7 @@ export const BRAND_COLORS = {
   duckai: '#de5833',
   deepai: '#2563eb',
   mimo: '#ff6900',
+  lumo: '#6d4aff',
+  braveleo: '#fb542b',
+  ecogpt: '#16a34a',
 };

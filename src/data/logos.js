@@ -41,4 +41,7 @@ export const LOGOS = {
   duckai: { file: 'duckai.svg', kind: 'mask' },
   deepai: { file: 'deepai.svg', kind: 'mask' },
   mimo: { file: 'mimo.svg', kind: 'mask' },
+  lumo: { file: 'lumo.svg', kind: 'mask' },
+  braveleo: { file: 'braveleo.svg', kind: 'mask' },
+  ecogpt: { file: 'ecogpt.svg', kind: 'mask' },
 };
