@@ -1302,8 +1302,9 @@ async function continueDebate(checkpoint) {
   runtime.debateRunning = true;
   runtime.debate = checkpoint.debate;
   runtime.extraRequirements = Array.isArray(checkpoint.requirements) ? checkpoint.requirements : [];
-  const resumeWorkspace = currentWorkspace(store.getState());
-  const resumeTeam = await getItem(teamConfigKey(resumeWorkspace.id)).catch(() => null);
+  const activeWorkspace = currentWorkspace(store.getState());
+  const resumeWorkspaceId = typeof checkpoint.workspaceId === 'string' ? checkpoint.workspaceId : activeWorkspace.id;
+  const resumeTeam = await getItem(teamConfigKey(resumeWorkspaceId)).catch(() => null);
   const resumeFallback = new Map(
     (Array.isArray(resumeTeam?.members) ? resumeTeam.members : [])
       .filter((member) => member && member.id && member.fallback)

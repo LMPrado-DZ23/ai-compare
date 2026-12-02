@@ -37,7 +37,7 @@ npm ci
 npm run check                 # lint + tsc strict + 260 testes + build
 npm run dev                   # site local (gateway mock)
 node e2e/run.mjs              # 21 cenários do site
-node e2e/extension.mjs        # 10 cenários com extensão carregada (precisa display)
+node e2e/extension.mjs        # 11 cenários com extensão carregada (precisa display)
 npm run build:extension       # dist-extension/ para carregar sem compactação
 ```
 
