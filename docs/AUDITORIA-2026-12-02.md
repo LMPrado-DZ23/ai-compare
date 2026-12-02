@@ -1,6 +1,6 @@
 # Auditoria externa — confronto com o HEAD
 
-Data: 2026-12-02 · HEAD auditado originalmente: `2a5f185` (antigo) · HEAD atual: `4bb221e`.
+Data: 2026-12-02 · HEAD auditado originalmente: `2a5f185` (antigo) · HEAD atual: `1a82557`.
 
 ## Classificação
 
