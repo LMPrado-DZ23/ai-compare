@@ -1223,7 +1223,8 @@ async function handleAction(action, element, event) {
           return;
         }
         goal.value = text;
-        form.requestSubmit();
+        await createMissionFromForm(form);
+        if (runtime.mission && !runtime.busy) await runMission();
         return;
       }
 
