@@ -71,6 +71,10 @@ async function handleAsk(id: string, provider: string, text: string, submit: boo
     post(statusMessage(id, 'failed', 'botão de enviar não encontrado'));
     return;
   }
+  if (send.hasAttribute('disabled') || send.getAttribute('aria-disabled') === 'true') {
+    post(statusMessage(id, 'failed', 'botão de envio indisponível; verifique o chat'));
+    return;
+  }
   send.click();
   post(statusMessage(id, 'sent'));
 

@@ -32,8 +32,8 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::error::BLOCKED_BY_EXTERNAL_DEPENDENCY: VERCEL_TOKEN ausente. Deploy NÃO executado. Configure secrets VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID após vincular o projeto."
-            exit 1
+            echo "::warning::VERCEL_TOKEN ausente: deploy por workflow ignorado. O projeto está ligado ao Git e a Vercel publica a cada push; configure os secrets apenas se quiser publicar por este workflow."
+            exit 0
           fi
           if [ -n "$VERCEL_PROJECT_ID" ] && [ -n "$VERCEL_ORG_ID" ]; then
             mkdir -p .vercel
