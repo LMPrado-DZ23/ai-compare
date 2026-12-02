@@ -1,4 +1,4 @@
-# Matriz de requisitos — DZ23 AI Compare (v4.18.0)
+# Matriz de requisitos — DZ23 AI Compare (v4.18.1)
 
 Status: **PASS** (verificado com comando/saída), **PARTIAL** (implementado com
 limite declarado), **NOT_TESTED** (não exercitado), **BLOCKED** (dependência

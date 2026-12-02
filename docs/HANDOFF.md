@@ -1,6 +1,6 @@
 # Handoff técnico — DZ23 AI Compare
 
-Versão 4.18.0 · repo `LMPrado-DZ23/ai-compare` · site
+Versão 4.18.1 · repo `LMPrado-DZ23/ai-compare` · site
 `https://dz23-ai-compare.vercel.app/`
 
 ## O que é
@@ -34,7 +34,7 @@ votação sem auto-voto, placar e retomada de missão.
 
 ```bash
 npm ci
-npm run check                 # lint + tsc strict + 189 testes + build
+npm run check                 # lint + tsc strict + 193 testes + build
 npm run dev                   # site local (gateway mock)
 node e2e/run.mjs              # 13 cenários do site
 node e2e/extension.mjs        # 9 cenários com extensão carregada (precisa display)
