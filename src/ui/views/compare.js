@@ -68,23 +68,31 @@ export function renderCompare(ctx) {
       <p class="prompt-text">${session.prompt || 'Rodada sem prompt registrado.'}</p>
     </section>
 
-    <section class="gateway-bar">
-      <div class="gateway-status">
-        ${icon('cpu', 18)}
-        <div>
-          <strong>${runtime.providers.length ? `${runtime.providers.length} modelos conectados` : 'Gateway não conectado'}</strong>
-          <span>${runtime.providers.length ? 'Execução paralela disponível nesta sessão' : 'Opcional: execute o prompt nas IAs com sua própria chave no servidor'}</span>
-        </div>
-      </div>
-      <div class="gateway-actions">
-        <button type="button" class="btn btn-ghost" data-action="open-gateway">${icon('key', 16)} Configurar</button>
-        <button type="button" class="btn btn-primary" data-action="run-gateway-compare"
-          ${runtime.providers.length && pending.length ? '' : 'disabled'}
-          title="${runtime.providers.length ? (pending.length ? 'Executar nas IAs pendentes' : 'Todas as respostas já foram registradas') : 'Configure o gateway primeiro'}">
-          ${icon('play', 16)} Executar ${pending.length ? `(${pending.length})` : ''}
-        </button>
-      </div>
-    </section>
+    ${
+      runtime.gateway?.status === 'configured'
+        ? html`<section class="gateway-bar">
+            <div class="gateway-status">
+              ${icon('cpu', 18)}
+              <div>
+                <strong>${runtime.providers.length ? `${runtime.providers.length} modelos conectados` : 'Gateway disponível'}</strong>
+                <span>${runtime.providers.length ? 'Execução paralela disponível nesta sessão' : 'Conecte seu token de operador para executar'}</span>
+              </div>
+            </div>
+            <div class="gateway-actions">
+              <button type="button" class="btn btn-ghost" data-action="open-gateway">${icon('key', 16)} Configurar</button>
+              <button type="button" class="btn btn-primary" data-action="run-gateway-compare"
+                ${runtime.providers.length && pending.length ? '' : 'disabled'}
+                title="${runtime.providers.length ? (pending.length ? 'Executar nas IAs pendentes' : 'Todas as respostas já foram registradas') : 'Configure o gateway primeiro'}">
+                ${icon('play', 16)} Executar ${pending.length ? `(${pending.length})` : ''}
+              </button>
+            </div>
+          </section>`
+        : html`<p class="assist-note">
+            ${icon('info', 15)}
+            <span>Modo assistido: copie o prompt para cada IA e registre as respostas. A execução automática é opcional.</span>
+            <a href="${navHref('settings')}" data-nav="settings">Como ativar</a>
+          </p>`
+    }
 
     ${progressBar((answered / total) * 100, 'Respostas registradas')}
 

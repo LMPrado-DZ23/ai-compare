@@ -272,18 +272,25 @@ function participantCard(ctx, mission, agent, runtime) {
 
 function gatewayPanel(ctx, mission) {
   const { runtime } = ctx;
+  if (runtime.gateway?.status !== 'configured') {
+    return html`<p class="assist-note">
+      ${icon('info', 15)}
+      <span>Modo assistido: copie o prompt de cada participante, responda na IA escolhida e registre aqui.</span>
+      <a href="${navHref('settings')}" data-nav="settings">Como ativar a execução automática</a>
+    </p>`;
+  }
   const missing = ctx.workspace.providerIds.filter((id) => providerById(ctx.state, id) && !runtime.assignments?.[id]);
   return html`<div class="gateway-panel ${runtime.providers.length ? 'is-ready' : ''}">
     <div class="gateway-status">
       ${icon(runtime.providers.length ? 'zap' : 'key', 18)}
       <div>
-        <strong>${runtime.providers.length ? `${runtime.providers.length} modelos disponíveis` : 'Execução por IA (opcional)'}</strong>
+        <strong>${runtime.providers.length ? `${runtime.providers.length} modelos disponíveis` : 'Gateway disponível'}</strong>
         <span>${
           runtime.providers.length
             ? missing.length
               ? `${missing.length} participantes sem modelo atribuído`
               : 'Todos os participantes têm modelo atribuído'
-            : 'Conecte o gateway privado para rodar a missão automaticamente. Sem ele, o fluxo é manual.'
+            : 'Conecte seu token de operador para rodar a missão automaticamente.'
         }</span>
       </div>
     </div>

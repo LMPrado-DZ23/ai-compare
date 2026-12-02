@@ -38,6 +38,7 @@ import { renderConsensus } from './ui/views/consensus.js';
 import { renderDirectory, renderHistory, renderLibrary, renderSettings } from './ui/views/meta.js';
 
 const VERSION = '3.0.0';
+const TOKEN_KEY = 'dz23.gateway.token';
 const ROUTES = ['workspace', 'compare', 'consensus', 'history', 'directory', 'library', 'settings'];
 const ROUTE_TITLES = {
   workspace: 'Workspace',
@@ -65,6 +66,8 @@ const runtime = {
   busy: false,
   abort: null,
   runs: {},
+  gateway: { status: 'unknown', providers: 0 },
+  rememberToken: false,
   storage: { mode: storageMode(), estimate: null },
   booted: false,
 };
@@ -116,6 +119,71 @@ export async function boot() {
 
   await loadMissionForActiveWorkspace();
   renderView();
+  void detectGateway();
+}
+
+/**
+ * Descobre se este deploy tem gateway configurado.
+ * Sem gateway, a interface esconde o painel de token e fica no modo assistido.
+ */
+async function detectGateway() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const response = await fetch('/api/health', { cache: 'no-store', signal: controller.signal });
+    clearTimeout(timer);
+    const data = await response.json();
+    runtime.gateway = {
+      status: data?.gateway === 'configured' ? 'configured' : 'unconfigured',
+      providers: Number(data?.providers) || 0,
+    };
+  } catch {
+    runtime.gateway = { status: 'unavailable', providers: 0 };
+  }
+
+  const saved = readSavedToken();
+  if (saved) {
+    runtime.token = saved;
+    runtime.rememberToken = true;
+    if (runtime.gateway.status === 'configured') await connectWithToken(saved, { silent: true });
+  }
+  renderView();
+}
+
+function readSavedToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveToken(token, remember) {
+  try {
+    if (remember) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* armazenamento indisponível: segue só em memória */
+  }
+  runtime.rememberToken = remember;
+}
+
+async function connectWithToken(token, { silent = false } = {}) {
+  try {
+    const { providers } = await listModels(token);
+    runtime.token = token;
+    runtime.providers = providers;
+    for (const provider of providers) {
+      if (!runtime.assignments[provider.id]) runtime.assignments[provider.id] = provider.id;
+    }
+    runtime.gateway = { status: 'configured', providers: providers.length };
+    if (!silent) renderView();
+    return true;
+  } catch (error) {
+    runtime.providers = [];
+    if (!silent) toast(error?.message ?? 'Falha ao conectar o gateway.', 'error');
+    return false;
+  }
 }
 
 const persist = debounce(async () => {
@@ -394,6 +462,19 @@ function bindEvents() {
       void createMissionFromForm(form);
     }
   });
+
+  // Se uma logomarca falhar (offline/cache), volta para a inicial da marca.
+  document.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement) || !target.classList.contains('avatar-img')) return;
+      const host = target.closest('.avatar');
+      target.remove();
+      if (host) host.dataset.logo = 'none';
+    },
+    true,
+  );
 }
 
 function isTypingTarget(target) {
@@ -1162,10 +1243,35 @@ function openGatewayModal() {
   function renderBody() {
     const workspace = currentWorkspace(store.getState());
     const missing = workspace.providerIds.filter((providerId) => !runtime.assignments[providerId]);
+    const notConfigured = runtime.gateway.status !== 'configured';
+
+    if (notConfigured) {
+      setHtml(
+        body,
+        html`<p class="modal-text">
+            Este deploy ainda não tem gateway ativo. O modo assistido continua funcionando: você escreve o prompt, copia para
+            cada IA e registra as respostas manualmente.
+          </p>
+          <div class="notice notice-warn">${icon('info', 16)}<span>Para ligar a execução automática, o operador define
+            <code>DZ23_ACCESS_TOKEN</code> e a chave de pelo menos um provedor nas variáveis de ambiente da Vercel e faz um novo deploy.</span></div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-recheck>${icon('refresh', 15)} Verificar novamente</button>
+          </div>`,
+      );
+      body.querySelector('[data-recheck]')?.addEventListener('click', async () => {
+        status = 'Verificando…';
+        renderBody();
+        await detectGateway();
+        status = runtime.gateway.status === 'configured' ? '' : 'Ainda não configurado.';
+        renderBody();
+      });
+      return;
+    }
+
     setHtml(
       body,
       html`<p class="modal-text">
-          O gateway executa o mesmo prompt em várias IAs ao mesmo tempo. As chaves ficam no servidor (Vercel); aqui você informa o
+          O gateway executa o mesmo prompt em várias IAs ao mesmo tempo. As chaves ficam no servidor; aqui você informa o
           <strong>token do operador</strong> — não é uma chave de IA.
         </p>
         <div class="field">
@@ -1176,8 +1282,12 @@ function openGatewayModal() {
             <button type="button" class="btn btn-ghost" data-connect>${icon('link', 15)} Conectar</button>
             ${runtime.providers.length ? html`<button type="button" class="btn btn-quiet" data-forget>Esquecer</button>` : ''}
           </div>
-          <span class="field-hint">${status || (runtime.providers.length ? 'Conectado.' : 'Nada é salvo: ao recarregar, informe de novo.')}</span>
+          <span class="field-hint">${status || (runtime.providers.length ? 'Conectado.' : 'O token é do operador, não do provedor.')}</span>
         </div>
+        <label class="checkbox-line">
+          <input type="checkbox" data-remember ${runtime.rememberToken ? 'checked' : ''} />
+          Lembrar neste navegador (fica no localStorage deste dispositivo)
+        </label>
         ${
           runtime.providers.length
             ? html`<div class="gateway-models">
@@ -1218,30 +1328,28 @@ function openGatewayModal() {
         renderBody();
         return;
       }
+      const remember = Boolean(body.querySelector('[data-remember]')?.checked);
       status = 'Conectando…';
       renderBody();
-      try {
-        const { providers } = await listModels(token);
-        runtime.token = token;
-        runtime.providers = providers;
-        for (const provider of providers) {
-          if (!runtime.assignments[provider.id]) runtime.assignments[provider.id] = provider.id;
-        }
-        status = providers.length ? 'Conectado.' : 'O servidor não tem provedores habilitados.';
-        renderBody();
-        renderView();
-      } catch (error) {
-        runtime.token = '';
-        runtime.providers = [];
-        status = error?.message ?? 'Falha ao conectar.';
-        renderBody();
-      }
+      const connected = await connectWithToken(token, { silent: true });
+      if (connected) saveToken(token, remember);
+      status = connected
+        ? 'Conectado.'
+        : 'Token recusado ou servidor sem provedores. Confira DZ23_ACCESS_TOKEN e as chaves.';
+      renderBody();
+      renderView();
     });
 
     body.querySelector('[data-forget]')?.addEventListener('click', () => {
       forgetGateway();
       status = 'Token esquecido.';
       renderBody();
+    });
+
+    body.querySelector('[data-remember]')?.addEventListener('change', (event) => {
+      if (!event.target.checked) {
+        saveToken('', false);
+      }
     });
 
     body.querySelectorAll('[data-assign]').forEach((select) => {
@@ -1266,6 +1374,7 @@ function forgetGateway() {
   runtime.providers = [];
   runtime.assignments = {};
   runtime.consent = false;
+  saveToken('', false);
   toast('Token esquecido.');
   renderView();
 }

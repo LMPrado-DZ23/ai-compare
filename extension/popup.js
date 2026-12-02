@@ -16,6 +16,7 @@ const elements = {
   status: document.getElementById('status'),
   copy: document.getElementById('copy'),
   open: document.getElementById('open'),
+  grid: document.getElementById('grid'),
   filter: document.getElementById('filter'),
   list: document.getElementById('list'),
   selectedCount: document.getElementById('selected-count'),
@@ -60,7 +61,18 @@ function renderList() {
       const chip = document.createElement('span');
       chip.className = 'chip';
       chip.dataset.brand = provider.id;
-      chip.textContent = provider.initial;
+      if (provider.logo) {
+        chip.dataset.logo = provider.logo.kind;
+        const image = document.createElement('img');
+        image.src = `logos/${provider.logo.file}`;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        chip.append(image);
+      } else {
+        chip.dataset.logo = 'none';
+        chip.textContent = provider.initial;
+      }
       chip.setAttribute('aria-hidden', 'true');
 
       const name = document.createElement('span');
@@ -147,6 +159,43 @@ elements.open.addEventListener('click', async () => {
   }
   window.close();
 });
+
+/**
+ * Abre até 4 janelas lado a lado, uma por IA — o mais próximo de “comparar
+ * lado a lado” sem embutir sites de terceiros em iframe (o que violaria os
+ * termos deles e a política da Chrome Web Store).
+ */
+async function openGrid() {
+  const targets = state.providers.filter((provider) => state.selected.has(provider.id)).slice(0, 4);
+  if (!targets.length) {
+    elements.status.textContent = 'Selecione ao menos uma IA';
+    return;
+  }
+  const columns = targets.length > 1 ? 2 : 1;
+  const rows = Math.ceil(targets.length / columns);
+  const width = Math.max(480, Math.floor((screen.availWidth - 24) / columns));
+  const height = Math.max(360, Math.floor((screen.availHeight - 60) / rows));
+  elements.status.textContent = 'Abrindo em grade…';
+  for (const [index, provider] of targets.entries()) {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    await chrome.windows.create({
+      url: provider.url,
+      type: 'normal',
+      left: column * width,
+      top: 40 + row * height,
+      width,
+      height,
+      focused: index === 0,
+    });
+  }
+  if (state.prompt) {
+    await chrome.storage.local.set({ 'dz23-last-prompt': state.prompt });
+  }
+  window.close();
+}
+
+elements.grid.addEventListener('click', openGrid);
 
 elements.filter.addEventListener('input', renderList);
 elements.version.textContent = `v${chrome.runtime.getManifest().version}`;

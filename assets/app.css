@@ -811,6 +811,7 @@ svg.icon {
    -------------------------------------------------------------------------- */
 
 .avatar {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 40px;
@@ -824,6 +825,33 @@ svg.icon {
   letter-spacing: 0;
   flex: none;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+/* Logomarca branca (SVG) sobre a cor da marca. */
+.avatar-img {
+  display: block;
+  width: 60%;
+  height: 60%;
+  object-fit: contain;
+}
+
+/* Favicon colorido pede fundo neutro para não brigar com a cor da marca. */
+.avatar[data-logo='color'] {
+  background: #f4f2ec;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.avatar[data-logo='color'] .avatar-img {
+  width: 68%;
+  height: 68%;
+}
+
+.avatar-initial {
+  display: none;
+}
+
+.avatar[data-logo='none'] .avatar-initial {
+  display: inline;
 }
 
 .avatar-sm {
@@ -1201,6 +1229,40 @@ svg.icon {
 }
 
 .gateway-panel.is-ready .gateway-status {
+  color: var(--text-soft);
+}
+
+.assist-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.assist-note svg {
+  color: var(--info);
+}
+
+.assist-note a {
+  margin-left: auto;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.assist-note code,
+.settings-note code {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-3);
   color: var(--text-soft);
 }
 

@@ -7,7 +7,11 @@
       "company": "OpenAI",
       "url": "https://chatgpt.com/",
       "initial": "C",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "chatgpt.png",
+        "kind": "color"
+      }
     },
     {
       "id": "claude",
@@ -15,7 +19,11 @@
       "company": "Anthropic",
       "url": "https://claude.ai/new",
       "initial": "C",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "claude.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "gemini",
@@ -23,7 +31,11 @@
       "company": "Google",
       "url": "https://gemini.google.com/app",
       "initial": "G",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "gemini.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "grok",
@@ -31,7 +43,11 @@
       "company": "xAI",
       "url": "https://grok.com/",
       "initial": "G",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "grok.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "deepseek",
@@ -39,7 +55,11 @@
       "company": "DeepSeek",
       "url": "https://chat.deepseek.com/",
       "initial": "D",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "deepseek.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "qwen",
@@ -47,7 +67,11 @@
       "company": "Alibaba",
       "url": "https://chat.qwen.ai/",
       "initial": "Q",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "qwen.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "kimi",
@@ -55,7 +79,11 @@
       "company": "Moonshot AI",
       "url": "https://www.kimi.com/",
       "initial": "K",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "kimi.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "mistral",
@@ -63,7 +91,11 @@
       "company": "Mistral AI",
       "url": "https://chat.mistral.ai/chat",
       "initial": "M",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "mistral.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "copilot",
@@ -71,7 +103,11 @@
       "company": "Microsoft",
       "url": "https://copilot.com/",
       "initial": "C",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "copilot.png",
+        "kind": "color"
+      }
     },
     {
       "id": "poe",
@@ -79,7 +115,11 @@
       "company": "Quora",
       "url": "https://poe.com/",
       "initial": "P",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "poe.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "huggingchat",
@@ -87,7 +127,11 @@
       "company": "Hugging Face",
       "url": "https://huggingface.co/chat/",
       "initial": "H",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "huggingchat.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "zai",
@@ -95,7 +139,11 @@
       "company": "Zhipu AI",
       "url": "https://chat.z.ai/",
       "initial": "Z",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "zai.png",
+        "kind": "color"
+      }
     },
     {
       "id": "minimax",
@@ -103,7 +151,11 @@
       "company": "MiniMax",
       "url": "https://www.minimax.io/",
       "initial": "M",
-      "category": "chat"
+      "category": "chat",
+      "logo": {
+        "file": "minimax.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "perplexity",
@@ -111,7 +163,11 @@
       "company": "Perplexity AI",
       "url": "https://www.perplexity.ai/",
       "initial": "P",
-      "category": "research"
+      "category": "research",
+      "logo": {
+        "file": "perplexity.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "notebooklm",
@@ -119,7 +175,11 @@
       "company": "Google",
       "url": "https://notebook.google.com/",
       "initial": "N",
-      "category": "research"
+      "category": "research",
+      "logo": {
+        "file": "notebooklm.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "lmarena",
@@ -127,7 +187,11 @@
       "company": "LMArena",
       "url": "https://arena.ai/",
       "initial": "A",
-      "category": "research"
+      "category": "research",
+      "logo": {
+        "file": "lmarena.png",
+        "kind": "color"
+      }
     },
     {
       "id": "consensus",
@@ -135,7 +199,11 @@
       "company": "Consensus",
       "url": "https://consensus.app/",
       "initial": "C",
-      "category": "research"
+      "category": "research",
+      "logo": {
+        "file": "consensus.png",
+        "kind": "color"
+      }
     },
     {
       "id": "elicit",
@@ -143,7 +211,11 @@
       "company": "Elicit",
       "url": "https://elicit.com/",
       "initial": "E",
-      "category": "research"
+      "category": "research",
+      "logo": {
+        "file": "elicit.png",
+        "kind": "color"
+      }
     },
     {
       "id": "aistudio",
@@ -151,7 +223,11 @@
       "company": "Google",
       "url": "https://aistudio.google.com/",
       "initial": "A",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "aistudio.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "openrouter",
@@ -159,7 +235,11 @@
       "company": "OpenRouter",
       "url": "https://openrouter.ai/chat",
       "initial": "O",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "openrouter.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "groq",
@@ -167,7 +247,11 @@
       "company": "Groq",
       "url": "https://console.groq.com/playground",
       "initial": "G",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "groq.png",
+        "kind": "color"
+      }
     },
     {
       "id": "cerebras",
@@ -175,7 +259,11 @@
       "company": "Cerebras",
       "url": "https://cloud.cerebras.ai/",
       "initial": "C",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "cerebras.png",
+        "kind": "color"
+      }
     },
     {
       "id": "ollama",
@@ -183,7 +271,11 @@
       "company": "Ollama",
       "url": "https://ollama.com/",
       "initial": "O",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "ollama.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "v0",
@@ -191,7 +283,11 @@
       "company": "Vercel",
       "url": "https://v0.app/",
       "initial": "v0",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "v0.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "lovable",
@@ -199,7 +295,11 @@
       "company": "Lovable",
       "url": "https://lovable.dev/",
       "initial": "L",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "lovable.png",
+        "kind": "color"
+      }
     },
     {
       "id": "bolt",
@@ -207,7 +307,11 @@
       "company": "StackBlitz",
       "url": "https://bolt.new/",
       "initial": "B",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "bolt.png",
+        "kind": "color"
+      }
     },
     {
       "id": "replit",
@@ -215,7 +319,11 @@
       "company": "Replit",
       "url": "https://replit.com/",
       "initial": "R",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "replit.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "cursor",
@@ -223,7 +331,11 @@
       "company": "Anysphere",
       "url": "https://cursor.com/",
       "initial": "C",
-      "category": "code"
+      "category": "code",
+      "logo": {
+        "file": "cursor.svg",
+        "kind": "mask"
+      }
     },
     {
       "id": "manus",
@@ -231,7 +343,11 @@
       "company": "Manus",
       "url": "https://manus.im/",
       "initial": "M",
-      "category": "agents"
+      "category": "agents",
+      "logo": {
+        "file": "manus.png",
+        "kind": "color"
+      }
     },
     {
       "id": "genspark",
@@ -239,7 +355,11 @@
       "company": "Genspark",
       "url": "https://www.genspark.ai/",
       "initial": "G",
-      "category": "agents"
+      "category": "agents",
+      "logo": {
+        "file": "genspark.png",
+        "kind": "color"
+      }
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { html, raw, setHtml, trapFocus } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
+import { LOGOS } from '../data/logos.js';
 
 /* ------------------------------------------------------------------ *
  * Peças de markup
@@ -7,10 +8,12 @@ import { icon } from '../lib/icons.js';
 
 export function avatar(provider, size = 'md') {
   const initial = provider?.initial || (provider?.name ?? '?').slice(0, 1).toUpperCase();
-  const brand = provider?.id ?? 'custom';
-  return raw(
-    `<span class="avatar avatar-${size}" data-brand="${String(brand).replace(/[^\w-]/g, '')}" aria-hidden="true">${initial}</span>`,
-  );
+  const brand = String(provider?.id ?? 'custom').replace(/[^\w-]/g, '');
+  const logo = LOGOS[brand];
+  return html`<span class="avatar avatar-${size}" data-brand="${brand}" data-logo="${logo ? logo.kind : 'none'}">
+    ${logo ? html`<img class="avatar-img" src="assets/logos/${logo.file}" alt="" loading="lazy" decoding="async" />` : ''}
+    <span class="avatar-initial" aria-hidden="true">${initial}</span>
+  </span>`;
 }
 
 export function badge(label, tone = 'neutral') {

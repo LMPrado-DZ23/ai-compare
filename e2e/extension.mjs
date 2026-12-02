@@ -71,6 +71,11 @@ try {
     assert.equal(await page.locator('#list li').count(), 30);
     assert.equal(await page.locator('#list input:checked').count(), 4);
     assert.equal(await page.textContent('#selected-count'), '4');
+    const logos = await page.evaluate(() =>
+      [...document.querySelectorAll('.chip img')].map((img) => img.naturalWidth),
+    );
+    assert.equal(logos.length, 30, 'nem todos os chips têm logomarca');
+    assert.ok(logos.every((width) => width > 0), 'alguma logomarca não carregou');
     assert.equal(errors.length, 0, errors.join(' | '));
     await page.screenshot({ path: `${artifacts}07-extension.png` });
   });
@@ -107,10 +112,27 @@ try {
     });
   });
 
-  await scenario('abrir selecionadas cria abas dos provedores', async () => {
+  async function openPopup() {
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.waitForSelector('#list li');
+    return popup;
+  }
+
+  await scenario('abrir em grade cria janelas lado a lado', async () => {
+    const popup = await openPopup();
     const before = context.pages().length;
-    const closed = page.waitForEvent('close', { timeout: 8000 }).catch(() => null);
-    await page.click('#open');
+    await popup.click('#grid');
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    const after = context.pages().length;
+    assert.ok(after > before, `nenhuma janela criada (${before} -> ${after})`);
+  });
+
+  await scenario('abrir selecionadas cria abas dos provedores', async () => {
+    const popup = await openPopup();
+    const before = context.pages().length;
+    const closed = popup.waitForEvent('close', { timeout: 8000 }).catch(() => null);
+    await popup.click('#open');
     await closed;
     await new Promise((resolve) => setTimeout(resolve, 1500));
     const after = context.pages().length;

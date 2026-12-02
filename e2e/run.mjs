@@ -43,7 +43,7 @@ async function waitForServer(timeout = 20000) {
   throw new Error('servidor local nao respondeu');
 }
 
-async function newPage(viewport = { width: 1440, height: 900 }) {
+async function newPage(viewport = { width: 1440, height: 900 }, setup) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
   const page = await context.newPage();
   const errors = [];
@@ -53,6 +53,7 @@ async function newPage(viewport = { width: 1440, height: 900 }) {
       errors.push(`console: ${message.text()}`);
     }
   });
+  if (setup) await setup(context, page);
   await page.goto(`${APP}workspace`, { waitUntil: 'networkidle' });
   await page.waitForSelector('#main .view');
   return { context, page, errors };
@@ -106,6 +107,11 @@ try {
     assert.equal(await page.locator('[data-route]').count(), 7);
     assert.equal(await page.locator('[data-route="workspace"]').getAttribute('aria-current'), 'page');
     assert.equal(await page.locator('article.panel').count(), 4);
+    const logos = await page.evaluate(() =>
+      [...document.querySelectorAll('.avatar-img')].map((img) => ({ w: img.naturalWidth, src: img.getAttribute('src') })),
+    );
+    assert.ok(logos.length >= 4, 'sem logomarcas no workspace');
+    for (const logo of logos) assert.ok(logo.w > 0, `logo não carregou: ${logo.src}`);
     assert.equal(errors.length, 0, errors.join(' | '));
     await shot(page, '01-workspace');
     await context.close();
@@ -182,33 +188,41 @@ try {
   });
 
   await scenario('gateway: conexao, atribuicao e execucao paralela', async () => {
-    const { context, page, errors } = await newPage();
-    await context.route('**/api/gateway', async (route) => {
-      const request = route.request();
-      if (request.method() === 'GET') {
+    const { context, page, errors } = await newPage(undefined, async (context) => {
+      await context.route('**/api/health', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, gateway: 'configured', providers: 2 }),
+        }),
+      );
+      await context.route('**/api/gateway', async (route) => {
+        const request = route.request();
+        if (request.method() === 'GET') {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              providers: [
+                { id: 'gemini', model: 'gemini-2.5-flash' },
+                { id: 'deepseek', model: 'deepseek-chat' },
+              ],
+            }),
+          });
+        }
+        const payload = request.postDataJSON();
+        await new Promise((resolve) => setTimeout(resolve, 120));
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            providers: [
-              { id: 'gemini', model: 'gemini-2.5-flash' },
-              { id: 'deepseek', model: 'deepseek-chat' },
-            ],
+            text: `Resposta automatica de ${payload.provider} para: ${payload.prompt.slice(0, 40)}`,
+            provider: payload.provider,
+            model: 'modelo-teste',
+            usage: { total_tokens: 12 },
+            latencyMs: 120,
           }),
         });
-      }
-      const payload = request.postDataJSON();
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          text: `Resposta automatica de ${payload.provider} para: ${payload.prompt.slice(0, 40)}`,
-          provider: payload.provider,
-          model: 'modelo-teste',
-          usage: { total_tokens: 12 },
-          latencyMs: 120,
-        }),
       });
     });
 
@@ -277,6 +291,19 @@ try {
     assert.match(await page.locator('.notice-ok').innerText(), /Meta atingida/i);
     assert.equal(errors.length, 0, errors.join(' | '));
     await shot(page, '05-consensus');
+    await context.close();
+  });
+
+  await scenario('modo assistido: nao pede token quando o deploy nao tem gateway', async () => {
+    const { context, page, errors } = await newPage();
+    await page.fill('#prompt-main', 'Pergunta em modo assistido.');
+    await page.click('[data-action="create-session"]');
+    await page.waitForURL('**/compare');
+    assert.equal(await page.locator('.assist-note').count(), 1, 'faltou o aviso de modo assistido');
+    assert.equal(await page.locator('#gateway-token').count(), 0, 'nao deve pedir token sem gateway');
+    await page.click('[data-nav="settings"]');
+    assert.match(await page.locator('.view-settings').innerText(), /não configurado|modo assistido/i);
+    assert.equal(errors.length, 0, errors.join(' | '));
     await context.close();
   });
 

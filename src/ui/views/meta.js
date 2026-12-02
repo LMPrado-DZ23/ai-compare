@@ -328,14 +328,20 @@ export function renderSettings(ctx) {
       <div class="settings-row">
         <div>
           <strong>Token de acesso</strong>
-          <span>${runtime.providers.length ? `${runtime.providers.length} modelos disponíveis` : 'Nenhum gateway conectado nesta sessão'}</span>
+          <span>${gatewayStatusLabel(runtime)}</span>
         </div>
         <div class="row-actions">
-          <button type="button" class="btn btn-ghost" data-action="open-gateway">${icon('key', 15)} ${runtime.providers.length ? 'Gerenciar' : 'Conectar'}</button>
+          <button type="button" class="btn btn-ghost" data-action="open-gateway">
+            ${icon('key', 15)} ${runtime.gateway?.status === 'configured' ? (runtime.providers.length ? 'Gerenciar' : 'Conectar') : 'Ver status'}
+          </button>
           ${runtime.providers.length ? html`<button type="button" class="btn btn-quiet" data-action="forget-gateway">Esquecer</button>` : ''}
         </div>
       </div>
-      <p class="settings-note">${icon('info', 15)} O token não é salvo. Ao recarregar a página, você informa de novo. Isso impede que qualquer script leia sua credencial do armazenamento.</p>
+      <p class="settings-note">${icon('info', 15)} ${
+        runtime.gateway?.status === 'configured'
+          ? 'O token é do operador, não do provedor. Marcando “lembrar”, ele fica no localStorage deste navegador.'
+          : 'Este deploy não tem gateway configurado. O site funciona no modo assistido; para ligar a execução automática, defina DZ23_ACCESS_TOKEN e uma chave de provedor na Vercel.'
+      }</p>
     </section>
 
     <section class="settings-card">
@@ -416,4 +422,11 @@ function storageLabel(mode) {
       memory: 'Armazenamento indisponível: dados só nesta aba',
     }[mode] ?? 'Armazenamento desconhecido'
   );
+}
+
+function gatewayStatusLabel(runtime) {
+  if (runtime.providers.length) return `${runtime.providers.length} modelos disponíveis nesta sessão`;
+  if (runtime.gateway?.status === 'configured') return 'Gateway ativo: informe o token para conectar';
+  if (runtime.gateway?.status === 'unavailable') return 'Sem API neste host: modo assistido';
+  return 'Gateway não configurado neste deploy (modo assistido)';
 }

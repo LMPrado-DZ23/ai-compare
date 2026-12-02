@@ -141,6 +141,13 @@ input:focus {
   gap: 8px;
 }
 
+.grid-btn {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
 .btn {
   flex: 1;
   padding: 9px 12px;
@@ -233,6 +240,22 @@ input:focus {
   font-size: 0.68rem;
   font-weight: 700;
   flex: none;
+}
+
+.chip img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  display: block;
+}
+
+.chip[data-logo='color'] {
+  background: #f4f2ec;
+}
+
+.chip[data-logo='color'] img {
+  width: 70%;
+  height: 70%;
 }
 
 [data-brand='chatgpt'] { --brand: #0d8a6c; }

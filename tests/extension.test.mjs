@@ -33,7 +33,7 @@ test('CSP da extensão não permite inline', () => {
   assert.ok(!csp.includes('unsafe-eval'));
 });
 
-test('catálogo da extensão espelha o do site', () => {
+test('catálogo da extensão espelha o do site', async () => {
   assert.equal(catalog.providers.length, PROVIDERS.length);
   const site = new Map(PROVIDERS.map((provider) => [provider.id, provider]));
   for (const provider of catalog.providers) {
@@ -44,6 +44,9 @@ test('catálogo da extensão espelha o do site', () => {
     assert.equal(provider.company, original.company);
     assert.equal(provider.initial, original.initial);
     assert.equal(provider.category, original.category);
+    assert.ok(provider.logo?.file, `logomarca ausente em ${provider.id}`);
+    const info = await stat(ext(`logos/${provider.logo.file}`));
+    assert.ok(info.size > 100, `logomarca vazia em ${provider.id}`);
   }
 });
 
@@ -69,6 +72,15 @@ test('popup não usa HTML dinâmico, eval ou estilo inline via JS', () => {
   assert.ok(!/setAttribute\(\s*['"]style['"]/.test(popupJs));
   assert.ok(!popupHtml.includes('style='));
   assert.ok(!/<script(?![^>]*src=)/.test(popupHtml), 'script inline no popup');
+});
+
+test('popup abre em grade sem iframe nem permissão extra', () => {
+  assert.ok(popupHtml.includes('id="grid"'), 'botão de grade ausente');
+  assert.match(popupJs, /chrome\.windows\.create/);
+  assert.match(popupJs, /chrome\.tabs\.create/);
+  assert.ok(!/<iframe/i.test(popupHtml), 'popup não deve embutir iframe');
+  assert.ok(!/createElement\(\s*['"]iframe['"]/i.test(popupJs), 'popup não deve criar iframe');
+  assert.deepEqual(manifest.permissions, ['storage']);
 });
 
 test('extensão não acessa rede externa além de abrir abas', () => {
