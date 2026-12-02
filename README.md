@@ -25,6 +25,7 @@ Consensus Engine com revisão cega e execução paralela opcional por gateway.
 | **Biblioteca** | 8 modos de raciocínio + 8 modelos prontos + seus próprios prompts. |
 | **Privacidade** | Sem conta, sem analytics, sem cookie de rastreamento. Dados no seu navegador. |
 | **PWA** | Instalável, com shell offline e ícones próprios. |
+| **Extensão Chrome/Edge** | Popup com o mesmo catálogo: escrever o prompt, copiar e abrir as IAs selecionadas. Permissão única: `storage`. |
 
 ## Requisitos
 
@@ -49,28 +50,42 @@ O servidor local já expõe `/api/gateway` e `/api/health` com o mesmo código d
 ## Qualidade
 
 ```bash
-npm run lint        # CSP, catálogo, URLs, segredos, manifest, arquivos
-npm test            # 77 testes de unidade (node:test)
-npm run test:e2e    # 12 cenários reais em Chromium
-npm run build       # gera dist/
+npm run lint        # CSP, catálogo, URLs, segredos, manifest, extensão
+npm test            # 94 testes de unidade (node:test)
+npm run test:e2e    # 12 cenários reais do site em Chromium
+npm run test:e2e:extension  # 5 cenários do popup com a extensão carregada
+npm run build       # gera dist/ e dist-extension/
 ```
 
 O que a suíte cobre de fato:
 
-- **Unidade (77):** normalização/limites do estado, importação e migração v1 → v2,
+- **Unidade (94):** normalização/limites do estado, importação e migração v1 → v2,
   URLs inseguras, Consensus Engine (papéis, anonimização, votos, objeção
   bloqueante, limite de rodadas), gateway (falha fechada de autenticação, allowlist,
   bloqueio de custo, timeout, truncamento, ausência de vazamento de chave),
-  cliente do gateway (erros HTTP, abort, concorrência), escape de HTML e render
-  das sete vistas.
-- **E2E (12):** boot, criação de rodada, captura de resposta, renomear workspace e
-  adicionar provedor, tema persistente, paleta de comandos, foco preso no modal,
-  execução paralela com rota interceptada, missão de consenso completa até
-  `CONSENSUS`, exportação, importação, XSS em nome de workspace, layout mobile e
-  persistência após reload.
+  cliente do gateway (erros HTTP, abort, concorrência), escape de HTML, render
+  das sete vistas, configuração da Vercel e contrato da extensão.
+- **E2E do site (12):** boot, criação de rodada, captura de resposta, renomear
+  workspace e adicionar provedor, tema persistente, paleta de comandos, foco
+  preso no modal, execução paralela com rota interceptada, missão de consenso
+  completa até `CONSENSUS`, exportação, importação, XSS em nome de workspace,
+  layout mobile e persistência após reload.
+- **E2E da extensão (5):** popup com os 30 provedores, filtro, persistência de
+  prompt e seleção, botão de copiar e abertura de abas.
 
 Screenshots de cada cenário ficam em `e2e/artifacts/` e são publicados como
 artefato no GitHub Actions.
+
+### Extensão
+
+![Popup da extensão](docs/screenshot-extension.png)
+
+```bash
+npm run build:extension   # gera dist-extension/ e sincroniza o catálogo
+```
+
+Carregue `dist-extension/` em `chrome://extensions` (Modo do desenvolvedor →
+Carregar sem compactação). Detalhes em [extension/README.md](extension/README.md).
 
 ## Deploy na Vercel
 
@@ -99,7 +114,8 @@ src/ui/               componentes e vistas por rota
 server/gateway.mjs    allowlist, token, cost gate (usado pela Vercel e pelo dev server)
 api/gateway.js        handler serverless
 api/health.js         health check
-tests/ e2e/           unidade e navegador
+extension/            popup MV3 (mesmo catálogo, permissão só de storage)
+tests/ e2e/           unidade, navegador e extensão
 ```
 
 Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
@@ -120,14 +136,15 @@ Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
 - **Token único de operador:** não há multiusuário, contas ou auditoria por usuário.
 - **Rate limit por instância** serverless (best-effort), não distribuído.
 - **Sem i18n:** interface em pt-BR.
-- **Extensão de navegador** não faz parte desta versão (era um produto separado no V2/V3).
+- **Extensão** é publicada fora da Chrome Web Store: instalação por pasta
+  descompactada (sem atualização automática).
 - Cancelar no cliente não garante interromper a cobrança no provedor.
 
 ## Roadmap
 
 - v3.1 — streaming das respostas e custo por chamada na interface.
-- v3.2 — extensão MV3 reutilizando este catálogo e núcleo.
-- v3.3 — i18n (pt-BR, en, es) e temas por workspace.
+- v3.2 — i18n (pt-BR, en, es) e temas por workspace.
+- v3.3 — publicação da extensão na Chrome Web Store.
 
 ## Licença
 

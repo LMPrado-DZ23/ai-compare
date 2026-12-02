@@ -2,7 +2,7 @@
  * Verificações estáticas de segurança e consistência.
  * Falha (exit 1) quando encontra um problema — é o gate do CI.
  */
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PROVIDER_IDS, PROVIDERS } from '../src/data/providers.js';
@@ -134,6 +134,53 @@ for (const file of [...sourceFiles, ...scriptFiles]) {
   if (!/\.m?js$/.test(file)) continue;
   const content = await readFile(file, 'utf8');
   if (!content.endsWith('\n')) problems.push(`${file}: arquivo sem newline final.`);
+}
+
+/* 11. Extensão: manifesto, permissões e catálogo sincronizado */
+const extensionDir = join(root, 'extension');
+const extManifest = JSON.parse(await readFile(join(extensionDir, 'manifest.json'), 'utf8'));
+if (extManifest.manifest_version !== 3) problems.push('extension/manifest.json: precisa ser MV3.');
+if (extManifest.host_permissions) problems.push('extension/manifest.json: host_permissions proibido.');
+if (extManifest.content_scripts) problems.push('extension/manifest.json: content_scripts proibido.');
+const permissions = extManifest.permissions ?? [];
+if (permissions.some((permission) => permission !== 'storage')) {
+  problems.push(`extension/manifest.json: permissões além de storage (${permissions.join(', ')}).`);
+}
+for (const size of ['16', '32', '48', '128']) {
+  const iconPath = join(extensionDir, 'icons', `icon${size}.png`);
+  try {
+    await stat(iconPath);
+  } catch {
+    problems.push(`extension/icons/icon${size}.png ausente.`);
+  }
+  if (extManifest.icons?.[size] !== `icons/icon${size}.png`) {
+    problems.push(`extension/manifest.json: ícone ${size} incorreto.`);
+  }
+}
+
+const popupSource = await readFile(join(extensionDir, 'popup.js'), 'utf8');
+if (popupSource.includes('innerHTML')) problems.push('extension/popup.js: innerHTML não permitido.');
+if (/\.style\s*\./.test(popupSource)) problems.push('extension/popup.js: estilo inline via JS (use data-brand).');
+
+const extensionCatalog = JSON.parse(await readFile(join(extensionDir, 'catalog.json'), 'utf8'));
+const expectedCatalog = PROVIDERS.map(({ id, name, company, url, initial, category }) => ({
+  id,
+  name,
+  company,
+  url,
+  initial,
+  category,
+}));
+if (extensionCatalog.providers.length !== expectedCatalog.length) {
+  problems.push('extension/catalog.json: quantidade de provedores divergente (rode npm run build:extension).');
+} else {
+  for (const [index, provider] of expectedCatalog.entries()) {
+    const actual = extensionCatalog.providers[index];
+    if (actual.id !== provider.id || actual.url !== provider.url || actual.name !== provider.name) {
+      problems.push(`extension/catalog.json: divergente em ${provider.id} (rode npm run build:extension).`);
+      break;
+    }
+  }
 }
 
 for (const warning of warnings) console.warn(`AVISO  ${warning.replace(root, '.')}`);

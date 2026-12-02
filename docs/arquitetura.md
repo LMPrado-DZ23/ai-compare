@@ -83,6 +83,21 @@ Detalhada em [SECURITY.md](../SECURITY.md). Resumo: allowlist fixa, token com
 comparação em tempo constante, corpo restrito a `provider` + `prompt`, CSP sem
 inline, nenhum segredo no cliente.
 
+## Extensão
+
+A extensão é um produto separado que compartilha o catálogo:
+
+```text
+src/data/providers.js  ──build-extension.mjs──▶  extension/catalog.json
+                                                          │
+                                            extension/popup.js (fetch local)
+```
+
+- Permissão única: `storage`.
+- Sem `host_permissions`, `content_scripts`, `tabs` ou `scripting`.
+- O popup não injeta nada nas páginas: apenas cria abas com as URLs oficiais.
+- `scripts/lint.mjs` falha se o catálogo da extensão divergir do site.
+
 ## Limites conhecidos
 
 - Sem streaming (a resposta chega completa).

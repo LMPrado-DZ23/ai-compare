@@ -26,8 +26,10 @@ corrigindo os defeitos encontrados na auditoria.
 - Exportação de comparação em Markdown, CSV e JSON.
 - Paleta de comandos (Ctrl/⌘ K), atalhos de vista (Ctrl/⌘ 1–7) e trap de foco
   em diálogos com retorno ao gatilho.
-- Suíte de 77 testes de unidade e 12 cenários E2E em Chromium.
-- CI no GitHub Actions (lint, unidade, build e E2E com artefatos).
+- **Extensão MV3** companion com o mesmo catálogo (gerado), permissão única
+  `storage`, popup com prompt, cópia e abertura das IAs selecionadas.
+- Suíte de 94 testes de unidade, 12 cenários E2E do site e 5 da extensão.
+- CI no GitHub Actions (lint, unidade, build, E2E e E2E da extensão com xvfb).
 
 ### Corrigido
 
@@ -50,7 +52,6 @@ corrigindo os defeitos encontrados na auditoria.
 
 - `dist/` versionado e a duplicação de fontes.
 - Código comprimido em linhas únicas e o bundle manual sem módulos.
-- Extensão MV3 desta versão (permanece no repositório histórico; volta na v3.2).
 
 ### Segurança
 

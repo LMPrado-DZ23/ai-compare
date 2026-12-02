@@ -1,0 +1,245 @@
+{
+  "generatedBy": "scripts/build-extension.mjs",
+  "providers": [
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "company": "OpenAI",
+      "url": "https://chatgpt.com/",
+      "initial": "C",
+      "category": "chat"
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "company": "Anthropic",
+      "url": "https://claude.ai/new",
+      "initial": "C",
+      "category": "chat"
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "company": "Google",
+      "url": "https://gemini.google.com/app",
+      "initial": "G",
+      "category": "chat"
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "company": "xAI",
+      "url": "https://grok.com/",
+      "initial": "G",
+      "category": "chat"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "company": "DeepSeek",
+      "url": "https://chat.deepseek.com/",
+      "initial": "D",
+      "category": "chat"
+    },
+    {
+      "id": "qwen",
+      "name": "Qwen",
+      "company": "Alibaba",
+      "url": "https://chat.qwen.ai/",
+      "initial": "Q",
+      "category": "chat"
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi",
+      "company": "Moonshot AI",
+      "url": "https://www.kimi.com/",
+      "initial": "K",
+      "category": "chat"
+    },
+    {
+      "id": "mistral",
+      "name": "Le Chat",
+      "company": "Mistral AI",
+      "url": "https://chat.mistral.ai/chat",
+      "initial": "M",
+      "category": "chat"
+    },
+    {
+      "id": "copilot",
+      "name": "Copilot",
+      "company": "Microsoft",
+      "url": "https://copilot.microsoft.com/",
+      "initial": "C",
+      "category": "chat"
+    },
+    {
+      "id": "poe",
+      "name": "Poe",
+      "company": "Quora",
+      "url": "https://poe.com/",
+      "initial": "P",
+      "category": "chat"
+    },
+    {
+      "id": "huggingchat",
+      "name": "HuggingChat",
+      "company": "Hugging Face",
+      "url": "https://huggingface.co/chat/",
+      "initial": "H",
+      "category": "chat"
+    },
+    {
+      "id": "zai",
+      "name": "Z.ai",
+      "company": "Zhipu AI",
+      "url": "https://chat.z.ai/",
+      "initial": "Z",
+      "category": "chat"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax",
+      "company": "MiniMax",
+      "url": "https://www.minimax.io/",
+      "initial": "M",
+      "category": "chat"
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "company": "Perplexity AI",
+      "url": "https://www.perplexity.ai/",
+      "initial": "P",
+      "category": "research"
+    },
+    {
+      "id": "notebooklm",
+      "name": "NotebookLM",
+      "company": "Google",
+      "url": "https://notebooklm.google.com/",
+      "initial": "N",
+      "category": "research"
+    },
+    {
+      "id": "lmarena",
+      "name": "LMArena",
+      "company": "LMArena",
+      "url": "https://lmarena.ai/",
+      "initial": "A",
+      "category": "research"
+    },
+    {
+      "id": "consensus",
+      "name": "Consensus",
+      "company": "Consensus",
+      "url": "https://consensus.app/",
+      "initial": "C",
+      "category": "research"
+    },
+    {
+      "id": "elicit",
+      "name": "Elicit",
+      "company": "Elicit",
+      "url": "https://elicit.com/",
+      "initial": "E",
+      "category": "research"
+    },
+    {
+      "id": "aistudio",
+      "name": "AI Studio",
+      "company": "Google",
+      "url": "https://aistudio.google.com/",
+      "initial": "A",
+      "category": "code"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "company": "OpenRouter",
+      "url": "https://openrouter.ai/chat",
+      "initial": "O",
+      "category": "code"
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "company": "Groq",
+      "url": "https://console.groq.com/playground",
+      "initial": "G",
+      "category": "code"
+    },
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "company": "Cerebras",
+      "url": "https://cloud.cerebras.ai/",
+      "initial": "C",
+      "category": "code"
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "company": "Ollama",
+      "url": "https://ollama.com/",
+      "initial": "O",
+      "category": "code"
+    },
+    {
+      "id": "v0",
+      "name": "v0",
+      "company": "Vercel",
+      "url": "https://v0.app/",
+      "initial": "v0",
+      "category": "code"
+    },
+    {
+      "id": "lovable",
+      "name": "Lovable",
+      "company": "Lovable",
+      "url": "https://lovable.dev/",
+      "initial": "L",
+      "category": "code"
+    },
+    {
+      "id": "bolt",
+      "name": "Bolt",
+      "company": "StackBlitz",
+      "url": "https://bolt.new/",
+      "initial": "B",
+      "category": "code"
+    },
+    {
+      "id": "replit",
+      "name": "Replit",
+      "company": "Replit",
+      "url": "https://replit.com/",
+      "initial": "R",
+      "category": "code"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "company": "Anysphere",
+      "url": "https://cursor.com/",
+      "initial": "C",
+      "category": "code"
+    },
+    {
+      "id": "manus",
+      "name": "Manus",
+      "company": "Manus",
+      "url": "https://manus.im/",
+      "initial": "M",
+      "category": "agents"
+    },
+    {
+      "id": "genspark",
+      "name": "Genspark",
+      "company": "Genspark",
+      "url": "https://www.genspark.ai/",
+      "initial": "G",
+      "category": "agents"
+    }
+  ]
+}

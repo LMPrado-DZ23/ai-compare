@@ -34,6 +34,9 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/)(?!assets/)(?!.*\\.).*)", "destination": "/index.html" }
-  ]
+    { "source": "/((?!api/)(?!assets/)(?!src/)(?!.*\\.).*)", "destination": "/index.html" }
+  ],
+  "functions": {
+    "api/gateway.js": { "maxDuration": 60 }
+  }
 }
