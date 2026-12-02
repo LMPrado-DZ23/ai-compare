@@ -21,6 +21,9 @@ test('filtros do diretorio nao inventam provedores', () => {
   const free = filterProviders(PROVIDERS, 'free');
   assert.ok(free.some((p) => p.id === 'lumo'));
   assert.ok(free.some((p) => p.id === 'ecogpt'));
+  const api = filterProviders(PROVIDERS, 'api');
+  assert.ok(api.some((p) => p.id === 'chatgpt'), 'chatgpt tem API');
+  assert.ok(api.every((p) => Boolean(p.api)), 'filtro API usa o campo api');
   const local = filterProviders(PROVIDERS, 'local');
   assert.deepEqual(local.map((p) => p.id), ['ollama']);
   const connected = filterProviders(PROVIDERS, 'connected', { connected: ['chatgpt', 'claude'] });

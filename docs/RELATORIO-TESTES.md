@@ -24,7 +24,7 @@ Data: 2026-12-02 · versão 4.21.0
   retry de JSON, retomada, abort), orçamento (UNKNOWN/vencido/pago/reservas),
   checkpoint (passos, conflito, serialização), catálogo (export/import/merge),
   protocolo DZ23, adaptadores, manifesto/DNR/CSP, Vercel/Netlify/hospedagem.
-- **E2E site (15):** boot, rodada, captura, workspaces, tema, paleta, foco,
+- **E2E site (16):** boot, rodada, captura, workspaces, tema, paleta, foco,
   execução paralela, consenso legado completo, exportação/importação, XSS,
   mobile, persistência, modo assistido sem token.
 - **E2E extensão (10):** Workspace com 3 provedores reais em iframe, layouts 1–9

@@ -134,7 +134,7 @@ export function renderDirectory(ctx) {
               ? 'só em aba'
               : 'iframe não testado';
         const iframeTone = compat?.iframe === 'verified' ? 'ok' : compat?.iframe === 'unavailable' ? 'neutral' : 'info';
-        return html`<article class="directory-card" data-search="${`${provider.name} ${provider.company}`.toLowerCase()}" data-auth="${authFor(provider.id)}" data-category="${provider.category}" data-free="${isFreeTier(provider.id) ? '1' : '0'}" data-connected="${added ? '1' : '0'}">
+        return html`<article class="directory-card" data-search="${`${provider.name} ${provider.company}`.toLowerCase()}" data-auth="${authFor(provider.id)}" data-category="${provider.category}" data-free="${isFreeTier(provider.id) ? '1' : '0'}" data-connected="${added ? '1' : '0'}" data-api="${provider.api ? '1' : '0'}">
           <header class="directory-head">
             ${avatar(provider)}
             <div>

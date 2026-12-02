@@ -59,7 +59,7 @@ export function filterProviders(providers, filter, { connected = [] } = {}) {
     case 'connected':
       return list.filter((p) => connectedSet.has(p.id));
     case 'api':
-      return list.filter((p) => p.category === 'code');
+      return list.filter((p) => Boolean(p.api));
     case 'local':
       return list.filter((p) => authFor(p.id) === 'local');
     default:

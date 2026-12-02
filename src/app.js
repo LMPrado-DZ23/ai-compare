@@ -520,7 +520,7 @@ function bindEvents() {
       if (filter === 'no-login') visible = ['no-login', 'guest', 'local'].includes(auth ?? '');
       else if (filter === 'free') visible = card.dataset.free === '1';
       else if (filter === 'connected') visible = card.dataset.connected === '1';
-      else if (filter === 'api') visible = card.dataset.category === 'code';
+      else if (filter === 'api') visible = card.dataset.api === '1';
       else if (filter === 'local') visible = auth === 'local';
       card.hidden = !visible;
     }
