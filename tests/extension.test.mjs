@@ -93,6 +93,7 @@ test('iframes são liberados por regra de sessão limitada à aba (tabIds)', asy
 
 test('config versionada espelha o catálogo e as flags', () => {
   assert.equal(config.version, pkg.version);
+  assert.equal(config.generatedAt, undefined, 'config precisa ser determinística (sem timestamp volátil)');
   assert.equal(config.providers.length, PROVIDER_METADATA.length);
   for (const [index, provider] of PROVIDER_METADATA.entries()) {
     const actual = config.providers[index];

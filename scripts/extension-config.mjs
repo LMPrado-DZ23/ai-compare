@@ -4,7 +4,6 @@ import { PROVIDER_METADATA } from '../src/data/providers.js';
 export function buildProviderConfig(version) {
   return {
     version,
-    generatedAt: new Date().toISOString(),
     providers: PROVIDER_METADATA.map(
       ({
         id,
