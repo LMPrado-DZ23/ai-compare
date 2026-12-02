@@ -419,8 +419,9 @@ export function substituteAgent(debate, agentId, replacement, options = {}) {
   const role = replacement.role ?? team[index].role;
   if (!ROLES.includes(role)) fail('Papel inválido no substituto.');
   const label = debate.labels[agentId];
-  const labels = { ...debate.labels, [replacement.id]: label };
-  delete labels[agentId];
+  const maxLabel = Math.max(0, ...Object.values(debate.labels).map((value) => Number(String(value).replace('P', '')) || 0));
+  const nextLabel = `P${maxLabel + 1}`;
+  const labels = { ...debate.labels, [replacement.id]: nextLabel };
   return {
     ...debate,
     team: team.map((member, position) =>
@@ -430,7 +431,7 @@ export function substituteAgent(debate, agentId, replacement, options = {}) {
     synthesizerId: debate.synthesizerId === agentId ? replacement.id : debate.synthesizerId,
     substitutions: [
       ...(Array.isArray(debate.substitutions) ? debate.substitutions : []),
-      { at: options.now ?? Date.now(), from: agentId, to: replacement.id, stage: debate.stage, round: debate.round, label },
+      { at: options.now ?? Date.now(), from: agentId, to: replacement.id, stage: debate.stage, round: debate.round, historyLabel: label, label: nextLabel },
     ],
   };
 }

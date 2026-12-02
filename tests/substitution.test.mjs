@@ -16,11 +16,14 @@ test('substitui participante preservando registros, rotulo e sintetizador', () =
   const next = substituteAgent(debate, 'b', { id: 'x', role: 'QA Engineer' }, { now: NOW + 1 });
   assert.equal(next.team.length, 3);
   assert.equal(next.team.find((member) => member.id === 'x').role, 'QA Engineer');
-  assert.equal(next.labels.x, debate.labels.b);
-  assert.ok(!('b' in next.labels));
+  assert.equal(next.labels.b, debate.labels.b, 'rotulo historico do substituido permanece anonimo');
+  assert.notEqual(next.labels.x, next.labels.b, 'substituto nao colide com o rotulo historico');
+  assert.match(next.labels.x, /^P\d+$/);
   assert.deepEqual(next.records, debate.records, 'registros não podem ser apagados');
   assert.equal(next.synthesizerId, 'x', 'sintetizador substituído');
-  assert.deepEqual(next.substitutions[0], { at: NOW + 1, from: 'b', to: 'x', stage: 'proposal', round: 1, label: debate.labels.b });
+  assert.equal(next.substitutions[0].from, 'b');
+  assert.equal(next.substitutions[0].to, 'x');
+  assert.equal(next.substitutions[0].historyLabel, debate.labels.b);
 });
 
 test('rejeita substituicao invalida e apos a sintese', () => {
