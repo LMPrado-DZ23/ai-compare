@@ -18,7 +18,7 @@ test('vercel.json aponta para o build estático correto', () => {
   assert.equal(vercel.buildCommand, 'npm run build');
   assert.equal(vercel.outputDirectory, 'dist');
   assert.equal(vercel.framework, null);
-  assert.equal(vercel.cleanUrls, true);
+  assert.equal(vercel.cleanUrls, false, 'cleanUrls precisa ficar false para o rewrite /index.html funcionar');
   assert.equal(vercel.trailingSlash, false);
 });
 
