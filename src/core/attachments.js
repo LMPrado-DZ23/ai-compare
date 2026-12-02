@@ -27,5 +27,17 @@ export function composeGoal(goal, attachments = [], maxChars = ATTACHMENT_LIMITS
   const blocks = list.map((item) => `--- ANEXO: ${item.name} ---\n${item.text.trim()}`).join('\n\n');
   const full = `${base}\n\n${blocks}`;
   if (full.length <= maxChars) return full;
-  return `${full.slice(0, maxChars)}\n\n[... anexos truncados]`;
+  const marker = '\n\n[... anexos truncados]';
+  if (maxChars <= marker.length) return marker.slice(0, maxChars);
+  return `${full.slice(0, maxChars - marker.length)}${marker}`;
 }
+
+/**
+ * Separa o que pode ser persistido (texto digitado) do que NUNCA deve ir para
+ * storage/export (conteúdo dos anexos, usado só como prompt desta missão).
+ */
+export function preparePrompt(text, attachments = []) {
+  const draft = String(text ?? '').trim();
+  return { draft, goal: composeGoal(draft, attachments) };
+}
+

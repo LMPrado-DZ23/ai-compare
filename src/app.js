@@ -13,7 +13,7 @@ import {
 import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
-import { createAttachment, composeGoal, ATTACHMENT_LIMITS } from './core/attachments.js';
+import { createAttachment, preparePrompt, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
 import {
   ROLES,
@@ -887,13 +887,13 @@ function askPanel(providerId, text) {
   });
 }
 
-async function startDebate() {
+async function startDebate(goalOverride) {
   if (runtime.debateRunning) {
     toast('Já existe um debate em andamento.', 'info');
     return;
   }
   const workspace = currentWorkspace(store.getState());
-  const goal = workspace.draft.trim();
+  const goal = (typeof goalOverride === 'string' && goalOverride.trim() ? goalOverride : workspace.draft).trim();
   if (!goal) {
     toast('Escreva o objetivo do debate no prompt.', 'error');
     return;
@@ -1255,14 +1255,15 @@ async function handleAction(action, element, event) {
           toast('Adicione pelo menos duas IAs no workspace primeiro.', 'error');
           return;
         }
-        updateWorkspace(workspace.id, () => ({ draft: composeGoal(text, runtime.attachments) }));
+        const prepared = preparePrompt(text, runtime.attachments);
+        updateWorkspace(workspace.id, () => ({ draft: prepared.draft }));
         runtime.attachments = [];
         document.getElementById('orchestrator-input').value = '';
         const list = document.getElementById('orchestrator-attachments');
         if (list) list.replaceChildren();
         navigate('workspace');
         await new Promise((resolve) => setTimeout(resolve, 500));
-        await startDebate();
+        await startDebate(prepared.goal);
         return;
       }
 

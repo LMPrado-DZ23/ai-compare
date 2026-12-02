@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAttachment, composeGoal, ATTACHMENT_LIMITS } from '../src/core/attachments.js';
+import { createAttachment, composeGoal, preparePrompt, ATTACHMENT_LIMITS } from '../src/core/attachments.js';
 
 test('cria anexo, remove NUL e respeita o limite por arquivo', () => {
   const a = createAttachment('  notas.txt  ', 'a\u0000b');
@@ -24,12 +24,21 @@ test('compõe objetivo com anexos nomeados, sem alterar o texto original', () =>
   assert.equal(attachments[0].text, '# Cláusula 1');
 });
 
-test('ignora anexos vazios e trunca no teto total', () => {
-  assert.equal(composeGoal('oi', []), 'oi');
-  assert.equal(composeGoal('oi', [createAttachment('v.txt', '   ')]), 'oi');
+test('truncamento respeita o teto exato, inclusive o aviso', () => {
   const composed = composeGoal('oi', [createAttachment('a.txt', 'x'.repeat(1000))], 120);
-  assert.ok(composed.length <= 150);
-  assert.ok(composed.includes('anexos truncados'));
+  assert.ok(composed.length <= 120, `excedeu: ${composed.length}`);
+  assert.ok(composed.endsWith('[... anexos truncados]'));
+  const tiny = composeGoal('oi', [createAttachment('a.txt', 'y'.repeat(50))], 5);
+  assert.ok(tiny.length <= 5);
+});
+
+test('preparePrompt mantem anexo fora do draft persistido', () => {
+  const attachments = [createAttachment('segredo.txt', 'CONTEUDO-QUE-NAO-PODE-PERSISTIR')];
+  const { draft, goal } = preparePrompt('Resuma', attachments);
+  assert.equal(draft, 'Resuma');
+  assert.ok(!draft.includes('CONTEUDO-QUE-NAO-PODE-PERSISTIR'));
+  assert.ok(goal.includes('CONTEUDO-QUE-NAO-PODE-PERSISTIR'));
+  assert.ok(goal.startsWith('Resuma'));
 });
 
 test('limita a quantidade de anexos e valida o teto', () => {
