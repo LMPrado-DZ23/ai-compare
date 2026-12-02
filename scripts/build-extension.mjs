@@ -6,6 +6,7 @@
  * app.html/compare.html.
  */
 import { build as esbuild } from 'esbuild';
+import { removeDir } from './fs-utils.mjs';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -128,7 +129,7 @@ await writeFile(join(source, 'manifest.json'), `${JSON.stringify(manifest, null,
  * Montagem do pacote
  * ---------------------------------------------------------------- */
 
-await rm(dist, { recursive: true, force: true });
+await removeDir(dist);
 await mkdir(dist, { recursive: true });
 
 await cp(join(root, 'src'), join(dist, 'src'), { recursive: true });
