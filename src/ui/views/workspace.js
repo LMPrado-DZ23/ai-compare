@@ -135,6 +135,7 @@ export function renderWorkspace(ctx) {
                   <option value="embeds" ${ctx.runtime?.executionMode === 'embeds' ? 'selected' : ''}>Painéis embutidos</option>
                 </select>
                 <button type="button" class="btn btn-ghost" data-action="open-provider-tabs" title="Abre as abas para você entrar na conta">${icon('external', 16)} Abrir abas</button>
+                <button type="button" class="btn btn-ghost" data-action="open-grid" title="Abre cada IA em uma janela real, lado a lado (para quem recusa painel)">${icon('columns', 16)} Grade de janelas</button>
                 <label class="sr-only" for="debate-mode">Modo de debate</label>
                 <select id="debate-mode" class="debate-mode" aria-label="Modo de debate">
                   ${DEBATE_MODES.map((mode) => html`<option value="${mode}">${DEBATE_MODE_LABELS[mode] ?? mode}</option>`)}

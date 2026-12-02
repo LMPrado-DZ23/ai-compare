@@ -215,6 +215,77 @@ async function focusProviderTab(message: FocusTabMessage): Promise<boolean> {
   }
 }
 
+interface GridMessage {
+  type: 'DZ23_OPEN_GRID';
+  missionId: string;
+  bounds: { width: number; height: number };
+  providers: Array<{ id: string; url: string }>;
+}
+
+function isOpenGrid(value: unknown): value is GridMessage {
+  if (typeof value !== 'object' || value === null) return false;
+  const m = value as Record<string, unknown>;
+  return (
+    m.type === 'DZ23_OPEN_GRID' &&
+    typeof m.missionId === 'string' &&
+    typeof m.bounds === 'object' &&
+    Array.isArray(m.providers) &&
+    m.providers.length > 0 &&
+    m.providers.length <= 4 &&
+    m.providers.every((p) => typeof p === 'object' && p !== null && typeof (p as Record<string, unknown>).url === 'string')
+  );
+}
+
+/**
+ * Grade de janelas reais: cada IA numa janela própria, lado a lado.
+ * É o caminho compatível para provedores que recusam iframe — sem alterar
+ * cabeçalhos de segurança do navegador nem falsificar contexto de requisição.
+ */
+async function openGrid(message: GridMessage): Promise<{ ok: boolean; tabs: string[]; reason?: string }> {
+  const total = message.providers.length;
+  const cols = total <= 1 ? 1 : 2;
+  const rows = Math.ceil(total / cols);
+  const width = Math.max(480, Math.floor(message.bounds.width / cols));
+  const height = Math.max(420, Math.floor(message.bounds.height / rows));
+  const tabs: string[] = [];
+  for (let index = 0; index < total; index += 1) {
+    const provider = message.providers[index]!;
+    let url: URL;
+    try {
+      url = new URL(provider.url);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'https:') continue;
+    const column = index % cols;
+    const row = Math.floor(index / cols);
+    try {
+      const win = await chrome.windows.create({
+        url: url.href,
+        focused: index === 0,
+        type: 'normal',
+        left: column * width,
+        top: row * height,
+        width,
+        height,
+      });
+      const tabId = win?.tabs?.[0]?.id;
+      if (typeof tabId === 'number') {
+        registerTab(message.missionId, provider.id, tabId);
+        try {
+          await chrome.tabs.update(tabId, { autoDiscardable: false });
+        } catch {
+          /* recurso opcional */
+        }
+        tabs.push(provider.id);
+      }
+    } catch (error) {
+      return { ok: false, tabs, reason: String(error) };
+    }
+  }
+  return { ok: tabs.length > 0, tabs };
+}
+
 interface TabProbeMessage {
   type: 'DZ23_TAB_PROBE';
   missionId: string;
@@ -331,6 +402,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     void askTab(message)
       .then((result) => sendResponse(result))
       .catch((error: unknown) => sendResponse({ ok: false, reason: String(error) }));
+    return true;
+  }
+  if (isOpenGrid(message)) {
+    void openGrid(message)
+      .then((result) => sendResponse(result))
+      .catch((error: unknown) => sendResponse({ ok: false, tabs: [], reason: String(error) }));
     return true;
   }
   if (isTabProbe(message)) {

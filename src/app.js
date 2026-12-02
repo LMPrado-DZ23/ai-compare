@@ -112,6 +112,54 @@ const runtime = {
  * Boot
  * ------------------------------------------------------------------ */
 
+export /** Baixa um JSON local (sem rede, sem chaves) para diagnóstico. */
+function downloadJson(name, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * Autodiagnóstico acionado por URL (`?selftest=1` ou `?selftest=send`): mede o
+ * estado real das abas e, opcionalmente, envia um prompt curto para até 3 IAs.
+ * Nunca inclui chave, cookie ou token.
+ */
+async function runSelfTest(mode) {
+  const workspace = currentWorkspace(store.getState());
+  const ids = workspace?.providerIds ?? [];
+  const report = {
+    at: new Date().toISOString(),
+    mode,
+    version: runtime.version,
+    providers: [],
+    sends: [],
+    frames: runtime.frameStatus,
+  };
+  const results = await checkConnections(ids, { silent: true });
+  report.providers = Object.entries(results).map(([id, entry]) => ({ id, state: entry.state, detail: entry.detail }));
+  if (mode === 'send') {
+    const ready = ids
+      .map((id) => providerById(store.getState(), id))
+      .filter((provider) => provider && CONNECTION_STATES[runtime.connections[provider.id]?.state]?.operational)
+      .slice(0, 3);
+    for (const provider of ready) {
+      try {
+        const text = await askTab(provider.id, 'Responda apenas com a palavra: ok');
+        report.sends.push({ id: provider.id, ok: true, chars: text.length, preview: text.slice(0, 240) });
+      } catch (error) {
+        report.sends.push({ id: provider.id, ok: false, reason: String(error?.message ?? error).slice(0, 200) });
+      }
+    }
+  }
+  downloadJson('dz23-selftest.json', report);
+  toast(`Autodiagnóstico (${mode}) concluído: relatório baixado.`);
+  return report;
+}
+
 export async function boot() {
   const mode = await initStorage();
   runtime.storage.mode = mode;
@@ -189,6 +237,13 @@ export async function boot() {
 
   await loadMissionForActiveWorkspace();
   renderView();
+  const selftest = new URLSearchParams(location.search).get('selftest');
+  if (IS_EXTENSION && selftest && !runtime.selfTested) {
+    runtime.selfTested = true;
+    setTimeout(() => {
+      void runSelfTest(selftest === 'send' ? 'send' : 'probe').catch((error) => toast(`Autodiagnóstico falhou: ${String(error).slice(0, 120)}`, 'error'));
+    }, 1500);
+  }
   if (IS_EXTENSION) {
     runtime.gateway = { status: 'unavailable', providers: 0 };
     void loadExtensionConfig();
@@ -1253,6 +1308,29 @@ async function preflightTabs(participants) {
 }
 
 /** Missão rápida: 3 provedores operacionais (não dispara em 13 contas de uma vez). */
+/** Grade de janelas reais, lado a lado, para provedores que recusam iframe. */
+async function openWindowGrid() {
+  if (!IS_EXTENSION) return;
+  const providers = currentWorkspace(store.getState()).providerIds
+    .map((id) => providerById(store.getState(), id))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (!providers.length) {
+    toast('Nenhuma IA no workspace.', 'info');
+    return;
+  }
+  const reply = await chrome.runtime
+    .sendMessage({
+      type: 'DZ23_OPEN_GRID',
+      missionId: ensureMissionId(),
+      bounds: { width: window.screen.availWidth, height: window.screen.availHeight },
+      providers: providers.map((provider) => ({ id: provider.id, url: provider.url })),
+    })
+    .catch((error) => ({ ok: false, reason: String(error) }));
+  if (reply?.ok) toast(`Grade aberta com ${reply.tabs.length} janela(s) reais.`);
+  else toast(`Grade não abriu: ${reply?.reason ?? 'motivo desconhecido'}`, 'error');
+}
+
 async function startQuickDebate() {
   const workspace = currentWorkspace(store.getState());
   const all = workspace.providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean);
@@ -2049,6 +2127,10 @@ async function handleAction(action, element, event) {
         renderView();
         return;
       }
+
+      case 'open-grid':
+        void openWindowGrid();
+        return;
 
       case 'start-quick-debate':
         void startQuickDebate();

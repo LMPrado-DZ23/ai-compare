@@ -75,7 +75,7 @@ try {
 
   await scenario('padrão embute os chats reais; abas orquestradas ficam opcionais', async () => {
     assert.equal(await page.locator('article.panel').count(), 4);
-    assert.equal(await page.locator('iframe[data-frame]').count(), 4, 'chatgpt, claude, gemini e deepseek devem ser iframes no padrão');
+    assert.equal(await page.locator('iframe[data-frame]').count(), 3, 'chatgpt, claude e deepseek são painéis; Gemini usa aba');
     assert.equal(await page.locator('#execution-mode').inputValue(), 'embeds');
     const frames = await page.evaluate(() =>
       [...document.querySelectorAll('iframe[data-frame]')].map((frame) => ({
@@ -87,8 +87,7 @@ try {
     assert.match(byProvider.chatgpt, /^https:\/\/chatgpt\.com\//);
     assert.match(byProvider.claude, /^https:\/\/claude\.ai\//);
     assert.match(byProvider.deepseek, /^https:\/\/chat\.deepseek\.com\//);
-    assert.match(byProvider.gemini, /^https:\/\/gemini\.google\.com\//);
-    assert.ok((await page.locator('[data-action="connect-provider"]').count()) >= 4, 'cada painel precisa de Conectar');
+    assert.ok((await page.locator('[data-action="connect-provider"]').count()) >= 3, 'cada painel precisa de Conectar');
     assert.equal(await page.locator('#debate-mode option').count(), 10, 'faltam os 10 modos de debate');
     assert.equal(await page.locator('[data-action="start-debate"]').count(), 1);
     await page.screenshot({ path: `${artifacts}09-app-extension.png`, fullPage: true });
