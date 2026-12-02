@@ -8,7 +8,7 @@ Data: 2026-12-02 · versão 4.19.2
 |---|---|
 | `npm run lint` | LINT OK — 27 arquivos, 0 aviso |
 | `npm run typecheck` | tsc strict, 0 erro |
-| `npm test` | **214 testes, 213 pass, 0 fail** |
+| `npm test` | **214 testes, 214 pass, 0 fail** |
 | `npm run build` | dist/ 76 arquivos; dist-extension/ 127 entradas |
 | `node e2e/run.mjs` | **14/14** cenários do site |
 | `node e2e/extension.mjs` | **10/10** cenários com extensão carregada |
