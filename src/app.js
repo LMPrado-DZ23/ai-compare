@@ -1027,6 +1027,12 @@ async function startDebate(goalOverride) {
   runtime.debateRunning = true;
   runtime.debate = null;
   runtime.extraRequirements = [];
+  const savedTeam = await getItem(teamConfigKey(workspace.id)).catch(() => null);
+  const fallbackOf = new Map(
+    (Array.isArray(savedTeam?.members) ? savedTeam.members : [])
+      .filter((member) => member && member.id && member.fallback)
+      .map((member) => [member.id, member.fallback]),
+  );
   const persist = (debate) => {
     if (!IS_EXTENSION) return;
     void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id, requirements: runtime.extraRequirements })).catch(() => undefined);
@@ -1038,6 +1044,18 @@ async function startDebate(goalOverride) {
       team,
       mode,
       transport: ({ agentId, prompt }) => askPanel(agentId, applyRequirements(prompt, runtime.extraRequirements)),
+      onAgentFailure: async ({ agentId, prompt }) => {
+        const fallbackId = fallbackOf.get(agentId);
+        if (!fallbackId || fallbackId === agentId) return null;
+        const member = team.find((item) => item.id === agentId);
+        try {
+          const text = await askPanel(fallbackId, applyRequirements(prompt, runtime.extraRequirements));
+          if (typeof text !== 'string' || !text.trim()) return null;
+          return { replacement: { id: fallbackId, role: member?.role ?? 'Tech Lead' }, text };
+        } catch {
+          return null;
+        }
+      },
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING') persist(event.debate);
@@ -1265,6 +1283,9 @@ function updateDebateUI(event) {
         const name = (debate.team ?? []).find((agent) => agent.id === id)?.name ?? id;
         appendChatEntry(chatEntry(record, name));
       }
+    }
+    if (event?.type === 'substituted') {
+      appendChatEntry({ key: `fallback-${event.to}-${Date.now()}`, who: 'Orquestrador', label: 'Fallback', body: `${event.from} falhou; ${event.to} assumiu o passo.` });
     }
     if (event?.type === 'done') appendChatEntry(finalEntry(debate));
     populateSubstitute(debate);
