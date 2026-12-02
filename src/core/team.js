@@ -56,7 +56,7 @@ export function resolveTeam(mode, { auto = [], manual = [], all = [] } = {}, { m
   const list = (Array.isArray(source) ? source : []).filter((item) => item && item.id);
   const unique = [];
   for (const item of list) {
-    if (!unique.some((entry) => entry.id === item.id)) unique.push({ id: item.id, role: item.role ?? 'Especialista', department: item.department ?? 'Arquitetura' });
+    if (!unique.some((entry) => entry.id === item.id)) unique.push({ id: item.id, role: item.role ?? 'Tech Lead', department: item.department ?? 'Arquitetura' });
   }
   if (unique.length < 2) throw new Error('A equipe precisa de ao menos 2 participantes.');
   if (unique.length > max) throw new Error(`A equipe aceita no máximo ${max} participantes.`);

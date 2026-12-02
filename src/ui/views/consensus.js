@@ -6,7 +6,7 @@ import { avatar, badge, emptyState, progressBar } from '../components.js';
 import { STAGE_LABELS, ROLES, CRITERIA, progress as missionProgress } from '../../core/consensus.js';
 import { CONSENSUS_MODES } from '../../data/policy.js';
 import { navHref } from '../../lib/paths.js';
-import { DEPARTMENTS } from '../../core/team.js';
+import { DEPARTMENTS, suggestTeam } from '../../core/team.js';
 
 const STATUS_LABEL = {
   RUNNING: 'Em andamento',
@@ -46,8 +46,8 @@ function setupView(ctx) {
   const { workspace, state, runtime } = ctx;
   const candidates = providersOf(state);
   const selected = new Set(runtime.team ?? (workspace.providerIds.length ? workspace.providerIds : candidates.slice(0, 4).map((p) => p.id)));
-  const suggested = (runtime.team ?? (workspace.providerIds.length ? workspace.providerIds : candidates.slice(0, 4).map((p) => p.id))).map((id) => candidates.find((p) => p.id === id)).filter(Boolean).slice(0, 4);
-  if (!suggested.length) suggested.push(...candidates.slice(0, 4));
+  const suggested = suggestTeam(workspace.draft || runtime.mission?.goal || '', candidates, { size: 4 });
+  if (suggested.length < 2) suggested.push(...candidates.slice(0, 4).map((p) => ({ id: p.id, name: p.name, role: 'Tech Lead', department: 'Arquitetura' })));
 
   return html`<section class="section">
     ${candidates.length < 2
@@ -131,7 +131,7 @@ function setupView(ctx) {
               <ul class="team-suggested">
                 ${suggested.map((provider, index) => html`<li>${avatar(provider, 'sm')}<span><strong>${provider.name}</strong> · ${ROLES[index % ROLES.length]} · ${DEPARTMENTS[index % DEPARTMENTS.length]}</span></li>`) }
               </ul>
-              ${suggested.map((provider) => html`<input type="hidden" name="auto-team" value="${provider.id}" />`)}
+              ${suggested.map((provider) => html`<input type="hidden" name="auto-team" value="${provider.id}" /><input type="hidden" name="auto-role" value="${provider.role}" />`)}
             </div>
             <div class="team-panel" data-team-panel="manual" hidden>
               <div class="team-grid" id="team-rows">

@@ -2507,7 +2507,11 @@ async function createMissionFromForm(form) {
       }))
     : mode === 'all'
       ? data.getAll('all-team').map((id) => ({ id: String(id), role: ROLES[0] }))
-      : data.getAll('auto-team').map((id) => ({ id: String(id), role: ROLES[0] }));
+      : (() => {
+          const ids = data.getAll('auto-team').map(String);
+          const roles = data.getAll('auto-role').map(String);
+          return ids.map((id, index) => ({ id, role: roles[index] || ROLES[0] }));
+        })();
   const seen = new Set();
   const members = entries.filter((entry) => entry.id && !seen.has(entry.id) && seen.add(entry.id));
   if (members.length < 2) {
