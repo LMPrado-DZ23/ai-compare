@@ -1044,18 +1044,7 @@ async function startDebate(goalOverride) {
       team,
       mode,
       transport: ({ agentId, prompt }) => askPanel(agentId, applyRequirements(prompt, runtime.extraRequirements)),
-      onAgentFailure: async ({ agentId, prompt }) => {
-        const fallbackId = fallbackOf.get(agentId);
-        if (!fallbackId || fallbackId === agentId) return null;
-        const member = team.find((item) => item.id === agentId);
-        try {
-          const text = await askPanel(fallbackId, applyRequirements(prompt, runtime.extraRequirements));
-          if (typeof text !== 'string' || !text.trim()) return null;
-          return { replacement: { id: fallbackId, role: member?.role ?? 'Tech Lead' }, text };
-        } catch {
-          return null;
-        }
-      },
+      onAgentFailure: makeFallbackHandler(team, fallbackOf),
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING') persist(event.debate);
@@ -1293,11 +1282,33 @@ function updateDebateUI(event) {
 }
 
 /** Continua a missão a partir do checkpoint, pulando passos já respondidos. */
+function makeFallbackHandler(team, fallbackOf) {
+  return async ({ agentId, prompt }) => {
+    const fallbackId = fallbackOf.get(agentId);
+    if (!fallbackId || fallbackId === agentId) return null;
+    const member = team.find((item) => item.id === agentId);
+    try {
+      const text = await askPanel(fallbackId, applyRequirements(prompt, runtime.extraRequirements));
+      if (typeof text !== 'string' || !text.trim()) return null;
+      return { replacement: { id: fallbackId, role: member?.role ?? 'Tech Lead' }, text };
+    } catch {
+      return null;
+    }
+  };
+}
+
 async function continueDebate(checkpoint) {
   if (runtime.debateRunning) return;
   runtime.debateRunning = true;
   runtime.debate = checkpoint.debate;
   runtime.extraRequirements = Array.isArray(checkpoint.requirements) ? checkpoint.requirements : [];
+  const resumeWorkspace = currentWorkspace(store.getState());
+  const resumeTeam = await getItem(teamConfigKey(resumeWorkspace.id)).catch(() => null);
+  const resumeFallback = new Map(
+    (Array.isArray(resumeTeam?.members) ? resumeTeam.members : [])
+      .filter((member) => member && member.id && member.fallback)
+      .map((member) => [member.id, member.fallback]),
+  );
   document.querySelector('.resume-banner')?.remove();
   updateDebateUI({ type: 'resume', debate: checkpoint.debate });
   try {
@@ -1311,6 +1322,7 @@ async function continueDebate(checkpoint) {
       debate: checkpoint.debate,
       checkpoint,
       transport: ({ agentId, prompt }) => askPanel(agentId, applyRequirements(prompt, runtime.extraRequirements)),
+      onAgentFailure: makeFallbackHandler(checkpoint.debate.team, resumeFallback),
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING' && IS_EXTENSION) {
