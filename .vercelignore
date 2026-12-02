@@ -1,0 +1,13 @@
+# Arquivos que não precisam subir para a Vercel
+e2e/artifacts
+e2e/.cache
+dist
+dist-extension
+node_modules
+.git
+.github
+docs/screenshot-*.png
+_baseline
+_verify
+_source
+_tools

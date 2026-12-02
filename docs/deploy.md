@@ -16,6 +16,31 @@
 4. Output Directory: `dist` (idem).
 5. Root Directory: `./`.
 
+## 2.1 Deploy por linha de comando
+
+Com um token em `VERCEL_TOKEN` (vercel.com/account/tokens):
+
+```bash
+npm run deploy
+# ou
+VERCEL_TOKEN=... VERCEL_TEAM_ID=team_xxx npm run deploy
+```
+
+O script autentica, confere se o projeto existe, vincula `.vercel/project.json`
+e publica. Se o token não puder criar projeto, ele explica o motivo em vez de
+falhar com erro genérico.
+
+> **Permissão do token.** Tokens criados com escopo de projeto não criam projetos
+> novos, e contas marcadas como `limited` pela Vercel só recebem deploy em projeto
+> já existente. Nesses casos, crie o projeto pelo painel (2. acima) antes de rodar
+> o script, ou gere um token com escopo de conta/equipe que tenha permissão de
+> criação. O erro da API é `403 You don't have permission to create the project`.
+
+O workflow `.github/workflows/deploy-vercel.yml` faz o mesmo no CI: se o segredo
+`VERCEL_TOKEN` existir, publica a cada push na `main`; se não existir, apenas
+ignora o deploy sem quebrar o pipeline. Opcionalmente configure também
+`VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` para fixar o projeto.
+
 ## 3. Variáveis de ambiente
 
 Mínimo para o site funcionar (modo assistido, sem gateway):

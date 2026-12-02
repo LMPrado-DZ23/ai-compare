@@ -18,6 +18,7 @@
     "test:e2e:extension": "node e2e/extension.mjs",
     "lint": "node scripts/lint.mjs",
     "check": "npm run lint && npm test && npm run build",
+    "deploy": "node scripts/deploy-vercel.mjs",
     "check:urls": "node scripts/check-urls.mjs"
   },
   "devDependencies": {
