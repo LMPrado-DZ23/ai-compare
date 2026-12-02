@@ -240,7 +240,7 @@ test('content script só age em iframe e valida origem', async () => {
 test('service worker usa permissão e regra dinâmica para domínio personalizado', async () => {
   const source = await readFile(join(root, 'extension-src', 'background.ts'), 'utf8');
   assert.match(source, /chrome\.permissions\.request/);
-  assert.match(source, /updateDynamicRules/);
+  assert.doesNotMatch(source, /updateDynamicRules|Sec-Fetch/);
   assert.match(source, /requestDomains/);
   assert.ok(!/['"]main_frame['"]/.test(source));
 });

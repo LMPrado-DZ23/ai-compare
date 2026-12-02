@@ -30,11 +30,6 @@ async function enableFrames(tabId: number): Promise<boolean> {
         priority: 1,
         action: {
           type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
-          requestHeaders: [
-            { header: 'Sec-Fetch-Dest', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'document' },
-            { header: 'Sec-Fetch-Site', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'same-origin' },
-            { header: 'Sec-Fetch-Mode', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'navigate' },
-          ],
           responseHeaders: [
             { header: 'x-frame-options', operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
             { header: 'content-security-policy', operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
@@ -99,42 +94,16 @@ async function storeAnswer(message: StoreAnswerMessage): Promise<void> {
 }
 
 async function allowOrigin(origin: string): Promise<boolean> {
-  let host: string;
   try {
     const url = new URL(origin);
     if (url.protocol !== 'https:') return false;
-    host = url.hostname;
   } catch {
     return false;
   }
   const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
   if (!granted) return false;
-  const ruleId = 1000 + (Date.now() % 100000);
-  await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [ruleId],
-    addRules: [
-      {
-        id: ruleId,
-        priority: 2,
-        action: {
-          type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
-          requestHeaders: [
-            { header: 'Sec-Fetch-Dest', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'document' },
-            { header: 'Sec-Fetch-Site', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'same-origin' },
-            { header: 'Sec-Fetch-Mode', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: 'navigate' },
-          ],
-          responseHeaders: [
-            { header: 'x-frame-options', operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
-            { header: 'content-security-policy', operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
-          ],
-        },
-        condition: {
-          resourceTypes: [chrome.declarativeNetRequest.ResourceType.SUB_FRAME],
-          requestDomains: [host],
-        },
-      },
-    ],
-  });
+  // Não removemos XFO/CSP de forma global: a regra dinâmica valeria para
+  // qualquer aba que embutisse o host. Provedores personalizados usam aba.
   return true;
 }
 
