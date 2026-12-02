@@ -52,6 +52,9 @@ let html = await readFile(join(dist, 'index.html'), 'utf8');
 if (!html.includes('<base href="/"')) {
   throw new Error('index.html precisa conter <base href="/" /> para o build ajustar a subpasta.');
 }
+const buildVersion = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
+html = html.replace('assets/app.css', `assets/app.css?v=${buildVersion}`);
+html = html.replace('src/main.js', `src/main.js?v=${buildVersion}`);
 const head = (pattern, replacement) => {
   if (!pattern.test(html)) throw new Error(`index.html sem o padrão esperado: ${pattern}`);
   html = html.replace(pattern, replacement);

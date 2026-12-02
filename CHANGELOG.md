@@ -4,6 +4,16 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.19.1] — 2026-12-02
+
+### Corrigido
+
+- **CSS antigo em cache**: `assets/app.css` e `src/main.js` passam a ser
+  referenciados com `?v=<versão>` no build, e `/assets/*` na Vercel deixa de
+  usar `max-age=3600` (agora `max-age=0, must-revalidate`). Isso explica o
+  print em que o rodapé do card ainda vazava: o navegador servia o CSS anterior.
+- E2E do diretório continua exigindo 0 elementos fora do card em 30 cards.
+
 ## [4.19.0] — 2026-12-02
 
 ### Adicionado
