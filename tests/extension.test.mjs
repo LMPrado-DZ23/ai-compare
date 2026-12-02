@@ -43,15 +43,20 @@ const FRAME_HOSTS = [...new Set(PROVIDERS.filter((p) => p.supportIframe).map(({ 
 
 test('manifesto MV3 com permissões mínimas e sem <all_urls>', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions.slice().sort(), ['declarativeNetRequest', 'scripting', 'sidePanel', 'storage'].sort());
+  assert.deepEqual(manifest.permissions.slice().sort(), ['declarativeNetRequest', 'sidePanel', 'storage', 'unlimitedStorage'].sort());
+  assert.ok(!manifest.permissions.includes('scripting'));
   assert.ok(!manifest.host_permissions.includes('<all_urls>'));
   assert.deepEqual(manifest.host_permissions.slice().sort(), ORIGINS.slice().sort());
   assert.equal(manifest.background.service_worker, 'background.js');
   assert.equal(manifest.background.type, 'module');
   assert.equal(manifest.side_panel.default_path, 'app.html');
-  assert.equal(manifest.action.default_popup, undefined, 'ícone deve abrir app.html, não popup');
+  assert.equal(manifest.action.default_popup, 'popup.html');
   assert.ok(manifest.key, 'chave fixa ausente');
   assert.equal(extensionIdFromKey(publicKey), extensionIdFromKey(manifest.key));
+  for (const host of ['http://localhost:11434/*', 'https://openrouter.ai/*', 'https://dz23-ai-compare.vercel.app/*']) {
+    assert.ok(manifest.optional_host_permissions.includes(host), host);
+  }
+  assert.ok(!manifest.optional_host_permissions.includes('<all_urls>'));
 });
 
 test('content script cobre o catálogo e roda em todos os frames', () => {
@@ -239,12 +244,19 @@ test('service worker usa permissão e regra dinâmica para domínio personalizad
   assert.ok(!/['"]main_frame['"]/.test(source));
 });
 
-test('arquivos da extensão existem e não há sobra de popup', async () => {
-  for (const file of ['compare.html', 'compare.css', 'compare.js', 'public-key.txt']) {
+test('arquivos da extensão existem e o popup é seguro', async () => {
+  for (const file of ['compare.html', 'compare.css', 'compare.js', 'public-key.txt', 'popup.html', 'popup.js', 'popup.css']) {
     const info = await stat(ext(file));
     assert.ok(info.size > 100, `${file} vazio`);
   }
-  for (const ghost of ['popup.html', 'popup.js', 'panel.html', 'inject.js', 'catalog.json']) {
+  const popupJs = await read('popup.js');
+  const popupHtml = await read('popup.html');
+  assert.ok(!popupJs.includes('innerHTML'));
+  assert.ok(!/eval\s*\(|new Function/.test(popupJs));
+  assert.ok(!popupHtml.includes('style='));
+  assert.ok(!/<script(?![^>]*src=)/.test(popupHtml), 'script inline no popup');
+  assert.match(popupJs, /chrome\.storage\.local/);
+  for (const ghost of ['panel.html', 'inject.js', 'catalog.json']) {
     await assert.rejects(stat(ext(ghost)), `${ghost} não deveria existir`);
   }
 });

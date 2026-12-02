@@ -143,17 +143,24 @@ const extensionDir = join(root, 'extension');
 const extManifest = JSON.parse(await readFile(join(extensionDir, 'manifest.json'), 'utf8'));
 if (extManifest.manifest_version !== 3) problems.push('extension/manifest.json: precisa ser MV3.');
 
-const allowedPermissions = new Set(['declarativeNetRequest', 'storage', 'sidePanel', 'scripting']);
+const allowedPermissions = new Set(['declarativeNetRequest', 'storage', 'unlimitedStorage', 'sidePanel']);
 for (const permission of extManifest.permissions ?? []) {
   if (!allowedPermissions.has(permission)) {
     problems.push(`extension/manifest.json: permissão não prevista (${permission}).`);
   }
 }
-for (const forbidden of ['cookies', 'tabs', 'clipboardRead', 'history', 'identity', '<all_urls>']) {
+for (const forbidden of ['cookies', 'tabs', 'clipboardRead', 'history', 'identity', 'scripting', '<all_urls>']) {
   if ((extManifest.permissions ?? []).includes(forbidden)) {
     problems.push(`extension/manifest.json: permissão proibida (${forbidden}).`);
   }
 }
+
+const optionalHosts = extManifest.optional_host_permissions ?? [];
+for (const required of ['http://localhost:11434/*', 'https://openrouter.ai/*', 'https://dz23-ai-compare.vercel.app/*']) {
+  if (!optionalHosts.includes(required)) problems.push(`extension/manifest.json: optional_host_permissions sem ${required}.`);
+}
+if (optionalHosts.includes('<all_urls>')) problems.push('extension/manifest.json: optional <all_urls> proibido.');
+if (extManifest.action?.default_popup !== 'popup.html') problems.push('extension/manifest.json: popup ausente.');
 
 const expectedOrigins = [...new Set(PROVIDERS.map(({ url }) => `${new URL(url).origin}/*`))];
 const hostPermissions = extManifest.host_permissions ?? [];
@@ -216,7 +223,7 @@ if (!Array.isArray(config.providers) || config.providers.length !== PROVIDERS.le
   }
 }
 
-for (const file of ['compare.html', 'compare.js', 'compare.css', 'public-key.txt', 'adapters.json']) {
+for (const file of ['compare.html', 'compare.js', 'compare.css', 'public-key.txt', 'adapters.json', 'popup.html', 'popup.js', 'popup.css']) {
   try {
     await stat(join(extensionDir, file));
   } catch {

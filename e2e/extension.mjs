@@ -208,6 +208,20 @@ try {
     await malicious.close();
   });
 
+  await scenario('popup salva o rascunho no storage', async () => {
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.fill('#prompt', 'objetivo salvo no popup');
+    await popup.click('#save');
+    await popup.waitForFunction(() => document.querySelector('#save')?.textContent?.includes('Salvo'));
+    const draft = await popup.evaluate(async () => {
+      const stored = await chrome.storage.local.get(['dz23Draft']);
+      return stored.dz23Draft ?? null;
+    });
+    assert.equal(draft, 'objetivo salvo no popup');
+    await popup.close();
+  });
+
   await scenario('site na Vercel continua abrindo em aba sem erro', async () => {
     const site = await context.newPage();
     const siteErrors = [];

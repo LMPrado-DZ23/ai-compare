@@ -1,9 +1,9 @@
 {
   "name": "dz23-ai-compare",
-  "version": "4.7.0",
+  "version": "4.8.0",
   "private": true,
   "type": "module",
-  "description": "DZ23 AI Compare ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â compare ChatGPT, Gemini, Grok, Claude and 26+ AIs side by side, with a consensus engine and optional gateway execution.",
+  "description": "DZ23 AI Compare ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â compare ChatGPT, Gemini, Grok, Claude and 26+ AIs side by side, with a consensus engine and optional gateway execution.",
   "license": "MIT",
   "engines": {
     "node": ">=20"

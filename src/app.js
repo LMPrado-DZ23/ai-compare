@@ -109,6 +109,17 @@ export async function boot() {
     } catch {
       runtime.checkpoint = null;
     }
+    try {
+      const storedDraft = await chrome.storage.local.get(['dz23Draft']);
+      const draft = storedDraft.dz23Draft;
+      const workspace = currentWorkspace(store.getState());
+      if (typeof draft === 'string' && draft.trim() && workspace && !workspace.draft.trim()) {
+        store.update((state) => withWorkspace(state, workspace.id, { draft: draft.slice(0, LIMITS.draft) }), 'draft');
+      }
+      if (typeof draft === 'string') await chrome.storage.local.remove('dz23Draft');
+    } catch {
+      /* popup indisponível */
+    }
   }
 
   if (IS_EXTENSION) await enableFrameRules();

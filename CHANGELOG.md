@@ -4,6 +4,25 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.8.0] — 2026-12-02
+
+### Adicionado
+
+- **Popup de atalho** (Fase 1): prompt + “Salvar prompt” + “Abrir workspace”. O
+  rascunho vai para `chrome.storage.local` e é aplicado pelo app quando o
+  workspace está vazio.
+- **Permissões limpas**: `storage`, `unlimitedStorage`, `declarativeNetRequest`
+  e `sidePanel`; **sem `scripting`**, cookies, tabs, history ou identity.
+- **`optional_host_permissions`** para APIs (OpenRouter/Gemini/Groq/Cerebras/
+  Mistral/DeepSeek/OpenAI/Anthropic/Hugging Face), gateway da Vercel e
+  `http://localhost:11434/*` (Ollama).
+- `docs/fase-1.md` com matriz e desvios (DNR fixo por causa do modo padrão de
+  painéis; domínio personalizado ainda depende de origem coberta).
+
+### Testes
+
+- E2E novo do popup (salva rascunho no storage): extensão **9/9**.
+- Site 13/13; check verde com 162 testes.
 ## [4.7.0] — 2026-12-02
 
 ### Adicionado

@@ -84,10 +84,23 @@ const manifest = {
   description: 'Compare suas IAs lado a lado, com painéis embutidos, prompt único e Consensus.',
   version: pkg.version,
   minimum_chrome_version: '110',
-  permissions: ['declarativeNetRequest', 'storage', 'sidePanel', 'scripting'],
+  permissions: ['declarativeNetRequest', 'storage', 'unlimitedStorage', 'sidePanel'],
   host_permissions: origins,
+  optional_host_permissions: [
+    'https://openrouter.ai/*',
+    'https://generativelanguage.googleapis.com/*',
+    'https://api.groq.com/*',
+    'https://api.cerebras.ai/*',
+    'https://api.mistral.ai/*',
+    'https://api.deepseek.com/*',
+    'https://api.openai.com/*',
+    'https://api.anthropic.com/*',
+    'https://huggingface.co/*',
+    'https://dz23-ai-compare.vercel.app/*',
+    'http://localhost:11434/*',
+  ],
   background: { service_worker: 'background.js', type: 'module' },
-  action: { default_title: 'Abrir DZ23 AI Compare' },
+  action: { default_title: 'Abrir DZ23 AI Compare', default_popup: 'popup.html' },
   side_panel: { default_path: 'app.html' },
   content_scripts: [
     {
@@ -145,6 +158,9 @@ await esbuild({ ...common, entryPoints: [join(root, 'extension-src/content.ts')]
 await esbuild({ ...common, entryPoints: [join(root, 'extension-src/background.ts')], outfile: join(dist, 'background.js'), format: 'esm' });
 await esbuild({ ...common, entryPoints: [join(root, 'extension-src/app-config.ts')], outfile: join(dist, 'config-loader.js'), format: 'esm' });
 await cp(join(source, 'compare.js'), join(dist, 'compare.js'));
+await cp(join(source, 'popup.html'), join(dist, 'popup.html'));
+await cp(join(source, 'popup.css'), join(dist, 'popup.css'));
+await cp(join(source, 'popup.js'), join(dist, 'popup.js'));
 
 /* ---------------------------------------------------------------- *
  * Validações fail-closed

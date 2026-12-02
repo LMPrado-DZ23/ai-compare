@@ -3,13 +3,13 @@
   "name": "DZ23 AI Compare",
   "short_name": "AI Compare",
   "description": "Compare suas IAs lado a lado, com painéis embutidos, prompt único e Consensus.",
-  "version": "4.7.0",
+  "version": "4.8.0",
   "minimum_chrome_version": "110",
   "permissions": [
     "declarativeNetRequest",
     "storage",
-    "sidePanel",
-    "scripting"
+    "unlimitedStorage",
+    "sidePanel"
   ],
   "host_permissions": [
     "https://chatgpt.com/*",
@@ -43,12 +43,26 @@
     "https://manus.im/*",
     "https://www.genspark.ai/*"
   ],
+  "optional_host_permissions": [
+    "https://openrouter.ai/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.groq.com/*",
+    "https://api.cerebras.ai/*",
+    "https://api.mistral.ai/*",
+    "https://api.deepseek.com/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://huggingface.co/*",
+    "https://dz23-ai-compare.vercel.app/*",
+    "http://localhost:11434/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
-    "default_title": "Abrir DZ23 AI Compare"
+    "default_title": "Abrir DZ23 AI Compare",
+    "default_popup": "popup.html"
   },
   "side_panel": {
     "default_path": "app.html"

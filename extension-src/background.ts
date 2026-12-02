@@ -7,7 +7,6 @@
  */
 import config from '../extension/config/providers.json' with { type: 'json' };
 
-const APP_PAGE = 'app.html';
 const ANSWERS_KEY = 'dz23Answers';
 const MAX_ANSWERS = 50;
 const FRAME_DOMAINS = [
@@ -141,10 +140,6 @@ async function allowOrigin(origin: string): Promise<boolean> {
 
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
-});
-
-chrome.action.onClicked.addListener(() => {
-  void chrome.tabs.create({ url: chrome.runtime.getURL(APP_PAGE) });
 });
 
 interface EnableFramesMessage {
