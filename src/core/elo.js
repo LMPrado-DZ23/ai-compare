@@ -49,6 +49,8 @@ export function createLadder(initial = ELO_BASE) {
     /** Registra uma partida e devolve os dois jogadores atualizados. */
     vote(idA, idB, outcome, k = ELO_K) {
       if (idA === idB) throw new Error('Participantes iguais.');
+      if (!['a', 'b', 'draw'].includes(outcome)) throw new Error('Resultado inválido.');
+      if (!Number.isFinite(k) || k <= 0) throw new Error('K inválido.');
       const a = ensure(idA);
       const b = ensure(idB);
       const before = { a: a.rating, b: b.rating };

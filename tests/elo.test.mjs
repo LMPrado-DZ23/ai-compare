@@ -44,6 +44,13 @@ test('ladder registra partidas, contagens e ordena por rating', () => {
   assert.equal(top.length, 3);
 });
 
+test('voto inválido não registra jogadores fantasmas', () => {
+  const ladder = createLadder();
+  assert.throws(() => ladder.vote('ghost-a', 'ghost-b', 'x'), /Resultado/);
+  assert.throws(() => ladder.vote('ghost-a', 'ghost-b', 'a', 0), /K/);
+  assert.equal(ladder.table().length, 0);
+});
+
 test('voto com participantes iguais falha e K maior move mais', () => {
   const ladder = createLadder();
   assert.throws(() => ladder.vote('x', 'x', 'a'), /iguais/);
