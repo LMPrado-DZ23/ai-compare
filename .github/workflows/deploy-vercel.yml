@@ -32,8 +32,8 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
-            echo "VERCEL_TOKEN não configurado: deploy ignorado (o CI de qualidade continua valendo)."
-            exit 0
+            echo "::error::BLOCKED_BY_EXTERNAL_DEPENDENCY: VERCEL_TOKEN ausente. Deploy NÃO executado. Configure secrets VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID após vincular o projeto."
+            exit 1
           fi
           if [ -n "$VERCEL_PROJECT_ID" ] && [ -n "$VERCEL_ORG_ID" ]; then
             mkdir -p .vercel
