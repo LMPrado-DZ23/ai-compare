@@ -485,6 +485,8 @@ try {
     await page.click('[data-action="open-pix"]');
     await page.waitForSelector('#pix-dialog[open]');
     await page.click('#pix-dialog [data-action="close-pix"]');
+    await page.waitForFunction(() => !document.getElementById('pix-dialog')?.open);
+    assert.equal(await page.evaluate(() => document.getElementById('pix-dialog')?.open), false);
     await page.click('[data-action="copy-pix"]');
     await page.waitForFunction(() => document.body.innerText.includes('Pix copiado'));
     assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
