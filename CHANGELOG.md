@@ -4,6 +4,25 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.13.0] — 2026-12-02
+
+### Adicionado
+
+- **Adaptador HTTP da API Local** (`src/core/api-local.js`): Ollama,
+  OpenRouter, Groq, Cerebras, Mistral, DeepSeek, OpenAI e Anthropic, com
+  `fetch` injetável, timeout via AbortController, erros tipados
+  (`timeout/http/parse/empty/network`) e extração por provedor.
+- **Chamada com Zero Cost Lock**: `createBudgetedCaller` reserva antes,
+  commit do custo real depois e libera a reserva em falha.
+- Chave nunca vai na URL; Anthropic usa `x-api-key` + versão; Ollama não usa
+  Authorization.
+- 6 testes novos com mock de rede (inclui reserva/commit/release e bloqueio de
+  modelo UNKNOWN).
+
+### Notas
+
+- Chamada **real** aos provedores segue `BLOCKED_BY_EXTERNAL_DEPENDENCY` (sem
+  chave/Ollama neste ambiente); o contrato está coberto por mock.
 ## [4.12.0] — 2026-12-02
 
 ### Adicionado

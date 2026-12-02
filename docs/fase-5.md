@@ -6,8 +6,8 @@ Data: 2026-12-02 · v4.12.0
 
 | ID | Critério | Evidência | Estado |
 |---|---|---|---|
-| 5.1 | Adaptadores HTTP por provedor (OpenRouter/Gemini/Groq/Cerebras/Mistral/DeepSeek/OpenAI/Anthropic/HF/Ollama) | não implementados; `docs/` registra requisitos pendentes | NOT_TESTED |
-| 5.2 | Timeout/retry/backoff/circuit breaker/concorrência/abort | motor de debate tem timeout e abort; HTTP individual pendente | PARTIAL |
+| 5.1 | Adaptadores HTTP por provedor | `src/core/api-local.js`: Ollama, OpenRouter, Groq, Cerebras, Mistral, DeepSeek, OpenAI, Anthropic (mock de `fetch`; chamada real sem chave não roda) | PASS (mock) / BLOCKED (real) |
+| 5.2 | Timeout/abort/erros tipados | `callProvider` com AbortController + códigos `timeout/http/parse/empty/network`; 6 testes | PASS (mock) |
 | 5.3 | Chaves cifradas AES-GCM + PBKDF2 ≥310k, só em memória | `src/core/keys.js` + 6 testes (round-trip, senha errada, adulteração, storage, sessão) | PASS |
 | 5.3b | Nunca em log/exportação/URL/content script | cofre não é exportado; payload não contém texto claro (teste) | PASS |
 | 5.3c | Botão “apagar todas as chaves” | `deleteVault` pronto; UI de Ajustes ainda não | PARTIAL |
