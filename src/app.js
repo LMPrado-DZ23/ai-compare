@@ -13,6 +13,7 @@ import {
 import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
+import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
 import {
   ROLES,
   advance as advanceMission,
@@ -73,6 +74,8 @@ const runtime = {
   runs: {},
   frameStatus: {},
   pendingAsks: new Map(),
+  /** @type {ReturnType<typeof createKeyStore> | null} */
+  keyStore: null,
   debate: null,
   debateRunning: false,
   gateway: { status: 'unknown', providers: 0 },
@@ -1082,6 +1085,15 @@ function closeRail() {
  * Ações
  * ------------------------------------------------------------------ */
 
+function keyStoreFor(password) {
+  /** @type {any} */
+  const scope = globalThis;
+  const chromeApi = scope.chrome;
+  const adapter = chromeApi?.storage?.local ? chromeAdapter(chromeApi) : memoryAdapter();
+  runtime.keyStore = createKeyStore({ adapter, password });
+  return runtime.keyStore;
+}
+
 async function handleAction(action, element, event) {
   const state = store.getState();
   const workspace = currentWorkspace(state);
@@ -1101,6 +1113,69 @@ async function handleAction(action, element, event) {
       case 'new-session-from-topbar':
         navigate('workspace');
         setTimeout(() => document.getElementById('prompt-main')?.focus(), 60);
+        return;
+
+      case 'keys-unlock': {
+        const password = document.getElementById('key-password')?.value ?? '';
+        if (password.length < 8) {
+          toast('Senha local muito curta (mínimo 8).', 'error');
+          return;
+        }
+        try {
+          const list = await keyStoreFor(password).unlock();
+          toast(`Cofre aberto — ${list.length} chave(s).`);
+          renderView();
+        } catch {
+          toast('Não foi possível abrir o cofre (senha errada ou vazio).', 'error');
+        }
+        return;
+      }
+
+      case 'keys-save': {
+        const password = document.getElementById('key-password')?.value ?? '';
+        const provider = document.getElementById('key-provider')?.value ?? '';
+        const secret = document.getElementById('key-secret')?.value ?? '';
+        if (!password || !provider || !secret.trim()) {
+          toast('Informe senha, provedor e chave.', 'error');
+          return;
+        }
+        try {
+          const store = runtime.keyStore?.unlocked ? runtime.keyStore : keyStoreFor(password);
+          if (!store.unlocked) await store.unlock();
+          const merged = {};
+          for (const id of store.list()) merged[id] = store.get(id);
+          merged[provider] = secret.trim();
+          await store.save(merged);
+          toast(`Chave de ${provider} salva (cifrada).`);
+          renderView();
+        } catch {
+          toast('Falha ao salvar; confira a senha do cofre.', 'error');
+        }
+        return;
+      }
+
+      case 'keys-wipe': {
+        const password = document.getElementById('key-password')?.value ?? '';
+        if (!password) {
+          toast('Informe a senha para apagar o cofre.', 'error');
+          return;
+        }
+        if (!window.confirm('Apagar todas as chaves deste navegador? Não há como recuperar.')) return;
+        try {
+          await keyStoreFor(password).wipe();
+          toast('Todas as chaves foram apagadas.', 'info');
+          renderView();
+        } catch {
+          toast('Falha ao apagar o cofre.', 'error');
+        }
+        return;
+      }
+
+      case 'keys-lock':
+        runtime.keyStore?.lock();
+        runtime.keyStore = null;
+        toast('Cofre bloqueado.', 'info');
+        renderView();
         return;
 
       case 'set-theme':

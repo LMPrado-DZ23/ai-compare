@@ -304,6 +304,8 @@ try {
     assert.equal(await page.locator('#gateway-token').count(), 0, 'nao deve pedir token sem gateway');
     await page.click('[data-nav="settings"]');
     assert.match(await page.locator('.view-settings').innerText(), /não configurado|modo assistido/i);
+    assert.equal(await page.locator('#key-password').count(), 1, 'campo de senha do cofre ausente');
+    assert.equal(await page.locator('[data-action="keys-wipe"]').count(), 0, 'apagar so deve aparecer com cofre aberto');
     assert.equal(errors.length, 0, errors.join(' | '));
     await context.close();
   });

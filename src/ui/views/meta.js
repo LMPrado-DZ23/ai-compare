@@ -290,6 +290,58 @@ export function renderSettings(ctx) {
 
     <section class="settings-card">
       <div class="settings-head">
+        <div class="settings-icon" aria-hidden="true">**</div>
+        <div>
+          <h2>Chaves de API</h2>
+          <p>Cifradas localmente (AES-GCM + PBKDF2). Nunca saem do navegador.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <strong>Senha local do cofre</strong>
+          <span>Protege as chaves; não é enviada a nenhum servidor. Mínimo de 8 caracteres.</span>
+        </div>
+        <div class="row-actions">
+          <input type="password" id="key-password" autocomplete="current-password" placeholder="Senha do cofre" />
+          <button type="button" class="btn" data-action="keys-unlock">Desbloquear</button>
+          <button type="button" class="btn btn-ghost" data-action="keys-lock">Bloquear</button>
+        </div>
+      </div>
+      ${runtime.keyStore?.unlocked
+        ? html`<div class="settings-row">
+            <div>
+              <strong>Chaves salvas</strong>
+              <span>${runtime.keyStore.list().length ? runtime.keyStore.list().join(', ') : 'nenhuma chave salva'}</span>
+            </div>
+            <div class="row-actions">
+              <select id="key-provider" aria-label="Provedor">
+                ${['openrouter', 'groq', 'cerebras', 'mistral', 'deepseek', 'openai', 'anthropic', 'gemini'].map(
+                  (id) => html`<option value="${id}">${id}</option>`,
+                )}
+              </select>
+              <input type="password" id="key-secret" autocomplete="off" placeholder="Cole a chave do provedor" />
+              <button type="button" class="btn" data-action="keys-save">Salvar</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <strong>Apagar todas as chaves</strong>
+              <span>Remove o cofre deste navegador. Não há como recuperar depois.</span>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn btn-danger" data-action="keys-wipe">Apagar todas</button>
+            </div>
+          </div>`
+        : html`<div class="settings-row">
+            <div>
+              <strong>Cofre bloqueado</strong>
+              <span>Desbloqueie com a senha local para salvar ou apagar chaves.</span>
+            </div>
+          </div>`}
+    </section>
+
+    <section class="settings-card">
+      <div class="settings-head">
         <div class="settings-icon">${icon('sun', 20)}</div>
         <div>
           <h2>Aparência</h2>
