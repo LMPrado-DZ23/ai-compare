@@ -12,7 +12,7 @@
 
 1. Vercel → **Add New → Project → Import Git Repository** → `ai-compare`.
 2. Framework Preset: **Other**.
-3. Build Command: `npm run build` (já vem do `vercel.json`).
+3. Build Command: `npm run build:web` (vem do `vercel.json`; o build da extensão usa esbuild e não roda no deploy do site).
 4. Output Directory: `dist` (idem).
 5. Root Directory: `./`.
 

@@ -1,48 +1,92 @@
 /**
- * Adaptadores por provedor: seletores do campo, do botão de enviar e da
- * resposta. Tudo é DADO; nenhum seletor é avaliado como código.
+ * Adaptadores por provedor: DADOS em extension/adapters.json, validados no
+ * build. Nenhum seletor é avaliado como código.
  *
- * Se um provedor mudar o layout, o adaptador falha de forma controlada e o
- * painel orienta o envio manual.
+ * Host é normalizado uma única vez (minúsculo, sem `www.`), com casamento por
+ * sufixo para subdomínios — resolve o F4 (chave `www.` vs host sem `www.`).
  */
+import data from '../extension/adapters.json' with { type: 'json' };
+
+export type Strategy = 'textarea' | 'contenteditable' | 'prosemirror';
 
 export interface Adapter {
   readonly input: readonly string[];
   readonly send: readonly string[];
-  readonly answer: readonly string[];
+  readonly stop: readonly string[];
+  readonly response: readonly string[];
+  readonly userMessage: readonly string[];
+  readonly streamingDone: readonly string[];
+  readonly dismiss: readonly string[];
+  readonly loginMarker: readonly string[];
+  readonly limitMarker: readonly string[];
+  readonly strategy: Strategy;
 }
 
-export const GENERIC_ADAPTER: Adapter = {
-  input: ['textarea', 'div[contenteditable="true"]', '[role="textbox"]'],
-  send: ['button[type="submit"]', 'button[aria-label*="Send"]', 'button[aria-label*="Enviar"]'],
-  answer: ['article', '[class*="markdown"]', '[class*="message"]'],
-};
+interface RawAdapter {
+  strategy?: string;
+  input?: string[];
+  send?: string[];
+  stop?: string[];
+  response?: string[];
+  userMessage?: string[];
+  streamingDone?: string[];
+  dismiss?: string[];
+  loginMarker?: string[];
+  limitMarker?: string[];
+}
 
-export const ADAPTERS: Readonly<Record<string, Adapter>> = {
-  chatgpt: {
-    input: ['#prompt-textarea', 'div.ProseMirror[contenteditable="true"]', 'textarea[data-id="root"]'],
-    send: ['[data-testid="send-button"]', 'button[aria-label*="Send"]', 'button[aria-label*="Enviar"]'],
-    answer: ['[data-message-author-role="assistant"]'],
-  },
-  claude: {
-    input: ['div[contenteditable="true"].ProseMirror', 'div[contenteditable="true"]'],
-    send: ['button[aria-label*="Send"]', 'button[aria-label*="Enviar"]'],
-    answer: ['div.font-claude-message', '[data-testid="chat-message-text"]'],
-  },
-  deepseek: {
-    input: ['textarea#chat-input', 'textarea', 'div[contenteditable="true"]'],
-    send: ['div[role="button"][aria-disabled="false"]', 'button[type="submit"]'],
-    answer: ['.ds-markdown', '[class*="markdown"]'],
-  },
-  gemini: {
-    input: ['div.ql-editor[contenteditable="true"]', 'rich-textarea div[contenteditable="true"]'],
-    send: ['button[aria-label*="Send"]', 'button[aria-label*="Enviar"]'],
-    answer: ['model-response message-content', '.model-response-text'],
-  },
-};
+const RAW_HOSTS = (data as { hosts?: Record<string, RawAdapter> }).hosts ?? {};
 
+function toStrategy(value: string | undefined): Strategy {
+  return value === 'contenteditable' || value === 'prosemirror' ? value : 'textarea';
+}
+
+function normalizeAdapter(raw: RawAdapter): Adapter {
+  return {
+    strategy: toStrategy(raw.strategy),
+    input: raw.input ?? [],
+    send: raw.send ?? [],
+    stop: raw.stop ?? [],
+    response: raw.response ?? [],
+    userMessage: raw.userMessage ?? [],
+    streamingDone: raw.streamingDone ?? [],
+    dismiss: raw.dismiss ?? [],
+    loginMarker: raw.loginMarker ?? [],
+    limitMarker: raw.limitMarker ?? [],
+  };
+}
+
+/** Host canônico: minúsculo e sem prefixo `www.`. */
+export function normalizeHost(host: string): string {
+  return host.trim().toLowerCase().replace(/^www\./, '');
+}
+
+export const ADAPTERS: Readonly<Record<string, Adapter>> = Object.fromEntries(
+  Object.entries(RAW_HOSTS)
+    .filter(([host]) => host !== 'generic')
+    .map(([host, raw]) => [normalizeHost(host), normalizeAdapter(raw)]),
+);
+
+export const GENERIC_ADAPTER: Adapter = normalizeAdapter(RAW_HOSTS.generic ?? {});
+
+/** Adaptador pelo host da página, com casamento exato e por sufixo. */
+export function adapterForHost(host: string): Adapter | null {
+  const normalized = normalizeHost(host);
+  const exact = ADAPTERS[normalized];
+  if (exact) return exact;
+  for (const [key, adapter] of Object.entries(ADAPTERS)) {
+    if (normalized.endsWith(`.${key}`)) return adapter;
+  }
+  return null;
+}
+
+/** Compatibilidade: adaptador por id de provedor (usado nos testes). */
 export function adapterFor(providerId: string): Adapter {
-  return ADAPTERS[providerId] ?? GENERIC_ADAPTER;
+  return ADAPTERS[normalizeHost(providerId)] ?? GENERIC_ADAPTER;
+}
+
+export function hosts(): string[] {
+  return Object.keys(ADAPTERS);
 }
 
 /** Primeiro elemento visível que casa com a lista de seletores. */
@@ -79,10 +123,29 @@ export function setFieldText(element: HTMLElement, text: string): boolean {
 
 /** Texto da última resposta do provedor (ou null se ainda não houver). */
 export function lastAnswer(root: ParentNode, adapter: Adapter): string | null {
-  const elements = adapter.answer
+  const elements = adapter.response
     .flatMap((selector) => [...root.querySelectorAll(selector)])
     .filter((element): element is HTMLElement => element instanceof HTMLElement);
   const last = elements.at(-1);
   const text = last?.innerText?.trim() ?? '';
   return text.length > 0 ? text : null;
+}
+
+/** Fecha banners/modais conhecidos antes de procurar o campo. */
+export function dismissOverlays(adapter: Adapter): void {
+  for (const selector of adapter.dismiss) {
+    for (const node of document.querySelectorAll(selector)) {
+      if (node instanceof HTMLElement && node.offsetParent !== null) node.click();
+    }
+  }
+}
+
+/** Sinal de que a página pede login (não tentamos autenticar). */
+export function needsLogin(adapter: Adapter): boolean {
+  return adapter.loginMarker.some((selector) => document.querySelector(selector) !== null);
+}
+
+/** Sinal de limite de uso/captcha. */
+export function hitLimit(adapter: Adapter): boolean {
+  return adapter.limitMarker.some((selector) => document.querySelector(selector) !== null);
 }

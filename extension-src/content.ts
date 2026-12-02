@@ -7,7 +7,17 @@
  *
  * Protocolo: DZ23_ASK → DZ23_STATUS (typed/sent/failed) → DZ23_ANSWER.
  */
-import { adapterFor, findElement, lastAnswer, setFieldText, type Adapter } from './adapters';
+import {
+  adapterFor,
+  adapterForHost,
+  dismissOverlays,
+  findElement,
+  hitLimit,
+  lastAnswer,
+  needsLogin,
+  setFieldText,
+  type Adapter,
+} from './adapters';
 import { answerMessage, parseAsk, readyMessage, statusMessage } from './protocol';
 const PARENT_ORIGIN = `chrome-extension://${chrome.runtime.id}`;
 const INPUT_TIMEOUT_MS = 8000;
@@ -53,7 +63,19 @@ async function waitForAnswer(adapter: Adapter): Promise<string | null> {
 }
 
 async function handleAsk(id: string, provider: string, text: string, submit: boolean, selectors?: Adapter): Promise<void> {
-  const adapter = selectors ?? adapterFor(provider);
+  const base = adapterForHost(location.host) ?? adapterFor(provider);
+  const adapter: Adapter = selectors ? { ...base, input: selectors.input, send: selectors.send, response: selectors.response } : base;
+
+  dismissOverlays(adapter);
+  if (needsLogin(adapter)) {
+    post(statusMessage(id, 'failed', 'precisa de login nesta IA'));
+    return;
+  }
+  if (hitLimit(adapter)) {
+    post(statusMessage(id, 'failed', 'limite de uso ou captcha; use o envio manual'));
+    return;
+  }
+
   const input = await waitForInput(adapter);
   if (!input) {
     post(statusMessage(id, 'failed', 'campo de mensagem não encontrado'));
@@ -95,7 +117,12 @@ function main(): void {
     const ask = parseAsk(event.data);
     if (!ask) return;
     const selectors: Adapter | undefined = ask.selectors
-      ? { input: ask.selectors.input, send: ask.selectors.send, answer: ask.selectors.answer }
+      ? {
+          ...(adapterForHost(location.host) ?? adapterFor(ask.provider)),
+          input: ask.selectors.input,
+          send: ask.selectors.send,
+          response: ask.selectors.answer,
+        }
       : undefined;
     void handleAsk(ask.id, ask.provider, ask.text, ask.submit, selectors);
   });

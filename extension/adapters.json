@@ -1,0 +1,102 @@
+{
+  "version": "1",
+  "generatedAt": "2026-12-02T09:30:00.000Z",
+  "hosts": {
+    "chatgpt.com": {
+      "strategy": "prosemirror",
+      "input": ["#prompt-textarea", "div.ProseMirror[contenteditable=\"true\"]", "textarea[data-id=\"root\"]"],
+      "send": ["[data-testid=\"send-button\"]", "button[aria-label*=\"Send\"]", "button[aria-label*=\"Enviar\"]"],
+      "stop": ["[data-testid=\"stop-button\"]"],
+      "response": ["[data-message-author-role=\"assistant\"]"],
+      "userMessage": ["[data-message-author-role=\"user\"]"],
+      "streamingDone": ["[data-testid=\"send-button\"]"],
+      "dismiss": ["button[aria-label*=\"Fechar\"]", "button[aria-label*=\"Close\"]"],
+      "loginMarker": ["a[href*=\"auth/login\"]", "[data-testid=\"login-button\"]"],
+      "limitMarker": []
+    },
+    "claude.ai": {
+      "strategy": "prosemirror",
+      "input": ["div[contenteditable=\"true\"].ProseMirror", "div[contenteditable=\"true\"]"],
+      "send": ["button[aria-label*=\"Send\"]", "button[aria-label*=\"Enviar\"]"],
+      "stop": ["button[aria-label*=\"Stop\"]"],
+      "response": ["div.font-claude-message", "[data-testid=\"chat-message-text\"]"],
+      "userMessage": ["[data-testid=\"user-message\"]"],
+      "streamingDone": ["button[aria-label*=\"Send\"]"],
+      "dismiss": ["button[aria-label*=\"Close\"]"],
+      "loginMarker": ["[data-testid=\"login\"]", "a[href*=\"/login\"]"],
+      "limitMarker": []
+    },
+    "chat.deepseek.com": {
+      "strategy": "textarea",
+      "input": ["textarea#chat-input", "textarea"],
+      "send": ["div[role=\"button\"][aria-disabled=\"false\"]", "button[type=\"submit\"]"],
+      "stop": ["div[role=\"button\"][aria-label*=\"Parar\"]"],
+      "response": [".ds-markdown"],
+      "userMessage": [".fbb737a4"],
+      "streamingDone": ["textarea#chat-input"],
+      "dismiss": ["button[aria-label*=\"Fechar\"]"],
+      "loginMarker": ["a[href*=\"sign_in\"]"],
+      "limitMarker": []
+    },
+    "gemini.google.com": {
+      "strategy": "contenteditable",
+      "input": ["div.ql-editor[contenteditable=\"true\"]", "rich-textarea div[contenteditable=\"true\"]"],
+      "send": ["button[aria-label*=\"Send\"]", "button[aria-label*=\"Enviar\"]"],
+      "stop": ["button[aria-label*=\"Stop\"]"],
+      "response": ["model-response message-content", ".model-response-text"],
+      "userMessage": ["user-query"],
+      "streamingDone": ["button[aria-label*=\"Send\"]"],
+      "dismiss": ["button[aria-label*=\"Fechar\"]"],
+      "loginMarker": ["a[href*=\"accounts.google.com\"]"],
+      "limitMarker": []
+    },
+    "kimi.com": {
+      "strategy": "contenteditable",
+      "input": ["div[contenteditable=\"true\"]", "textarea"],
+      "send": ["button[type=\"submit\"]", "button[aria-label*=\"Send\"]"],
+      "stop": [],
+      "response": ["[class*=\"markdown\"]", "[class*=\"message\"]"],
+      "userMessage": [],
+      "streamingDone": [],
+      "dismiss": [],
+      "loginMarker": [],
+      "limitMarker": []
+    },
+    "minimax.io": {
+      "strategy": "contenteditable",
+      "input": ["div[contenteditable=\"true\"]", "textarea"],
+      "send": ["button[type=\"submit\"]", "button[aria-label*=\"Send\"]"],
+      "stop": [],
+      "response": ["[class*=\"markdown\"]", "[class*=\"message\"]"],
+      "userMessage": [],
+      "streamingDone": [],
+      "dismiss": [],
+      "loginMarker": [],
+      "limitMarker": []
+    },
+    "perplexity.ai": {
+      "strategy": "textarea",
+      "input": ["textarea", "div[contenteditable=\"true\"]"],
+      "send": ["button[aria-label*=\"Submit\"]", "button[type=\"submit\"]"],
+      "stop": [],
+      "response": ["[class*=\"prose\"]", "[class*=\"markdown\"]"],
+      "userMessage": [],
+      "streamingDone": [],
+      "dismiss": [],
+      "loginMarker": [],
+      "limitMarker": []
+    },
+    "generic": {
+      "strategy": "textarea",
+      "input": ["textarea", "div[contenteditable=\"true\"]", "[role=\"textbox\"]"],
+      "send": ["button[type=\"submit\"]", "button[aria-label*=\"Send\"]", "button[aria-label*=\"Enviar\"]"],
+      "stop": [],
+      "response": ["article", "[class*=\"markdown\"]", "[class*=\"message\"]"],
+      "userMessage": [],
+      "streamingDone": [],
+      "dismiss": [],
+      "loginMarker": [],
+      "limitMarker": []
+    }
+  }
+}

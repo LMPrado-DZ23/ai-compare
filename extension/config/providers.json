@@ -1,6 +1,6 @@
 {
   "version": "4.0.0",
-  "generatedAt": "2026-12-02T09:25:26.308Z",
+  "generatedAt": "2026-12-02T09:34:38.296Z",
   "providers": [
     {
       "id": "chatgpt",
@@ -181,7 +181,7 @@
       "id": "notebooklm",
       "name": "NotebookLM",
       "company": "Google",
-      "url": "https://notebook.google.com/",
+      "url": "https://notebooklm.google.com/",
       "initial": "N",
       "category": "research",
       "supportIframe": false,

@@ -180,7 +180,8 @@ test('objeção bloqueante impede consenso mesmo com maioria', () => {
   assert.equal(state.status, 'RUNNING');
   assert.equal(state.round, 2);
   assert.equal(state.stage, 'proposal');
-  assert.equal(state.agreement, 67);
+  assert.equal(state.agreement, 50);
+  assert.equal(state.selfVote, false);
   assert.equal(state.blocked, undefined);
 });
 

@@ -43,14 +43,6 @@
         {
           "header": "content-security-policy-report-only",
           "operation": "remove"
-        },
-        {
-          "header": "cross-origin-opener-policy",
-          "operation": "remove"
-        },
-        {
-          "header": "cross-origin-embedder-policy",
-          "operation": "remove"
         }
       ]
     },
@@ -73,7 +65,7 @@
         "chat.z.ai",
         "minimax.io",
         "perplexity.ai",
-        "notebook.google.com",
+        "notebooklm.google.com",
         "arena.ai",
         "consensus.app",
         "elicit.com",

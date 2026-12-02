@@ -129,7 +129,7 @@ app e a navegação funciona.
 
 Passo a passo completo em **[docs/deploy.md](docs/deploy.md)**. Resumo:
 
-1. Importe o repositório na Vercel (framework **Other**, build `npm run build`, output `dist`).
+1. Importe o repositório na Vercel (framework **Other**, build `npm run build:web`, output `dist`).
 2. Configure `DZ23_ACCESS_TOKEN` (32+ caracteres aleatórios).
 3. Configure as chaves dos provedores que quiser habilitar.
 4. Deploy. Verifique `/api/health`.

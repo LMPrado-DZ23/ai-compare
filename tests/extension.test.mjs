@@ -5,7 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROVIDERS, PROVIDER_METADATA } from '../src/data/providers.js';
-import { ADAPTERS, GENERIC_ADAPTER, adapterFor } from '../extension-src/adapters.ts';
+import { ADAPTERS, GENERIC_ADAPTER, adapterForHost, hosts, normalizeHost } from '../extension-src/adapters.ts';
 import {
   parseAsk,
   parseContent,
@@ -72,7 +72,7 @@ test('CSP libera frame-src só dos provedores embutíveis', () => {
   assert.ok(!csp.includes('*'), 'CSP não deve ter curinga');
 });
 
-test('regra DNR é sub_frame, com domínios do catálogo', () => {
+test('regra DNR é sub_frame, com domínios do catálogo e sem COOP/COEP', () => {
   const rule = rules[0];
   assert.deepEqual(rule.condition.resourceTypes, ['sub_frame']);
   const domains = new Set(rule.condition.requestDomains);
@@ -82,6 +82,7 @@ test('regra DNR é sub_frame, com domínios do catálogo', () => {
   const removed = rule.action.responseHeaders.map((header) => header.header);
   assert.ok(removed.includes('x-frame-options'));
   assert.ok(removed.includes('content-security-policy'));
+  assert.ok(!removed.some((header) => header.startsWith('cross-origin-')), 'COOP/COEP não devem ser removidos');
   const setHeaders = rule.action.requestHeaders.map((header) => header.header);
   for (const header of ['Sec-Fetch-Dest', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Sec-Fetch-User']) {
     assert.ok(setHeaders.includes(header), `sem ${header}`);
@@ -200,13 +201,21 @@ test('construtores de mensagem limitam texto', () => {
  * Adaptadores, páginas e fontes
  * ------------------------------------------------------------------ */
 
-test('adaptadores dos quatro provedores iniciais existem', () => {
-  for (const id of ['chatgpt', 'claude', 'deepseek', 'gemini']) {
-    const adapter = adapterFor(id);
-    assert.ok(adapter.input.length && adapter.send.length && adapter.answer.length, id);
+test('adaptadores resolvem host normalizado (F4) e cobrem os quatro iniciais', () => {
+  assert.equal(normalizeHost('WWW.ChatGPT.com'), 'chatgpt.com');
+  for (const host of ['chatgpt.com', 'www.chatgpt.com', 'claude.ai', 'chat.deepseek.com', 'gemini.google.com']) {
+    assert.ok(adapterForHost(host), `sem adaptador para ${host}`);
   }
-  assert.equal(adapterFor('desconhecido'), GENERIC_ADAPTER);
-  assert.equal(Object.keys(ADAPTERS).length >= 4, true);
+  for (const host of ['kimi.com', 'www.kimi.com', 'minimax.io', 'perplexity.ai']) {
+    assert.ok(adapterForHost(host), `F4: host ${host} não resolve`);
+  }
+  assert.equal(adapterForHost('exemplo.com'), null);
+  for (const host of hosts()) {
+    const adapter = adapterForHost(host);
+    assert.ok(adapter.input.length && adapter.send.length && adapter.response.length, host);
+  }
+  assert.ok(GENERIC_ADAPTER.input.length && GENERIC_ADAPTER.response.length);
+  assert.ok(Object.keys(ADAPTERS).length >= 7);
 });
 
 test('página compare tem fluxo de duas páginas e lote', () => {

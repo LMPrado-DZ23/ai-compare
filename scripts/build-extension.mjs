@@ -10,6 +10,7 @@ import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promi
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import { buildProviderConfig } from './extension-config.mjs';
 import { PROVIDER_METADATA } from '../src/data/providers.js';
 
@@ -42,6 +43,35 @@ const extensionId = [...createHash('sha256').update(keyDer).digest('hex').slice(
 const origins = [...new Set(PROVIDER_METADATA.map(({ url }) => `${new URL(url).origin}/*`))];
 const frameHosts = [...new Set(PROVIDER_METADATA.filter((p) => p.supportIframe).map(({ url }) => new URL(url).origin))];
 const requestDomains = [...new Set(PROVIDER_METADATA.map(({ url }) => new URL(url).hostname.replace(/^www\./, '')))];
+
+/* ---------------------------------------------------------------- *
+ * Adaptadores = dados validados por schema (Fase 2.4)
+ * ---------------------------------------------------------------- */
+
+const adapterEntry = z.object({
+  strategy: z.enum(['textarea', 'contenteditable', 'prosemirror']).optional(),
+  input: z.array(z.string().min(1)).default([]),
+  send: z.array(z.string().min(1)).default([]),
+  stop: z.array(z.string().min(1)).default([]),
+  response: z.array(z.string().min(1)).default([]),
+  userMessage: z.array(z.string().min(1)).default([]),
+  streamingDone: z.array(z.string().min(1)).default([]),
+  dismiss: z.array(z.string().min(1)).default([]),
+  loginMarker: z.array(z.string().min(1)).default([]),
+  limitMarker: z.array(z.string().min(1)).default([]),
+});
+
+const adaptersSchema = z.object({
+  version: z.string().min(1),
+  hosts: z.record(z.string().min(1), adapterEntry),
+});
+
+const adapters = adaptersSchema.parse(JSON.parse(await readFile(join(source, 'adapters.json'), 'utf8')));
+for (const host of Object.keys(adapters.hosts)) {
+  if (host !== 'generic' && (host !== host.toLowerCase() || host.startsWith('www.'))) {
+    throw new Error(`adapters.json: host fora do padrão normalizado (${host})`);
+  }
+}
 
 /* ---------------------------------------------------------------- *
  * Manifest + regras DNR
@@ -99,8 +129,6 @@ const rules = [
         { header: 'x-frame-options', operation: 'remove' },
         { header: 'content-security-policy', operation: 'remove' },
         { header: 'content-security-policy-report-only', operation: 'remove' },
-        { header: 'cross-origin-opener-policy', operation: 'remove' },
-        { header: 'cross-origin-embedder-policy', operation: 'remove' },
       ],
     },
     condition: {
@@ -132,6 +160,7 @@ await cp(join(source, 'compare.html'), join(dist, 'compare.html'));
 await cp(join(source, 'compare.css'), join(dist, 'compare.css'));
 await cp(join(source, 'manifest.json'), join(dist, 'manifest.json'));
 await cp(join(source, 'rules.json'), join(dist, 'rules.json'));
+await cp(join(source, 'adapters.json'), join(dist, 'adapters.json'));
 await cp(join(root, 'favicon.svg'), join(dist, 'favicon.svg'));
 await cp(join(root, 'manifest.webmanifest'), join(dist, 'manifest.webmanifest'));
 

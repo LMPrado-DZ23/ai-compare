@@ -217,12 +217,28 @@ if (!Array.isArray(config.providers) || config.providers.length !== PROVIDERS.le
   }
 }
 
-for (const file of ['compare.html', 'compare.js', 'compare.css', 'public-key.txt']) {
+for (const file of ['compare.html', 'compare.js', 'compare.css', 'public-key.txt', 'adapters.json']) {
   try {
     await stat(join(extensionDir, file));
   } catch {
     problems.push(`extension/${file}: ausente.`);
   }
+}
+
+try {
+  const adapters = JSON.parse(await readFile(join(extensionDir, 'adapters.json'), 'utf8'));
+  for (const [host, entry] of Object.entries(adapters.hosts ?? {})) {
+    if (host !== 'generic' && (host !== host.toLowerCase() || host.startsWith('www.'))) {
+      problems.push(`extension/adapters.json: host fora do padrão (${host}).`);
+    }
+    for (const field of ['input', 'send', 'response']) {
+      if (!Array.isArray(entry[field]) || !entry[field].length) {
+        problems.push(`extension/adapters.json: ${host} sem ${field}.`);
+      }
+    }
+  }
+} catch {
+  problems.push('extension/adapters.json: ausente ou inválido.');
 }
 
 // Artefatos compilados só existem após o build; quando presentes, são validados.

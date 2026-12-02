@@ -8,7 +8,7 @@ O projeto tem duas camadas com necessidades diferentes:
 | Gateway (`/api/gateway`) — executa o prompt nas IAs automaticamente | função serverless | não; sem ela o app fica no modo assistido (copiar/colar) |
 
 O repositório já vem com adaptador para **Vercel**, **Netlify** e
-**Cloudflare Pages**. Nos três, o mesmo `npm run build` gera `dist/` com
+**Cloudflare Pages**. Nos três, o mesmo `npm run build:web` gera `dist/` com
 `_headers` e `_redirects` prontos.
 
 ## Comparativo (planos gratuitos, 2026)
@@ -36,7 +36,7 @@ O repositório já vem com adaptador para **Vercel**, **Netlify** e
 
 1. Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**.
 2. Selecione o repositório `LMPrado-DZ23/ai-compare`.
-3. Build command: `npm run build` · Build output: `dist`.
+3. Build command: `npm run build:web` · Build output: `dist`.
 4. **Settings → Variables and Secrets** (Production e Preview):
    - `DZ23_ACCESS_TOKEN` = 32+ caracteres aleatórios (obrigatório);
    - `OPENROUTER_API_KEY` (grátis) e/ou `GEMINI_API_KEY` + `GEMINI_ALLOW_COST=true`.
@@ -52,7 +52,7 @@ rodam no runtime padrão do Pages.
 ## Netlify (passo a passo)
 
 1. Netlify → **Add new site → Import an existing project** → GitHub → repositório.
-2. O `netlify.toml` já define build (`npm run build`), publish (`dist`) e a
+2. O `netlify.toml` já define build (`npm run build:web`), publish (`dist`) e a
    pasta de funções (`netlify/functions`). Só confirmar.
 3. **Site configuration → Environment variables**:
    - `DZ23_ACCESS_TOKEN`, chaves dos provedores (mesmos nomes da Vercel).

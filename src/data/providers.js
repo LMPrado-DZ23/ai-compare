@@ -153,7 +153,7 @@ const BASE_PROVIDERS = [
     id: 'notebooklm',
     name: 'NotebookLM',
     company: 'Google',
-    url: 'https://notebook.google.com/',
+    url: 'https://notebooklm.google.com/',
     color: '#2f6fd0',
     initial: 'N',
     category: 'research',
