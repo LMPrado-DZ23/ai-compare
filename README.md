@@ -60,7 +60,7 @@ npm run build       # gera dist/ e dist-extension/
 
 O que a suíte cobre de fato:
 
-- **Unidade (120):** estado/limites, importação v1 → v2, URLs inseguras, Consensus,
+- **Unidade (209):** estado/limites, importação v1 → v2, URLs inseguras, Consensus,
   gateway, escape de HTML, vistas, Vercel, Cloudflare/Netlify, **protocolo
   DZ23_ASK/STATUS/ANSWER**, **schema zod da config remota (válido, inválido,
   fallback, cache)**, adaptadores e manifesto/DNR/CSP da extensão.
