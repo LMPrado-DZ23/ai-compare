@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createKeyStore, memoryAdapter } from '../src/core/keys-store.js';
+
+const PASSWORD = 'senha-local-forte-123';
+
+test('salva, tranca, destranca e lê sem expor o cofre cru', async () => {
+  const store = createKeyStore({ adapter: memoryAdapter(), password: PASSWORD });
+  assert.equal(store.unlocked, false);
+  const keys = await store.save({ openrouter: 'sk-or-1', groq: 'gsk-2' });
+  assert.deepEqual(keys.sort(), ['groq', 'openrouter']);
+  assert.equal(store.unlocked, true);
+  assert.equal(store.get('groq'), 'gsk-2');
+  assert.equal(store.has('openrouter'), true);
+  assert.deepEqual(store.list().sort(), ['groq', 'openrouter']);
+  store.lock();
+  assert.equal(store.unlocked, false);
+  assert.equal(store.get('groq'), null);
+});
+
+test('unlock recarrega do storage cifrado e senha errada falha', async () => {
+  const adapter = memoryAdapter();
+  const first = createKeyStore({ adapter, password: PASSWORD });
+  await first.save({ deepseek: 'sk-d' });
+
+  const reopened = createKeyStore({ adapter, password: PASSWORD });
+  assert.equal(reopened.unlocked, false);
+  assert.deepEqual(await reopened.unlock(), ['deepseek']);
+  assert.equal(reopened.get('deepseek'), 'sk-d');
+
+  const wrong = createKeyStore({ adapter, password: 'senha-errada-000' });
+  await assert.rejects(() => wrong.unlock());
+  assert.equal(wrong.unlocked, false);
+});
+
+test('wipe apaga o cofre e zera a sessão', async () => {
+  const adapter = memoryAdapter();
+  const store = createKeyStore({ adapter, password: PASSWORD });
+  await store.save({ openai: 'sk-1' });
+  await store.wipe();
+  assert.equal(store.unlocked, false);
+  assert.deepEqual(store.list(), []);
+  await assert.rejects(() => createKeyStore({ adapter, password: PASSWORD }).unlock(), /Nenhum cofre/);
+});
+
+test('valida adapter e segredos', async () => {
+  assert.throws(() => createKeyStore({}), /Storage inválido/);
+  const store = createKeyStore({ adapter: memoryAdapter(), password: PASSWORD });
+  await assert.rejects(() => store.save(null), /Segredos inválidos/);
+});
