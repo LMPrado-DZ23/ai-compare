@@ -33,6 +33,7 @@ import { BASE, navHref } from './lib/paths.js';
 import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js';
 import { runDebate } from './core/orchestrator.js';
 import { createCheckpoint, parseCheckpoint, conflicts, resolveConflict } from './core/checkpoint.js';
+import { serializeCustomProviders, parseCatalog, mergeCatalog } from './core/catalog.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -1316,6 +1317,46 @@ async function handleAction(action, element, event) {
 
       case 'new-custom-provider':
         openCustomProviderModal();
+        return;
+
+      case 'export-catalog': {
+        const payload = serializeCustomProviders(store.getState().customProviders);
+        downloadFile('dz23-catalogo.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+        toast(`${payload.providers.length} provedor(es) personalizado(s) exportado(s).`);
+        return;
+      }
+
+      case 'import-catalog': {
+        const file = await pickFile();
+        if (!file) return;
+        let parsed;
+        try {
+          parsed = parseCatalog(await readFile(file));
+        } catch (error) {
+          toast(`Catálogo inválido: ${error.message}`, 'error');
+          return;
+        }
+        const merged = mergeCatalog(store.getState().customProviders, parsed.providers);
+        store.update((state) => ({ ...state, customProviders: merged.providers }), 'custom-provider');
+        renderView();
+        toast(`Catálogo: ${merged.added} adicionado(s), ${merged.skipped} já existia(m).`);
+        return;
+      }
+
+      case 'remove-custom-provider':
+        store.update(
+          (state) => ({
+            ...state,
+            customProviders: state.customProviders.filter((provider) => provider.id !== id),
+            workspaces: state.workspaces.map((workspace) => ({
+              ...workspace,
+              providerIds: workspace.providerIds.filter((providerId) => providerId !== id),
+            })),
+          }),
+          'custom-provider',
+        );
+        renderView();
+        toast('Provedor removido do catálogo.');
         return;
 
       case 'apply-pack': {

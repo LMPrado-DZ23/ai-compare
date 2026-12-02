@@ -93,6 +93,8 @@ export function renderDirectory(ctx) {
         <p>${number(all.length)} serviços oficiais. Os links abrem no site do provedor.</p>
       </div>
       <div class="page-actions">
+        <button type="button" class="btn btn-ghost" data-action="export-catalog">${icon('download', 16)} Exportar</button>
+        <button type="button" class="btn btn-ghost" data-action="import-catalog">${icon('upload', 16)} Importar</button>
         <button type="button" class="btn btn-primary" data-action="new-custom-provider">${icon('plus', 16)} Provedor personalizado</button>
       </div>
     </header>
@@ -138,6 +140,12 @@ export function renderDirectory(ctx) {
             <button type="button" class="btn btn-quiet btn-sm" data-action="toggle-provider" data-id="${provider.id}">
               ${icon(added ? 'check' : 'plus', 15)} ${added ? 'No workspace' : 'Adicionar'}
             </button>
+            ${
+              provider.category === 'custom'
+                ? html`<button type="button" class="icon-btn icon-btn-sm" data-action="remove-custom-provider" data-id="${provider.id}"
+                    aria-label="Remover ${provider.name} do catálogo" title="Remover do catálogo">${icon('x', 14)}</button>`
+                : ''
+            }
           </footer>
         </article>`;
       })}

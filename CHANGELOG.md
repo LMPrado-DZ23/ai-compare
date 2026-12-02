@@ -4,6 +4,22 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.10.0] — 2026-12-02
+
+### Adicionado
+
+- **Catálogo personalizado exportável/importável** (Fase 3):
+  `src/core/catalog.js` serializa com versão/data, valida HTTPS/nome/limite,
+  deduplica por URL canônica e mescla sem sobrescrever o existente.
+- Botões **Exportar** e **Importar** no Diretório, com contagem de adicionados e
+  ignorados; remover provedor personalizado também o tira dos workspaces.
+- 5 testes novos de catálogo (versão, URL insegura, duplicata interna, mesclagem,
+  campo desconhecido não vaza).
+
+### Testes
+
+- 167 testes de unidade; E2E site 13/13; extensão 9/9.
+- Importação via seletor de arquivo no navegador: `NOT_TESTED` (unitário cobre).
 ## [4.9.0] — 2026-12-02
 
 ### Adicionado
