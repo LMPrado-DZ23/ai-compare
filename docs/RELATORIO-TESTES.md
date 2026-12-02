@@ -8,7 +8,7 @@ Data: 2026-12-02 · versão 4.21.0
 |---|---|
 | `npm run lint` | LINT OK — 41 arquivos, 0 aviso |
 | `npm run typecheck` | tsc strict, 0 erro |
-| `npm test` | **226 testes, 226 pass, 0 fail** |
+| `npm test` | **227 testes, 226 pass, 0 fail** |
 | `npm run build` | dist/ 76 arquivos; dist-extension/ 127 entradas |
 | `node e2e/run.mjs` | **16/16** cenários do site |
 | `node e2e/extension.mjs` | **10/10** cenários com extensão carregada |
@@ -19,7 +19,7 @@ Data: 2026-12-02 · versão 4.21.0
 
 ## Cobertura por suíte
 
-- **Unidade (226):** schema/estado, migração v1→v2, URLs inseguras, consensus
+- **Unidade (227):** schema/estado, migração v1→v2, URLs inseguras, consensus
   legado, debate (5 etapas, DEADLOCK, 10 modos, contexto), orquestrador (laço,
   retry de JSON, retomada, abort), orçamento (UNKNOWN/vencido/pago/reservas),
   checkpoint (passos, conflito, serialização), catálogo (export/import/merge),
