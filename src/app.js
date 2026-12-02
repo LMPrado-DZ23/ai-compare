@@ -768,10 +768,12 @@ async function enableFrameRules() {
   try {
     const result = await chrome.runtime.sendMessage({ type: 'DZ23_ENABLE_FRAMES' });
     runtime.frameRules = Boolean(result?.ok);
-  } catch {
+    runtime.frameRulesReason = result?.ok ? '' : String(result?.reason ?? 'permissão ausente');
+  } catch (error) {
     runtime.frameRules = false;
+    runtime.frameRulesReason = String(error?.message ?? error);
   }
-  if (!runtime.frameRules) toast('Não foi possível liberar os iframes nesta aba; use Abrir original.', 'error');
+  if (!runtime.frameRules) toast('Painéis embutidos precisam da permissão de rede. Clique em "Ativar painéis embutidos".', 'error');
 }
 
 function setupExtensionBridge() {
@@ -1159,7 +1161,9 @@ async function checkConnections(providerIds, { focus = false, silent = false } =
     const classified = classifyProbe(probe, provider, previous);
     runtime.connections[provider.id] = connectionRecord(classified, Date.now());
     results[provider.id] = runtime.connections[provider.id];
-    setFrameStatus(provider.id, connectionLabel(runtime.connections[provider.id]), CONNECTION_STATES[classified.state]?.tone ?? '');
+    if (runtime.executionMode === 'tabs') {
+      setFrameStatus(provider.id, connectionLabel(runtime.connections[provider.id]), CONNECTION_STATES[classified.state]?.tone ?? '');
+    }
   }
   await persistConnections();
   renderView();
@@ -1951,6 +1955,28 @@ async function handleAction(action, element, event) {
           button.classList.toggle('is-active', active);
           button.setAttribute('aria-pressed', String(active));
         });
+        return;
+      }
+
+      case 'grant-frames': {
+        if (!IS_EXTENSION) return;
+        const granted = await chrome.permissions
+          .request({ permissions: ['declarativeNetRequestWithHostAccess'] })
+          .catch(() => false);
+        await enableFrameRules();
+        if (granted && runtime.frameRules) {
+          for (const frame of document.querySelectorAll('iframe[data-frame]')) {
+            const provider = providerById(store.getState(), frame.dataset.frame);
+            if (provider) {
+              frame.src = provider.url;
+              armFrameTimeout(frame.dataset.frame);
+            }
+          }
+          toast('Painéis embutidos liberados nesta aba.');
+        } else if (!granted) {
+          toast('Permissão não concedida; use Abrir chat em aba.', 'error');
+        }
+        renderView();
         return;
       }
 

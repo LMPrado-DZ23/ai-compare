@@ -379,7 +379,7 @@ const PROVIDER_FLAGS = {
     supportIframe: false,
     supportUrlQuery: false,
     adapter: 'gemini',
-    blockedReason: 'Google bloqueia enquadramento mesmo com CSP/XFO removidos',
+    blockedReason: 'Google bloqueia enquadramento mesmo com CSP/XFO removidos; use Abrir chat (aba oficial)',
   },
   deepseek: { supportIframe: true, supportUrlQuery: false, adapter: 'deepseek' },
   perplexity: { supportIframe: true, supportUrlQuery: true, urlTemplate: 'https://www.perplexity.ai/search?q={query}' },

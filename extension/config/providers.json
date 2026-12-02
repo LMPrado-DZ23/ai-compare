@@ -38,7 +38,7 @@
       "supportIframe": false,
       "supportUrlQuery": false,
       "adapter": "gemini",
-      "blockedReason": "Google bloqueia enquadramento mesmo com CSP/XFO removidos",
+      "blockedReason": "Google bloqueia enquadramento mesmo com CSP/XFO removidos; use Abrir chat (aba oficial)",
       "enabled": true,
       "hidden": false
     },
