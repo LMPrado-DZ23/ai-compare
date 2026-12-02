@@ -22,18 +22,18 @@ test('voto A dá vitória ao participante em a; B ao de b', () => {
   const result = battle.vote('a', ladder);
   assert.equal(result.a.wins, 1);
   assert.equal(result.choice, 'a');
-  const after = ladder.get(battle.a);
+  const after = ladder.get(battle.left);
   assert.equal(after.wins, 1);
-  assert.ok(after.rating > ladder.get(battle.b).rating);
+  assert.ok(after.rating > ladder.get(battle.right).rating);
 });
 
 test('empate não altera rating e contabiliza draw', () => {
   const ladder = createBattleLadder(['a1', 'b1']);
   const battle = startBattle(['a1', 'b1'], { random: seeded([0, 0.9, 0.1]) });
-  const before = ladder.get(battle.a).rating;
+  const before = ladder.get(battle.left).rating;
   battle.vote('draw', ladder);
-  assert.equal(ladder.get(battle.a).rating, before);
-  assert.equal(ladder.get(battle.a).draws, 1);
+  assert.equal(ladder.get(battle.left).rating, before);
+  assert.equal(ladder.get(battle.left).draws, 1);
 });
 
 test('voto e ladder inválidos falham', () => {
