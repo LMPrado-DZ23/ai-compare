@@ -324,6 +324,7 @@ function mountShell() {
       </aside>
 
       <div class="frame">
+        <a class="skip-link" href="#main">Pular para o conteúdo</a>
         <header class="topbar">
           <button type="button" class="icon-btn rail-toggle" data-action="toggle-rail" aria-label="Abrir menu" aria-expanded="false">${icon('menu', 20)}</button>
           <div class="topbar-title">

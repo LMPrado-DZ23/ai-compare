@@ -106,6 +106,7 @@ try {
     assert.equal((await page.locator('h1').first().innerText()).trim(), 'Meu workspace');
     assert.equal(await page.locator('[data-route]').count(), 7);
     assert.equal(await page.locator('[data-route="workspace"]').getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('a.skip-link').count(), 1, 'skip link ausente');
     assert.equal(await page.locator('article.panel').count(), 4);
     const logos = await page.evaluate(() =>
       [...document.querySelectorAll('.avatar-img')].map((img) => ({ w: img.naturalWidth, src: img.getAttribute('src') })),
