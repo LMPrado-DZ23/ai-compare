@@ -18,7 +18,7 @@ semântico.
 
 ### Testes
 
-- **193 testes**; E2E site 13/13; extensão 9/9.
+- **194 testes**; E2E site 13/13; extensão 9/9.
 
 ## [4.18.0] — 2026-12-02
 
