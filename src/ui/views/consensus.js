@@ -117,7 +117,7 @@ function setupView(ctx) {
           </div>
 
           <fieldset class="field team-field">
-            <legend>Equipe (2 a 8 IAs)</legend>
+            <legend>Equipe (2 a 64 IAs; os 9 painéis são limite visual, não do motor)</legend>
             <div class="team-grid">
               ${candidates.map((provider, index) => {
                 const checked = selected.has(provider.id);

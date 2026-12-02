@@ -64,7 +64,7 @@ export const CONSENSUS_LIMITS = Object.freeze({
   goal: 12000,
   answer: 30000,
   teamMin: 2,
-  teamMax: 24,
+  teamMax: 64,
   concurrencyMin: 1,
   concurrencyMax: 12,
   concurrencyDefault: 4,

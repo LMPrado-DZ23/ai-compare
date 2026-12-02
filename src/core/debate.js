@@ -33,7 +33,7 @@ export const DEBATE_STATUS = Object.freeze({
 
 export const DEBATE_LIMITS = Object.freeze({
   teamMin: 2,
-  teamMax: 24,
+  teamMax: 64,
   roundsMin: 1,
   roundsMax: 10,
   targetMin: 60,
