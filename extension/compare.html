@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Comparar — DZ23 AI Compare</title>
+    <link rel="stylesheet" href="compare.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <span class="mark" aria-hidden="true">D<span class="dot"></span></span>
+      <div class="title">
+        <strong>DZ23 <em>AI COMPARE</em></strong>
+        <span id="status" role="status">Carregando painéis…</span>
+      </div>
+      <label class="sr-only" for="prompt">Prompt</label>
+      <input id="prompt" type="text" maxlength="20000" placeholder="Escreva o prompt e envie para todos…" autocomplete="off" />
+      <div class="actions">
+        <button id="send" class="btn primary" type="button">Enviar a todos</button>
+        <label class="sr-only" for="columns">Colunas</label>
+        <select id="columns" title="Colunas">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+        <button id="tabs" class="btn ghost" type="button">Abrir em abas</button>
+        <button id="batch-toggle" class="btn ghost" type="button" aria-expanded="false">Lote</button>
+      </div>
+    </header>
+
+    <section id="batch" class="batch" hidden>
+      <label for="queue">Uma pergunta por linha — cada uma espera todos os painéis responderem.</label>
+      <textarea id="queue" rows="4" placeholder="Pergunta 1&#10;Pergunta 2&#10;Pergunta 3"></textarea>
+      <div class="batch-actions">
+        <button id="batch-run" class="btn primary" type="button">Executar fila</button>
+        <button id="batch-stop" class="btn ghost" type="button" disabled>Parar</button>
+        <span id="batch-progress" class="muted"></span>
+      </div>
+    </section>
+
+    <main id="grid" class="grid" aria-label="Painéis das IAs"></main>
+
+    <p class="note">
+      O preenchimento acontece no seu navegador, com a sua sessão. Se um site mudar o campo de mensagem, o painel
+      avisa e você envia manualmente. Use com consciência dos termos de uso de cada serviço.
+    </p>
+
+    <script type="module" src="compare.js"></script>
+  </body>
+</html>

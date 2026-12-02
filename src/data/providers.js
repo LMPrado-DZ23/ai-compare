@@ -17,7 +17,7 @@ export const CATEGORIES = [
   { id: 'custom', label: 'Personalizados', hint: 'Seus próprios links' },
 ];
 
-export const PROVIDERS = [
+const BASE_PROVIDERS = [
   {
     id: 'chatgpt',
     name: 'ChatGPT',
@@ -299,7 +299,69 @@ export const PROVIDERS = [
   },
 ];
 
-/** Provedores sugeridos na primeira execução. */
+/**
+ * Metadados de enquadramento e automação por provedor.
+ *
+ * - supportIframe: o provedor aceita ser embutido (com os headers removidos
+ *   pela extensão). `false` = só abre em aba, com motivo documentado.
+ * - supportUrlQuery/urlTemplate: envia a pergunta pela URL ({query}), mais
+ *   confiável do que digitar no campo.
+ * - adapter: adaptador de preenchimento/leitura em extension-src/adapters.ts.
+ * - enabled/hidden: controle de exibição no Diretório.
+ */
+const PROVIDER_FLAGS = {
+  chatgpt: { supportIframe: true, supportUrlQuery: true, urlTemplate: 'https://chatgpt.com/?q={query}', adapter: 'chatgpt' },
+  claude: { supportIframe: true, supportUrlQuery: false, adapter: 'claude' },
+  gemini: {
+    supportIframe: false,
+    supportUrlQuery: false,
+    adapter: 'gemini',
+    blockedReason: 'Google bloqueia enquadramento mesmo com CSP/XFO removidos',
+  },
+  deepseek: { supportIframe: true, supportUrlQuery: false, adapter: 'deepseek' },
+  perplexity: { supportIframe: true, supportUrlQuery: true, urlTemplate: 'https://www.perplexity.ai/search?q={query}' },
+  grok: { supportIframe: true, supportUrlQuery: false },
+  qwen: { supportIframe: true, supportUrlQuery: false },
+  kimi: { supportIframe: true, supportUrlQuery: false },
+  mistral: { supportIframe: true, supportUrlQuery: false },
+  copilot: { supportIframe: true, supportUrlQuery: false },
+  poe: { supportIframe: true, supportUrlQuery: false },
+  huggingchat: { supportIframe: true, supportUrlQuery: false },
+  zai: { supportIframe: true, supportUrlQuery: false },
+  minimax: { supportIframe: true, supportUrlQuery: false },
+  notebooklm: { supportIframe: false, blockedReason: 'Google bloqueia enquadramento' },
+  lmarena: { supportIframe: true, supportUrlQuery: true, urlTemplate: 'https://arena.ai/?q={query}' },
+  consensus: { supportIframe: false, blockedReason: 'aplicação bloqueia enquadramento' },
+  elicit: { supportIframe: false, blockedReason: 'aplicação bloqueia enquadramento' },
+  aistudio: { supportIframe: true, supportUrlQuery: false },
+  openrouter: { supportIframe: true, supportUrlQuery: false },
+  groq: { supportIframe: true, supportUrlQuery: false },
+  cerebras: { supportIframe: true, supportUrlQuery: false },
+  ollama: { supportIframe: false, blockedReason: 'site institucional, não é chat' },
+  v0: { supportIframe: true, supportUrlQuery: false },
+  lovable: { supportIframe: true, supportUrlQuery: false },
+  bolt: { supportIframe: true, supportUrlQuery: false },
+  replit: { supportIframe: true, supportUrlQuery: false },
+  cursor: { supportIframe: false, blockedReason: 'site institucional, não é chat' },
+  manus: { supportIframe: true, supportUrlQuery: false },
+  genspark: { supportIframe: true, supportUrlQuery: false },
+};
+
+const DEFAULTS = { supportIframe: true, supportUrlQuery: false, enabled: true, hidden: false };
+
+/** Catálogo final: dados do provedor + metadados de enquadramento. */
+export const PROVIDERS = BASE_PROVIDERS.map((provider) => ({
+  ...DEFAULTS,
+  ...(PROVIDER_FLAGS[provider.id] ?? {}),
+  ...provider,
+})).filter((provider) => provider.enabled && !provider.hidden);
+
+/** Metadados usados pelo build da extensão (inclui provedores ocultos). */
+export const PROVIDER_METADATA = BASE_PROVIDERS.map((provider) => ({
+  ...DEFAULTS,
+  ...(PROVIDER_FLAGS[provider.id] ?? {}),
+  ...provider,
+}));
 export const DEFAULT_PROVIDER_IDS = ['chatgpt', 'claude', 'gemini', 'deepseek'];
 
 /** Limite de painéis por workspace. */

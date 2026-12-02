@@ -2,12 +2,14 @@
   "manifest_version": 3,
   "name": "DZ23 AI Compare",
   "short_name": "AI Compare",
-  "description": "Compare suas IAs lado a lado: painéis embutidos, prompt único, abas e grade de janelas.",
-  "version": "3.1.0",
+  "description": "Compare suas IAs lado a lado, com painéis embutidos, prompt único e Consensus.",
+  "version": "4.0.0",
   "minimum_chrome_version": "110",
   "permissions": [
+    "declarativeNetRequest",
     "storage",
-    "declarativeNetRequestWithHostAccess"
+    "sidePanel",
+    "scripting"
   ],
   "host_permissions": [
     "https://chatgpt.com/*",
@@ -42,32 +44,14 @@
     "https://www.genspark.ai/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "action": {
-    "default_title": "DZ23 AI Compare",
-    "default_popup": "popup.html",
-    "default_icon": {
-      "16": "icons/icon16.png",
-      "32": "icons/icon32.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
-    }
+    "default_title": "Abrir DZ23 AI Compare"
   },
-  "icons": {
-    "16": "icons/icon16.png",
-    "32": "icons/icon32.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
-  },
-  "declarative_net_request": {
-    "rule_resources": [
-      {
-        "id": "frame_rules",
-        "enabled": true,
-        "path": "rules.json"
-      }
-    ]
+  "side_panel": {
+    "default_path": "app.html"
   },
   "content_scripts": [
     {
@@ -104,13 +88,29 @@
         "https://www.genspark.ai/*"
       ],
       "js": [
-        "inject.js"
+        "content.js"
       ],
       "run_at": "document_idle",
       "all_frames": true
     }
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "frame_rules",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self'"
-  }
+    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self'; frame-src https://chatgpt.com https://claude.ai https://grok.com https://chat.deepseek.com https://chat.qwen.ai https://www.kimi.com https://chat.mistral.ai https://copilot.com https://poe.com https://huggingface.co https://chat.z.ai https://www.minimax.io https://www.perplexity.ai https://arena.ai https://aistudio.google.com https://openrouter.ai https://console.groq.com https://cloud.cerebras.ai https://v0.app https://lovable.dev https://bolt.new https://replit.com https://manus.im https://www.genspark.ai; img-src 'self' data:; connect-src 'self' https://dz23-ai-compare.vercel.app"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlcQrbaaqzRqwepVBvqLAc/wDn8XmJeB08FSlzDiX6bReJhXg5tlbCOqtou4RXkIEtlzpvLJLenJiubOCioXip/WshoVTUz/cUn4E0MSwWB1rSD82FqbJ/aburgXm6X11Pl4SvkvL/pFYtpibQQG10cUXGBaIXbPwACw3DFxo/v/OCY3ZhZZrj6+x0QiyzUz/q/P6T+BVbvOQh3KjWT8sz69/+xdjG5QVnjLyFMkWyDLLf7lsYHDJ0A+IUbww8B2ycoHoIOWO+F9omzw9Mu4Tkr5FsgEFuvE709huhnfMSqfgaiHVxGEt2EJJIw/UdnaCxEf7KSQRqZdROCUKs0jDHwIDAQAB"
 }

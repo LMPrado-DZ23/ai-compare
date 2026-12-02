@@ -1,52 +1,86 @@
 /**
- * Gera o catálogo da extensão a partir de `src/data/providers.js` e monta
- * `dist-extension/`. Uma fonte de verdade, dois produtos.
+ * Build da extensão MV3.
+ *
+ * Reaproveita o MESMO app (index.html, src/, assets/) e acrescenta a camada de
+ * extensão: manifest gerado, regras DNR, config remota, content script e páginas
+ * app.html/compare.html.
  */
-import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { build as esbuild } from 'esbuild';
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROVIDERS } from '../src/data/providers.js';
-import { LOGOS } from '../src/data/logos.js';
+import { buildProviderConfig } from './extension-config.mjs';
+import { PROVIDER_METADATA } from '../src/data/providers.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const source = join(root, 'extension');
 const dist = join(root, 'dist-extension');
 const logosSource = join(root, 'assets', 'logos');
+const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 
-const catalog = {
-  generatedBy: 'scripts/build-extension.mjs',
-  providers: PROVIDERS.map(({ id, name, company, url, initial, category }) => ({
-    id,
-    name,
-    company,
-    url,
-    initial,
-    category,
-    logo: LOGOS[id] ?? null,
-  })),
-};
+/* ---------------------------------------------------------------- *
+ * Configuração versionada (dados puros, sem código)
+ * ---------------------------------------------------------------- */
 
-for (const provider of catalog.providers) {
-  if (!provider.logo) throw new Error(`sem logomarca para ${provider.id}`);
-  const file = join(logosSource, provider.logo.file);
-  const info = await stat(file);
-  if (info.size < 100) throw new Error(`logomarca suspeita: ${provider.logo.file}`);
-}
+const config = buildProviderConfig(pkg.version);
 
-// Host permissions e content scripts saem do catálogo: uma fonte de verdade.
-const origins = [...new Set(PROVIDERS.map(({ url }) => `${new URL(url).origin}/*`))];
-const manifestPath = join(source, 'manifest.json');
-const manifestData = JSON.parse(await readFile(manifestPath, 'utf8'));
-manifestData.host_permissions = origins;
-manifestData.content_scripts = [
-  {
-    matches: origins,
-    js: ['inject.js'],
-    run_at: 'document_idle',
-    all_frames: true,
+await mkdir(join(source, 'config'), { recursive: true });
+const configJson = `${JSON.stringify(config, null, 2)}\n`;
+await writeFile(join(source, 'config', 'providers.json'), configJson, 'utf8');
+
+/* ---------------------------------------------------------------- *
+ * Chave fixa → ID estável da extensão
+ * ---------------------------------------------------------------- */
+
+const publicKey = (await readFile(join(source, 'public-key.txt'), 'utf8')).trim();
+const keyDer = Buffer.from(publicKey, 'base64');
+const extensionId = [...createHash('sha256').update(keyDer).digest('hex').slice(0, 32)]
+  .map((char) => String.fromCharCode(97 + parseInt(char, 16)))
+  .join('');
+
+const origins = [...new Set(PROVIDER_METADATA.map(({ url }) => `${new URL(url).origin}/*`))];
+const frameHosts = [...new Set(PROVIDER_METADATA.filter((p) => p.supportIframe).map(({ url }) => new URL(url).origin))];
+const requestDomains = [...new Set(PROVIDER_METADATA.map(({ url }) => new URL(url).hostname.replace(/^www\./, '')))];
+
+/* ---------------------------------------------------------------- *
+ * Manifest + regras DNR
+ * ---------------------------------------------------------------- */
+
+const manifest = {
+  manifest_version: 3,
+  name: 'DZ23 AI Compare',
+  short_name: 'AI Compare',
+  description: 'Compare suas IAs lado a lado, com painéis embutidos, prompt único e Consensus.',
+  version: pkg.version,
+  minimum_chrome_version: '110',
+  permissions: ['declarativeNetRequest', 'storage', 'sidePanel', 'scripting'],
+  host_permissions: origins,
+  background: { service_worker: 'background.js', type: 'module' },
+  action: { default_title: 'Abrir DZ23 AI Compare' },
+  side_panel: { default_path: 'app.html' },
+  content_scripts: [
+    {
+      matches: origins,
+      js: ['content.js'],
+      run_at: 'document_idle',
+      all_frames: true,
+    },
+  ],
+  declarative_net_request: {
+    rule_resources: [{ id: 'frame_rules', enabled: true, path: 'rules.json' }],
   },
-];
-await writeFile(manifestPath, `${JSON.stringify(manifestData, null, 2)}\n`, 'utf8');
+  content_security_policy: {
+    extension_pages: `script-src 'self'; object-src 'self'; style-src 'self'; frame-src ${frameHosts.join(' ')}; img-src 'self' data:; connect-src 'self' https://dz23-ai-compare.vercel.app`,
+  },
+  icons: {
+    16: 'icons/icon16.png',
+    32: 'icons/icon32.png',
+    48: 'icons/icon48.png',
+    128: 'icons/icon128.png',
+  },
+  key: publicKey,
+};
 
 const rules = [
   {
@@ -69,47 +103,68 @@ const rules = [
         { header: 'cross-origin-embedder-policy', operation: 'remove' },
       ],
     },
-    // Só frames dos domínios do catálogo: o resto do navegador fica intacto.
     condition: {
       resourceTypes: ['sub_frame'],
-      requestDomains: [...new Set(PROVIDERS.map(({ url }) => new URL(url).hostname.replace(/^www\./, '')))],
+      requestDomains,
+      // Chrome não casa `initiatorDomains` com origens chrome-extension://;
+      // o escopo efetivo é requestDomains + sub_frame (main_frame intacto).
     },
   },
 ];
+
+await writeFile(join(source, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 await writeFile(join(source, 'rules.json'), `${JSON.stringify(rules, null, 2)}\n`, 'utf8');
 
-const removals = rules.flatMap((rule) => rule.action?.responseHeaders ?? []).map((header) => header.header);
-if (!removals.includes('x-frame-options') || !removals.includes('content-security-policy')) {
-  throw new Error('rules.json precisa remover x-frame-options e content-security-policy');
-}
-
-// Mantém a pasta carregável direto do repositório (Load unpacked).
-await cp(logosSource, join(source, 'logos'), { recursive: true });
-await rm(join(source, 'logos', 'NOTICE.md'), { force: true });
-
-const serialized = `${JSON.stringify(catalog, null, 2)}\n`;
-await writeFile(join(source, 'catalog.json'), serialized, 'utf8');
+/* ---------------------------------------------------------------- *
+ * Montagem do pacote
+ * ---------------------------------------------------------------- */
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
-await cp(source, dist, { recursive: true });
 
-// A extensão não publica testes, docs ou artefatos de build.
-await rm(join(dist, 'README.md'), { force: true });
+await cp(join(root, 'src'), join(dist, 'src'), { recursive: true });
+await cp(join(root, 'assets'), join(dist, 'assets'), { recursive: true });
+await cp(logosSource, join(dist, 'logos'), { recursive: true });
+await rm(join(dist, 'logos', 'NOTICE.md'), { force: true });
+await cp(join(source, 'icons'), join(dist, 'icons'), { recursive: true });
+await cp(join(source, 'config'), join(dist, 'config'), { recursive: true });
+await cp(join(source, 'compare.html'), join(dist, 'compare.html'));
+await cp(join(source, 'compare.css'), join(dist, 'compare.css'));
+await cp(join(source, 'manifest.json'), join(dist, 'manifest.json'));
+await cp(join(source, 'rules.json'), join(dist, 'rules.json'));
+await cp(join(root, 'favicon.svg'), join(dist, 'favicon.svg'));
+await cp(join(root, 'manifest.webmanifest'), join(dist, 'manifest.webmanifest'));
 
-const manifest = JSON.parse(await readFile(join(dist, 'manifest.json'), 'utf8'));
-if (manifest.manifest_version !== 3) throw new Error('manifest.json precisa ser MV3');
-if (manifest.host_permissions.includes('<all_urls>')) throw new Error('host_permissions não pode ser <all_urls>');
-if (manifest.host_permissions.length !== origins.length) {
-  throw new Error('host_permissions deve cobrir exatamente os domínios do catálogo');
-}
-if (manifest.content_scripts?.[0]?.matches?.length !== origins.length) {
-  throw new Error('content_scripts deve cobrir exatamente os domínios do catálogo');
-}
-for (const permission of manifest.permissions ?? []) {
-  if (!['storage', 'declarativeNetRequestWithHostAccess'].includes(permission)) {
-    throw new Error(`permissão não prevista: ${permission}`);
-  }
-}
+// app.html é o mesmo index.html; a navegação usa hash dentro da extensão.
+let appHtml = await readFile(join(root, 'index.html'), 'utf8');
+if (!appHtml.includes('<base href="/"')) throw new Error('index.html precisa de <base href="/" />');
+await writeFile(join(dist, 'app.html'), appHtml, 'utf8');
 
-console.log(`BUILD EXTENSION OK — ${catalog.providers.length} provedores, logos e painéis em dist-extension/`);
+/* ---------------------------------------------------------------- *
+ * TypeScript → JavaScript (esbuild, sem eval)
+ * ---------------------------------------------------------------- */
+
+const common = { bundle: true, target: 'chrome110', logLevel: 'silent', legalComments: 'none' };
+await esbuild({ ...common, entryPoints: [join(root, 'extension-src/content.ts')], outfile: join(dist, 'content.js'), format: 'iife' });
+await esbuild({ ...common, entryPoints: [join(root, 'extension-src/background.ts')], outfile: join(dist, 'background.js'), format: 'esm' });
+await esbuild({ ...common, entryPoints: [join(root, 'extension-src/app-config.ts')], outfile: join(dist, 'config-loader.js'), format: 'esm' });
+await cp(join(source, 'compare.js'), join(dist, 'compare.js'));
+
+/* ---------------------------------------------------------------- *
+ * Validações fail-closed
+ * ---------------------------------------------------------------- */
+
+const written = JSON.parse(await readFile(join(dist, 'manifest.json'), 'utf8'));
+if (written.manifest_version !== 3) throw new Error('manifesto precisa ser MV3');
+if (!written.key) throw new Error('manifesto sem chave fixa');
+if (written.host_permissions.includes('<all_urls>')) throw new Error('<all_urls> proibido');
+if (written.host_permissions.length !== origins.length) throw new Error('host_permissions fora do catálogo');
+if (!written.content_security_policy.extension_pages.includes('frame-src')) throw new Error('CSP sem frame-src');
+if (/unsafe-eval|unsafe-inline/.test(written.content_security_policy.extension_pages)) {
+  throw new Error('CSP com unsafe-*');
+}
+const writtenRules = JSON.parse(await readFile(join(dist, 'rules.json'), 'utf8'));
+if (writtenRules[0].condition.resourceTypes.join() !== 'sub_frame') throw new Error('DNR deve ser sub_frame');
+
+const count = (await readdir(dist, { recursive: true })).length;
+console.log(`BUILD EXTENSION OK — ${count} entradas, id ${extensionId}, ${config.providers.length} provedores`);

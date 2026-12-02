@@ -1,5 +1,6 @@
 {
-  "generatedBy": "scripts/build-extension.mjs",
+  "version": "4.0.0",
+  "generatedAt": "2026-12-02T09:24:22.526Z",
   "providers": [
     {
       "id": "chatgpt",
@@ -8,10 +9,12 @@
       "url": "https://chatgpt.com/",
       "initial": "C",
       "category": "chat",
-      "logo": {
-        "file": "chatgpt.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": true,
+      "urlTemplate": "https://chatgpt.com/?q={query}",
+      "adapter": "chatgpt",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "claude",
@@ -20,10 +23,11 @@
       "url": "https://claude.ai/new",
       "initial": "C",
       "category": "chat",
-      "logo": {
-        "file": "claude.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "adapter": "claude",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "gemini",
@@ -32,10 +36,12 @@
       "url": "https://gemini.google.com/app",
       "initial": "G",
       "category": "chat",
-      "logo": {
-        "file": "gemini.svg",
-        "kind": "mask"
-      }
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "adapter": "gemini",
+      "blockedReason": "Google bloqueia enquadramento mesmo com CSP/XFO removidos",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "grok",
@@ -44,10 +50,10 @@
       "url": "https://grok.com/",
       "initial": "G",
       "category": "chat",
-      "logo": {
-        "file": "grok.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "deepseek",
@@ -56,10 +62,11 @@
       "url": "https://chat.deepseek.com/",
       "initial": "D",
       "category": "chat",
-      "logo": {
-        "file": "deepseek.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "adapter": "deepseek",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "qwen",
@@ -68,10 +75,10 @@
       "url": "https://chat.qwen.ai/",
       "initial": "Q",
       "category": "chat",
-      "logo": {
-        "file": "qwen.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "kimi",
@@ -80,10 +87,10 @@
       "url": "https://www.kimi.com/",
       "initial": "K",
       "category": "chat",
-      "logo": {
-        "file": "kimi.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "mistral",
@@ -92,10 +99,10 @@
       "url": "https://chat.mistral.ai/chat",
       "initial": "M",
       "category": "chat",
-      "logo": {
-        "file": "mistral.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "copilot",
@@ -104,10 +111,10 @@
       "url": "https://copilot.com/",
       "initial": "C",
       "category": "chat",
-      "logo": {
-        "file": "copilot.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "poe",
@@ -116,10 +123,10 @@
       "url": "https://poe.com/",
       "initial": "P",
       "category": "chat",
-      "logo": {
-        "file": "poe.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "huggingchat",
@@ -128,10 +135,10 @@
       "url": "https://huggingface.co/chat/",
       "initial": "H",
       "category": "chat",
-      "logo": {
-        "file": "huggingchat.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "zai",
@@ -140,10 +147,10 @@
       "url": "https://chat.z.ai/",
       "initial": "Z",
       "category": "chat",
-      "logo": {
-        "file": "zai.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "minimax",
@@ -152,10 +159,10 @@
       "url": "https://www.minimax.io/",
       "initial": "M",
       "category": "chat",
-      "logo": {
-        "file": "minimax.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "perplexity",
@@ -164,10 +171,11 @@
       "url": "https://www.perplexity.ai/",
       "initial": "P",
       "category": "research",
-      "logo": {
-        "file": "perplexity.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": true,
+      "urlTemplate": "https://www.perplexity.ai/search?q={query}",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "notebooklm",
@@ -176,10 +184,11 @@
       "url": "https://notebook.google.com/",
       "initial": "N",
       "category": "research",
-      "logo": {
-        "file": "notebooklm.svg",
-        "kind": "mask"
-      }
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "Google bloqueia enquadramento",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "lmarena",
@@ -188,10 +197,11 @@
       "url": "https://arena.ai/",
       "initial": "A",
       "category": "research",
-      "logo": {
-        "file": "lmarena.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": true,
+      "urlTemplate": "https://arena.ai/?q={query}",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "consensus",
@@ -200,10 +210,11 @@
       "url": "https://consensus.app/",
       "initial": "C",
       "category": "research",
-      "logo": {
-        "file": "consensus.png",
-        "kind": "color"
-      }
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "aplicação bloqueia enquadramento",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "elicit",
@@ -212,10 +223,11 @@
       "url": "https://elicit.com/",
       "initial": "E",
       "category": "research",
-      "logo": {
-        "file": "elicit.png",
-        "kind": "color"
-      }
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "aplicação bloqueia enquadramento",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "aistudio",
@@ -224,10 +236,10 @@
       "url": "https://aistudio.google.com/",
       "initial": "A",
       "category": "code",
-      "logo": {
-        "file": "aistudio.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "openrouter",
@@ -236,10 +248,10 @@
       "url": "https://openrouter.ai/chat",
       "initial": "O",
       "category": "code",
-      "logo": {
-        "file": "openrouter.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "groq",
@@ -248,10 +260,10 @@
       "url": "https://console.groq.com/playground",
       "initial": "G",
       "category": "code",
-      "logo": {
-        "file": "groq.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "cerebras",
@@ -260,10 +272,10 @@
       "url": "https://cloud.cerebras.ai/",
       "initial": "C",
       "category": "code",
-      "logo": {
-        "file": "cerebras.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "ollama",
@@ -272,10 +284,11 @@
       "url": "https://ollama.com/",
       "initial": "O",
       "category": "code",
-      "logo": {
-        "file": "ollama.svg",
-        "kind": "mask"
-      }
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "site institucional, não é chat",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "v0",
@@ -284,10 +297,10 @@
       "url": "https://v0.app/",
       "initial": "v0",
       "category": "code",
-      "logo": {
-        "file": "v0.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "lovable",
@@ -296,10 +309,10 @@
       "url": "https://lovable.dev/",
       "initial": "L",
       "category": "code",
-      "logo": {
-        "file": "lovable.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "bolt",
@@ -308,10 +321,10 @@
       "url": "https://bolt.new/",
       "initial": "B",
       "category": "code",
-      "logo": {
-        "file": "bolt.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "replit",
@@ -320,10 +333,10 @@
       "url": "https://replit.com/",
       "initial": "R",
       "category": "code",
-      "logo": {
-        "file": "replit.svg",
-        "kind": "mask"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "cursor",
@@ -332,10 +345,11 @@
       "url": "https://cursor.com/",
       "initial": "C",
       "category": "code",
-      "logo": {
-        "file": "cursor.svg",
-        "kind": "mask"
-      }
+      "supportIframe": false,
+      "supportUrlQuery": false,
+      "blockedReason": "site institucional, não é chat",
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "manus",
@@ -344,10 +358,10 @@
       "url": "https://manus.im/",
       "initial": "M",
       "category": "agents",
-      "logo": {
-        "file": "manus.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     },
     {
       "id": "genspark",
@@ -356,10 +370,10 @@
       "url": "https://www.genspark.ai/",
       "initial": "G",
       "category": "agents",
-      "logo": {
-        "file": "genspark.png",
-        "kind": "color"
-      }
+      "supportIframe": true,
+      "supportUrlQuery": false,
+      "enabled": true,
+      "hidden": false
     }
   ]
 }

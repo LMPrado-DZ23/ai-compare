@@ -30,6 +30,7 @@ import { icon } from './lib/icons.js';
 import { formatDateTime } from './lib/format.js';
 import { copyText, downloadFile, pickFile, readFile } from './lib/download.js';
 import { BASE, navHref } from './lib/paths.js';
+import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js';
 import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
@@ -66,6 +67,7 @@ const runtime = {
   busy: false,
   abort: null,
   runs: {},
+  frameStatus: {},
   gateway: { status: 'unknown', providers: 0 },
   rememberToken: false,
   storage: { mode: storageMode(), estimate: null },
@@ -100,11 +102,12 @@ export async function boot() {
   mountShell();
   routeFromLocation({ replace: true });
   bindEvents();
+  if (IS_EXTENSION) setupExtensionBridge();
 
   store.subscribe((next, reason) => {
     const workspace = currentWorkspace(next);
     runtime.mission = workspace ? runtime.mission : null;
-    if (reason !== 'draft') renderView();
+    if (reason !== 'draft' && reason !== 'silent') renderView();
     schedulePersist();
   });
 
@@ -119,7 +122,60 @@ export async function boot() {
 
   await loadMissionForActiveWorkspace();
   renderView();
-  void detectGateway();
+  if (IS_EXTENSION) {
+    runtime.gateway = { status: 'unavailable', providers: 0 };
+    void loadExtensionConfig();
+    void drainStoredAnswers();
+  } else {
+    void detectGateway();
+  }
+}
+
+/** Aplica a configuração remota (flags/URLs) sobre o catálogo embutido. */
+async function loadExtensionConfig() {
+  try {
+    const { loadAppConfig } = await import('../config-loader.js');
+    const { config, source } = await loadAppConfig();
+    const byId = new Map(config.providers.map((provider) => [provider.id, provider]));
+    for (const provider of PROVIDERS) {
+      const remote = byId.get(provider.id);
+      if (!remote) continue;
+      provider.supportIframe = remote.supportIframe;
+      provider.supportUrlQuery = remote.supportUrlQuery;
+      provider.urlTemplate = remote.urlTemplate;
+      provider.blockedReason = remote.blockedReason;
+    }
+    runtime.configSource = source;
+    renderView();
+    toast(`Configuração ${source === 'remote' ? 'remota' : source === 'cache' ? 'em cache' : 'embutida'} aplicada.`, 'info');
+  } catch {
+    /* segue com a configuração embutida */
+  }
+}
+
+/** Importa respostas capturadas pela página compare.html/serviço. */
+async function drainStoredAnswers() {
+  if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+  try {
+    const stored = await chrome.storage.local.get(['dz23Answers']);
+    const answers = Array.isArray(stored.dz23Answers) ? stored.dz23Answers : [];
+    if (!answers.length) return;
+    let imported = 0;
+    for (const entry of answers) {
+      if (!entry || typeof entry.text !== 'string' || typeof entry.providerId !== 'string') continue;
+      const workspace = currentWorkspace(store.getState());
+      const session = ensureSessionForPrompt(entry.prompt || workspace.draft || 'Perguntas comparadas');
+      setResponseSilent(workspace.id, session.id, entry.providerId, entry.text);
+      imported += 1;
+    }
+    await chrome.storage.local.set({ dz23Answers: [] });
+    if (imported) {
+      renderView();
+      toast(`${imported} resposta(s) importada(s) dos painéis.`);
+    }
+  } catch {
+    /* storage indisponível: ignora */
+  }
 }
 
 /**
@@ -263,22 +319,33 @@ function mountShell() {
 }
 
 function routeFromLocation({ replace = false } = {}) {
-  let path = window.location.pathname;
-  if (BASE && path.startsWith(BASE)) path = path.slice(BASE.length);
+  let path;
+  if (IS_EXTENSION) {
+    path = window.location.hash.replace(/^#\/?/, '');
+    path = `/${path}`;
+  } else {
+    path = window.location.pathname;
+    if (BASE && path.startsWith(BASE)) path = path.slice(BASE.length);
+  }
   path = path.replace(/\/+$/, '') || '/';
   const view = path === '/' ? 'workspace' : path.slice(1);
   const target = ROUTES.includes(view) ? view : 'workspace';
   if (!ROUTES.includes(view) && !replace) {
-    window.history.replaceState({}, '', navHref(target));
+    if (IS_EXTENSION) window.location.hash = `#/${target}`;
+    else window.history.replaceState({}, '', navHref(target));
   }
   store.update((state) => ({ ...state, activeView: target }), 'route');
 }
 
 function navigate(view, { push = true } = {}) {
   if (!ROUTES.includes(view)) return;
-  const target = navHref(view);
-  if (push && window.location.pathname !== target) {
-    window.history.pushState({}, '', target);
+  if (IS_EXTENSION) {
+    if (push) window.location.hash = `#/${view}`;
+  } else {
+    const target = navHref(view);
+    if (push && window.location.pathname !== target) {
+      window.history.pushState({}, '', target);
+    }
   }
   runtime.search = '';
   closeRail();
@@ -477,6 +544,140 @@ function bindEvents() {
   );
 }
 
+/* ------------------------------------------------------------------ *
+ * Ponte com os painéis embutidos (somente extensão)
+ * ------------------------------------------------------------------ */
+
+function setupExtensionBridge() {
+  window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || typeof data.type !== 'string' || !data.type.startsWith('DZ23_')) return;
+    const frames = [...document.querySelectorAll('iframe[data-frame]')];
+    const frame = frames.find((node) => node.contentWindow === event.source);
+    if (!frame) return;
+    const providerId = frame.dataset.frame;
+    const provider = providerById(store.getState(), providerId);
+    if (!provider || event.origin !== providerOrigin(provider)) return;
+    handleFrameMessage(providerId, data);
+  });
+}
+
+function handleFrameMessage(providerId, data) {
+  if (data.type === 'DZ23_READY') {
+    setFrameStatus(providerId, 'pronto', 'ok');
+    return;
+  }
+  if (data.type === 'DZ23_STATUS') {
+    const state = data.state;
+    if (state === 'typed') setFrameStatus(providerId, 'prompt digitado', 'info');
+    else if (state === 'sent') setFrameStatus(providerId, 'aguardando resposta…', 'info');
+    else if (state === 'failed') {
+      setFrameStatus(providerId, 'manual: envie no painel', 'error');
+      toast(`${providerById(store.getState(), providerId)?.name ?? providerId}: envie manualmente (campo não encontrado).`, 'info');
+    }
+    return;
+  }
+  if (data.type === 'DZ23_ANSWER' && typeof data.text === 'string' && data.text.trim()) {
+    const workspace = currentWorkspace(store.getState());
+    const session = ensureSessionForPrompt(workspace.draft.trim() || 'Pergunta enviada aos painéis');
+    setResponseSilent(workspace.id, session.id, providerId, data.text.trim());
+    setFrameStatus(providerId, 'resposta capturada', 'ok');
+    markPanelAnswered(providerId);
+    toast(`Resposta de ${providerById(store.getState(), providerId)?.name ?? providerId} capturada.`);
+  }
+}
+
+function setFrameStatus(providerId, label, tone = '') {
+  runtime.frameStatus[providerId] = { label, tone };
+  const node = document.querySelector(`[data-frame-status="${providerId}"]`);
+  if (!node) return;
+  node.textContent = label;
+  node.className = `frame-status ${tone}`;
+}
+
+function markPanelAnswered(providerId) {
+  const panel = document.querySelector(`.panel-frame[data-provider="${providerId}"]`);
+  if (!panel) return;
+  panel.classList.add('has-answer');
+}
+
+function ensureSessionForPrompt(text) {
+  const workspace = currentWorkspace(store.getState());
+  const last = workspace.sessions.at(-1);
+  if (last && last.prompt === text) return last;
+  const session = { id: newId('round'), createdAt: Date.now(), prompt: text.slice(0, LIMITS.prompt), responses: {} };
+  store.update(
+    (state) => withWorkspace(state, workspace.id, {
+      sessions: [...(currentWorkspace(state)?.sessions ?? []), session].slice(-LIMITS.sessionsPerWorkspace),
+    }),
+    'silent',
+  );
+  runtime.sessionId = session.id;
+  return session;
+}
+
+function setResponseSilent(workspaceId, sessionId, providerId, value) {
+  store.update(
+    (state) => ({
+      ...state,
+      workspaces: state.workspaces.map((workspace) =>
+        workspace.id !== workspaceId
+          ? workspace
+          : {
+              ...workspace,
+              updatedAt: Date.now(),
+              sessions: workspace.sessions.map((session) =>
+                session.id !== sessionId
+                  ? session
+                  : { ...session, responses: { ...session.responses, [providerId]: value.slice(0, LIMITS.response) } },
+              ),
+            },
+      ),
+    }),
+    'silent',
+  );
+}
+
+function askPanels() {
+  const workspace = currentWorkspace(store.getState());
+  const text = workspace.draft.trim();
+  if (!text) {
+    toast('Escreva o prompt antes de enviar.', 'error');
+    document.getElementById('prompt-main')?.focus();
+    return;
+  }
+  const frames = [...document.querySelectorAll('iframe[data-frame]')];
+  if (!frames.length) {
+    toast('Nenhum painel embutido neste workspace.', 'info');
+    return;
+  }
+  ensureSessionForPrompt(text);
+  const id = globalThis.crypto.randomUUID();
+  let sent = 0;
+  for (const frame of frames) {
+    const providerId = frame.dataset.frame;
+    const provider = providerById(store.getState(), providerId);
+    if (!provider) continue;
+    frame.contentWindow?.postMessage(
+      { source: 'dz23-app', type: 'DZ23_ASK', id, provider: providerId, text, submit: true },
+      providerOrigin(provider),
+    );
+    setFrameStatus(providerId, 'enviando…', 'info');
+    sent += 1;
+  }
+  toast(`Prompt enviado para ${sent} painel(is). Aguardando respostas.`);
+}
+
+function openComparePage(providerId = '') {
+  const workspace = currentWorkspace(store.getState());
+  const sites = providerId ? [providerId] : workspace.providerIds;
+  const url = comparePageUrl({ query: workspace.draft, sites, columns: Math.min(4, Math.max(1, sites.length)) });
+  const inExtension = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
+  const target = inExtension ? chrome.runtime.getURL(url) : url;
+  if (inExtension && chrome.tabs?.create) chrome.tabs.create({ url: target });
+  else window.open(target, '_blank', 'noopener');
+}
+
 function isTypingTarget(target) {
   return target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
@@ -551,6 +752,28 @@ async function handleAction(action, element, event) {
 
       case 'open-library':
         navigate('library');
+        return;
+
+      case 'ask-panels':
+        askPanels();
+        return;
+
+      case 'open-compare-page':
+        openComparePage();
+        return;
+
+      case 'reload-frame': {
+        const frame = document.querySelector(`iframe[data-frame="${id}"]`);
+        const provider = providerById(store.getState(), id);
+        if (frame && provider) {
+          frame.src = provider.url;
+          setFrameStatus(id, 'recarregando…', '');
+        }
+        return;
+      }
+
+      case 'expand-frame':
+        openComparePage(id);
         return;
 
       case 'capture':

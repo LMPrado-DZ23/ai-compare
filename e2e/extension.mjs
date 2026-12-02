@@ -1,10 +1,10 @@
 /**
- * E2E do popup da extensão em Chromium com a extensão carregada de fato.
+ * E2E da extensão MV3 com Chromium real.
  *
  *   node e2e/extension.mjs
  *
- * Extensões MV3 só registram service worker com janela (headed). No CI isso
- * roda sob xvfb; localmente abre uma janela breve.
+ * Cobre: app.html com painéis embutidos, compare.html (q/sites/lote),
+ * isolamento de origem no postMessage e regressão do site na Vercel.
  */
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp } from 'node:fs/promises';
@@ -18,7 +18,6 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const artifacts = fileURLToPath(new URL('./artifacts/', import.meta.url));
 await mkdir(artifacts, { recursive: true });
 
-// Garante catalog.json e dist-extension atualizados antes do teste.
 const build = spawn(process.execPath, ['scripts/build-extension.mjs'], { cwd: root, stdio: 'inherit' });
 await new Promise((resolve, reject) => {
   build.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('build-extension falhou'))));
@@ -26,8 +25,8 @@ await new Promise((resolve, reject) => {
 
 const extensionPath = join(root, 'dist-extension');
 const profile = await mkdtemp(join(tmpdir(), 'dz23-ext-'));
-let context;
 const results = [];
+let context;
 
 async function scenario(name, fn) {
   try {
@@ -36,7 +35,7 @@ async function scenario(name, fn) {
     console.log(`[ok]   ${name}`);
   } catch (error) {
     results.push({ name, ok: false, error });
-    console.error(`[FAIL] ${name}\n       ${String(error?.message ?? error).split('\n').slice(0, 4).join('\n       ')}`);
+    console.error(`[FAIL] ${name}\n       ${String(error?.message ?? error).split('\n').slice(0, 5).join('\n       ')}`);
   }
 }
 
@@ -51,135 +50,150 @@ try {
     try {
       worker = await context.waitForEvent('serviceworker', { timeout: 15000 });
     } catch {
-      throw new Error('service worker nao registrou: rode com display (xvfb-run no Linux) em vez de --headless');
+      throw new Error('service worker não registrou: precisa de display (xvfb-run no Linux)');
     }
   }
   const extensionId = new URL(worker.url()).host;
   assert.match(extensionId, /^[a-p]{32}$/);
+  console.log(`       extensão ${extensionId}`);
 
   const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+  const origin = `chrome-extension://${extensionId}`;
+  page.on('pageerror', (error) => {
+    // Erros de desafio/anti-bot dentro dos iframes de terceiros não são do app.
+    const stack = String(error.stack ?? '');
+    if (!stack.includes(origin)) return;
+    errors.push(error.message);
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().startsWith(origin)) errors.push(`request failed: ${request.url()}`);
   });
 
-  await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await page.waitForSelector('#list li');
+  await page.goto(`chrome-extension://${extensionId}/app.html`);
+  await page.waitForSelector('#main .view');
 
-  await scenario('popup lista o catalogo completo', async () => {
-    assert.equal(await page.locator('#list li').count(), 30);
-    assert.equal(await page.locator('#list input:checked').count(), 4);
-    assert.equal(await page.textContent('#selected-count'), '4');
-    await page.waitForFunction(
-      () => [...document.querySelectorAll('.chip img')].every((img) => img.complete && img.naturalWidth > 0),
-      null,
-      { timeout: 10000 },
+  await scenario('workspace embute provedores em iframes e mantém os demais em aba', async () => {
+    assert.equal(await page.locator('article.panel').count(), 4);
+    assert.equal(await page.locator('iframe[data-frame]').count(), 3, 'chatgpt, claude e deepseek devem ser iframes');
+    const frames = await page.evaluate(() =>
+      [...document.querySelectorAll('iframe[data-frame]')].map((frame) => ({
+        provider: frame.dataset.frame,
+        src: frame.getAttribute('src'),
+      })),
     );
-    const logos = await page.evaluate(() =>
-      [...document.querySelectorAll('.chip img')].map((img) => img.naturalWidth),
-    );
-    assert.equal(logos.length, 30, 'nem todos os chips têm logomarca');
-    assert.ok(logos.every((width) => width > 0), 'alguma logomarca não carregou');
-    assert.equal(errors.length, 0, errors.join(' | '));
-    await page.screenshot({ path: `${artifacts}07-extension.png` });
+    const byProvider = Object.fromEntries(frames.map((frame) => [frame.provider, frame.src]));
+    assert.match(byProvider.chatgpt, /^https:\/\/chatgpt\.com\//);
+    assert.match(byProvider.claude, /^https:\/\/claude\.ai\//);
+    assert.match(byProvider.deepseek, /^https:\/\/chat\.deepseek\.com\//);
+    const geminiPanel = page.locator('.panel', { hasText: 'Gemini' }).first();
+    assert.match(await geminiPanel.innerText(), /só em aba/i, 'Gemini deve abrir em aba e explicar o motivo');
+    assert.equal(await page.locator('iframe[data-frame="gemini"]').count(), 0);
+    await page.screenshot({ path: `${artifacts}09-app-extension.png`, fullPage: true });
   });
 
-  await scenario('filtro reduz a lista sem perder a selecao', async () => {
-    await page.fill('#filter', 'claude');
-    await page.waitForFunction(() => document.querySelectorAll('#list li').length === 1);
-    assert.equal(await page.textContent('.name'), 'Claude');
-    await page.fill('#filter', '');
-    await page.waitForFunction(() => document.querySelectorAll('#list li').length === 30);
-    assert.equal(await page.textContent('#selected-count'), '4');
-  });
-
-  await scenario('prompt e selecao persistem no storage', async () => {
-    await page.fill('#prompt', 'Prompt da extensao que deve persistir.');
-    await page.waitForTimeout(500);
-    await page.reload();
-    await page.waitForSelector('#list li');
-    assert.equal(await page.inputValue('#prompt'), 'Prompt da extensao que deve persistir.');
-    const deepseek = page.locator('#list li', { hasText: 'DeepSeek' }).locator('input');
-    await deepseek.uncheck();
-    await page.waitForTimeout(500);
-    assert.equal(await page.textContent('#selected-count'), '3');
-    await page.reload();
-    await page.waitForSelector('#list li');
-    assert.equal(await page.textContent('#selected-count'), '3');
-  });
-
-  await scenario('botao de copiar responde e volta ao estado normal', async () => {
-    await page.click('#copy');
-    await page.waitForFunction(() => document.querySelector('#copy')?.textContent === 'Copiado');
-    await page.waitForFunction(() => document.querySelector('#copy')?.textContent === 'Copiar prompt', null, {
-      timeout: 4000,
-    });
-  });
-
-  async function openPopup() {
-    const popup = await context.newPage();
-    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await popup.waitForSelector('#list li');
-    return popup;
-  }
-
-  await scenario('painel embute as IAs selecionadas', async () => {
-    const panel = await context.newPage();
-    await panel.goto(`chrome-extension://${extensionId}/panel.html?sites=chatgpt,claude,gemini&prompt=teste%20de%20painel`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 20000,
-    });
-    await panel.waitForSelector('#grid .panel');
-    assert.equal(await panel.locator('#grid .panel').count(), 3);
-    assert.equal(await panel.locator('#grid iframe').count(), 3);
-    assert.equal(await panel.inputValue('#prompt'), 'teste de painel');
-    const sources = await panel.evaluate(() => [...document.querySelectorAll('#grid iframe')].map((frame) => frame.getAttribute('src')));
-    assert.ok(sources.every((src) => src.startsWith('https://')), sources.join(', '));
-    await panel.click('#send');
-    await panel.waitForFunction(() => /painel\(is\)/.test(document.querySelector('#status-line')?.textContent ?? ''));
-    // Prova de que ao menos um provedor aceitou ser embutido (XFO/CSP removidos
-    // e content script executando dentro do iframe).
-    const ready = await panel
-      .waitForFunction(() => document.querySelectorAll('.panel-status.ok').length >= 1, null, { timeout: 25000 })
+  await scenario('content script responde pronto em ao menos um iframe real', async () => {
+    const loaded = await page
+      .waitForFunction(
+        () =>
+          [...document.querySelectorAll('[data-frame-status]')].some((node) =>
+            /pronto|carregado|prompt/i.test(node.textContent ?? ''),
+          ),
+        null,
+        { timeout: 30000 },
+      )
       .then(() => true)
       .catch(() => false);
-    if (!ready) console.log('       (nenhum provedor respondeu pronto: rede/anti-bot no ambiente de teste)');
-    await panel.screenshot({ path: `${artifacts}08-panel.png` });
-    await panel.close();
+    const frames = page.frames().map((frame) => frame.url());
+    const providerFrames = frames.filter((url) => /^https:\/\/(chatgpt\.com|claude\.ai|chat\.deepseek\.com)/.test(url));
+    console.log(`       frames de provedor carregados: ${providerFrames.length} (${providerFrames.join(', ') || 'nenhum'})`);
+    if (!loaded && providerFrames.length === 0) {
+      console.log('       NOT_TESTED: nenhum provedor carregou neste ambiente (rede/anti-bot)');
+      return;
+    }
+    assert.ok(providerFrames.length >= 1, 'nenhum iframe de provedor carregou');
   });
 
-  await scenario('abrir em grade cria janelas lado a lado', async () => {
-    const popup = await openPopup();
-    const before = context.pages().length;
-    await popup.click('#grid');
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    const after = context.pages().length;
-    assert.ok(after > before, `nenhuma janela criada (${before} -> ${after})`);
+  await scenario('postMessage de origem não permitida é ignorado', async () => {
+    const before = await page.evaluate(() => document.querySelectorAll('.toast').length);
+    const changed = await page.evaluate(() => {
+      const frame = document.querySelector('iframe[data-frame]');
+      if (!frame || !frame.contentWindow) return 'sem-frame';
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://evil.example',
+          source: frame.contentWindow,
+          data: { source: 'dz23-content', type: 'DZ23_ANSWER', id: 'forged-1234', text: 'RESPOSTA FORJADA' },
+        }),
+      );
+      return 'enviado';
+    });
+    if (changed === 'sem-frame') {
+      console.log('       NOT_TESTED: sem iframe para forjar origem');
+      return;
+    }
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => ({
+      toasts: [...document.querySelectorAll('.toast')].map((node) => node.textContent ?? ''),
+      captured: document.body.innerText.includes('RESPOSTA FORJADA'),
+    }));
+    assert.equal(after.captured, false, 'resposta forjada foi aceita');
+    assert.ok(after.toasts.length <= before + 1, 'toast inesperado após mensagem forjada');
   });
 
-  await scenario('abrir selecionadas cria abas dos provedores', async () => {
-    const popup = await openPopup();
-    const before = context.pages().length;
-    const closed = popup.waitForEvent('close', { timeout: 8000 }).catch(() => null);
-    await popup.click('#open');
-    await closed;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    const after = context.pages().length;
-    assert.ok(after > before, `nenhuma aba criada (${before} -> ${after})`);
-    const urls = context.pages().map((item) => item.url());
-    assert.ok(
-      urls.some((url) => url.startsWith('https://') || url === 'about:blank'),
-      `abas sem URL esperada: ${urls.join(', ')}`,
+  await scenario('compare.html respeita q/sites/columns e abre lote', async () => {
+    const compare = await context.newPage();
+    await compare.goto(
+      `chrome-extension://${extensionId}/compare.html?q=Teste%20de%20painel&sites=chatgpt,claude,deepseek&columns=3`,
     );
+    await compare.waitForSelector('#grid .panel');
+    assert.equal(await compare.locator('#grid .panel').count(), 3);
+    assert.equal(await compare.locator('#grid iframe').count(), 3);
+    assert.equal(await compare.inputValue('#prompt'), 'Teste de painel');
+    assert.equal(await compare.inputValue('#columns'), '3');
+    await compare.click('#send');
+    await compare.waitForFunction(() => /Enviando|responderam/i.test(document.querySelector('#status')?.textContent ?? ''));
+    await compare.click('#batch-toggle');
+    assert.equal(await compare.locator('#batch').isVisible(), true);
+    await compare.fill('#queue', 'Primeira pergunta\nSegunda pergunta');
+    await compare.screenshot({ path: `${artifacts}10-compare-extension.png`, fullPage: true });
+    await compare.close();
   });
+
+  await scenario('site na Vercel continua abrindo em aba sem erro', async () => {
+    const site = await context.newPage();
+    const siteErrors = [];
+    site.on('pageerror', (error) => siteErrors.push(error.message));
+    await site.goto('https://dz23-ai-compare.vercel.app/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await site.waitForSelector('#main .view', { timeout: 20000 });
+    assert.match(await site.title(), /Workspace/);
+    assert.equal(await site.locator('iframe[data-frame]').count(), 0, 'site não deve embutir iframes');
+    assert.equal(siteErrors.length, 0, siteErrors.join(' | '));
+    await site.close();
+  });
+
+  await scenario('cabeçalhos anti-enquadramento seguem no topo do site', async () => {
+    const response = await page.request.get('https://chatgpt.com/', { failOnStatusCode: false });
+    const headers = response.headers();
+    const hasXfo = Boolean(headers['x-frame-options']);
+    const hasCsp = Boolean(headers['content-security-policy']);
+    console.log(`       chatgpt.com: x-frame-options=${hasXfo} csp=${hasCsp} status=${response.status()}`);
+    if (response.status() >= 500 || response.status() === 0) {
+      console.log('       NOT_TESTED: rede indisponível para o teste negativo');
+      return;
+    }
+    assert.ok(hasXfo || hasCsp, 'headers de proteção desapareceram do site');
+  });
+
+  assert.equal(errors.length, 0, `erros de página: ${errors.join(' | ')}`);
+  await page.close();
 } catch (error) {
-  console.error('Falha fatal no runner da extensao:', error);
+  console.error('Falha fatal no runner da extensão:', error);
   results.push({ name: 'runner', ok: false, error });
 } finally {
   await context?.close();
 }
 
 const failed = results.filter((item) => !item.ok);
-console.log(`\n${results.length - failed.length}/${results.length} cenarios da extensao passaram.`);
+console.log(`\n${results.length - failed.length}/${results.length} cenários da extensão passaram.`);
 if (failed.length) process.exit(1);

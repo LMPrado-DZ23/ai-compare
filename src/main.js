@@ -1,4 +1,5 @@
 import { boot } from './app.js';
+import { IS_EXTENSION } from './lib/platform.js';
 
 boot().catch((error) => {
   console.error('[dz23] falha ao iniciar', error);
@@ -13,7 +14,7 @@ boot().catch((error) => {
     </div>`;
 });
 
-if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+if (!IS_EXTENSION && 'serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(() => {
       /* offline opcional: falhar aqui não afeta o app */

@@ -4,6 +4,49 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.0.0] — 2026-12-02
+
+### Adicionado
+
+- **Extensão MV3 com o app completo**: o mesmo `index.html`/`src`/`assets`
+  roda como `app.html` (hash routing) e o ícone abre essa página; o site na
+  Vercel continua igual e sem iframes.
+- **Painéis embutidos no Workspace**: até 12 painéis, com iframe, status de
+  carregamento, recarregar, expandir e abrir em aba. Provedores marcados como
+  `supportIframe: false` mostram o motivo e continuam em aba.
+- **Fluxo de duas páginas**: `compare.html?q=&sites=&columns=` com grade 1–4,
+  “Enviar a todos”, respostas capturadas e **modo lote** (fila sequencial).
+- **Content script em TypeScript strict** com protocolo `DZ23_ASK` →
+  `DZ23_STATUS` → `DZ23_ANSWER`, origem exata nos dois lados e `targetOrigin`
+  explícito. Adaptadores iniciais: ChatGPT, Claude, DeepSeek e Gemini.
+- **Configuração remota versionada** (`config/providers.json` na Vercel) validada
+  com **zod**, cache em `chrome.storage.local` e cópia embutida como fallback.
+- **Permissões mínimas**: `declarativeNetRequest`, `storage`, `sidePanel`,
+  `scripting`; `host_permissions` geradas do catálogo (30 domínios, sem
+  `<all_urls>`); CSP `frame-src` restrita aos provedores embutíveis.
+- **Regra DNR** só em `sub_frame` dos domínios do catálogo, removendo
+  `X-Frame-Options`/CSP e ajustando `Sec-Fetch-*`; `main_frame` intacto.
+- **Domínio personalizado**: pedido de permissão em runtime + regra dinâmica
+  (por CSP, o iframe de domínio fora da lista abre em aba — documentado).
+- **Build** com esbuild: `dist/` (web) e `dist-extension/` (extensão), com
+  `npm run typecheck` (tsc strict) no `check`.
+- Testes: protocolo/config/adaptadores, manifesto/DNR/CSP, E2E com extensão
+  carregada (3 provedores reais em painel), origem forjada ignorada, headers
+  anti-enquadramento preservados no topo e regressão do site.
+
+### Alterado
+
+- `npm run check` agora inclui `typecheck`.
+- Versão 4.0.0 (arquitetura de extensão com app embutido).
+
+### Notas
+
+- Chrome não casa `initiatorDomains` com origens `chrome-extension://`; o escopo
+  efetivo é `requestDomains` + `sub_frame`. O teste negativo comprova que o topo
+  do site mantém XFO/CSP.
+- Envio/captura dependem dos seletores de cada provedor; quando falham, o painel
+  orienta o envio manual.
+
 ## [3.1.0] — 2026-12-02
 
 ### Adicionado

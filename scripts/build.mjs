@@ -1,6 +1,7 @@
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildProviderConfig } from './extension-config.mjs';
 import { headersFile, normalizeBase, redirectsFile } from './platform-files.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -64,6 +65,11 @@ await writeFile(join(dist, 'index.html'), html, 'utf8');
 
 // Fallback de SPA para GitHub Pages (404.html) e hosts que leem _redirects.
 await writeFile(join(dist, '404.html'), html, 'utf8');
+
+// Configuração versionada consumida pela extensão (JSON, somente dados).
+const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+await mkdir(join(dist, 'config'), { recursive: true });
+await writeFile(join(dist, 'config', 'providers.json'), `${JSON.stringify(buildProviderConfig(pkg.version), null, 2)}\n`, 'utf8');
 
 // Arquivos de plataforma: Netlify e Cloudflare Pages leem estes dois do publish.
 const vercel = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8'));

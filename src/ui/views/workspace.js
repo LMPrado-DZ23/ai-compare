@@ -4,6 +4,7 @@ import { formatDateTime, number, truncate } from '../../lib/format.js';
 import { navHref } from '../../lib/paths.js';
 import { answeredCount, providerById, workspaceCounts } from '../context.js';
 import { avatar, badge, emptyState, statTile } from '../components.js';
+import { IS_EXTENSION, iframeUrl } from '../../lib/platform.js';
 
 const MAX_DRAFT = 20000;
 
@@ -73,6 +74,12 @@ export function renderWorkspace(ctx) {
         <span class="composer-hint">${icon('shield', 15)} Nenhuma mensagem sai deste navegador sem você mandar.</span>
         <span class="composer-count" id="draft-count">${workspace.draft.length} / ${number(MAX_DRAFT)}</span>
         <button type="button" class="btn btn-ghost" data-action="copy-prompt">${icon('copy', 16)} Copiar</button>
+        ${
+          IS_EXTENSION
+            ? html`<button type="button" class="btn btn-ghost" data-action="open-compare-page">${icon('columns', 16)} Grade</button>
+                <button type="button" class="btn btn-light" data-action="ask-panels">${icon('send', 16)} Enviar aos painéis</button>`
+            : ''
+        }
         <button type="button" class="btn btn-primary" data-action="create-session">${icon('arrow', 16)} Criar rodada</button>
       </div>
     </section>
@@ -101,12 +108,50 @@ export function renderWorkspace(ctx) {
 }
 
 function panelCard(ctx, provider, index) {
-  const { lastSession } = ctx;
+  const { lastSession, workspace } = ctx;
   const answer = lastSession?.responses?.[provider.id];
+  const canFrame = IS_EXTENSION && provider.supportIframe;
+  const frameStatus = ctx.runtime?.frameStatus?.[provider.id];
+
+  if (canFrame) {
+    return html`<article class="panel panel-frame" data-provider="${provider.id}">
+      <div class="panel-top">
+        <span class="panel-index">${String(index + 1).padStart(2, '0')}</span>
+        ${answer ? badge('respondido', 'ok') : badge('embutido', 'info')}
+        <span class="frame-status ${frameStatus?.tone ?? ''}" data-frame-status="${provider.id}" role="status">
+          ${frameStatus?.label ?? 'carregando…'}
+        </span>
+        <button type="button" class="icon-btn icon-btn-sm" data-action="reload-frame" data-id="${provider.id}"
+          aria-label="Recarregar ${provider.name}" title="Recarregar">${icon('refresh', 14)}</button>
+        <button type="button" class="icon-btn icon-btn-sm" data-action="expand-frame" data-id="${provider.id}"
+          aria-label="Expandir ${provider.name}" title="Expandir">${icon('columns', 14)}</button>
+        <a class="icon-btn icon-btn-sm" href="${provider.url}" target="_blank" rel="noopener noreferrer"
+          aria-label="Abrir ${provider.name} em aba" title="Abrir em aba">${icon('external', 14)}</a>
+        <button type="button" class="icon-btn icon-btn-sm" data-action="remove-provider" data-id="${provider.id}"
+          aria-label="Remover ${provider.name}" title="Remover painel">${icon('x', 14)}</button>
+      </div>
+      <div class="panel-id compact">
+        ${avatar(provider, 'sm')}
+        <div>
+          <h3>${provider.name}</h3>
+          <span>${provider.company}</span>
+        </div>
+      </div>
+      <iframe class="panel-frame" data-frame="${provider.id}" src="${iframeUrl(provider, workspace.draft)}"
+        title="${provider.name} — painel embutido" allow="clipboard-read; clipboard-write; fullscreen"
+        referrerpolicy="no-referrer" loading="lazy"></iframe>
+      <div class="panel-foot">
+        <button type="button" class="btn btn-quiet btn-sm" data-action="capture" data-id="${provider.id}">
+          ${icon('edit', 15)} ${answer ? 'Editar resposta' : 'Registrar resposta'}
+        </button>
+      </div>
+    </article>`;
+  }
+
   return html`<article class="panel">
     <div class="panel-top">
       <span class="panel-index">${String(index + 1).padStart(2, '0')}</span>
-      ${answer ? badge('respondido', 'ok') : badge('externo', 'neutral')}
+      ${answer ? badge('respondido', 'ok') : badge(provider.supportIframe ? 'externo' : 'só em aba', 'neutral')}
       <button type="button" class="icon-btn icon-btn-sm" data-action="remove-provider" data-id="${provider.id}"
         aria-label="Remover ${provider.name}" title="Remover painel">${icon('x', 15)}</button>
     </div>
@@ -117,7 +162,7 @@ function panelCard(ctx, provider, index) {
         <span>${provider.company}</span>
       </div>
     </div>
-    <p class="panel-note">Use sua conta oficial. O DZ23 não vê nem guarda sua sessão no provedor.</p>
+    <p class="panel-note">${provider.blockedReason ?? 'Use sua conta oficial. O DZ23 não vê nem guarda sua sessão no provedor.'}</p>
     <div class="panel-foot">
       <a class="btn btn-ghost btn-sm" href="${provider.url}" target="_blank" rel="noopener noreferrer"
         data-action="open-provider" data-id="${provider.id}">${icon('external', 15)} Abrir chat</a>

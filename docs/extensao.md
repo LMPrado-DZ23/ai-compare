@@ -1,56 +1,101 @@
-# Extensão — instalação e uso
+# Extensão — arquitetura, instalação e limites
 
 ZIP oficial em [Releases](https://github.com/LMPrado-DZ23/ai-compare/releases/latest).
 
-## Chrome / Edge
+## Instalar (Chrome / Edge)
 
-1. Baixe e extraia o ZIP em uma pasta que você vá manter.
-2. Abra `chrome://extensions` (ou `edge://extensions`).
-3. Ative **Modo do desenvolvedor**.
-4. Clique em **Carregar sem compactação** e escolha a pasta extraída.
-5. Fixe o ícone na barra.
+1. Baixe e extraia o ZIP em uma pasta permanente.
+2. `chrome://extensions` → **Modo do desenvolvedor** → **Carregar sem compactação** → escolha a pasta.
+3. Fixe o ícone. Clicar nele abre **`app.html`** (o mesmo app do site).
 
 Para desenvolvimento: `npm run build:extension` e carregue `dist-extension/`.
 
-## Três modos de uso
+## Duas páginas
 
-| Modo | Como | Quando usar |
-|---|---|---|
-| **Painéis lado a lado** | Abre `panel.html` com até 4 iframes das IAs, prompt único e “Enviar a todos” | Quando quer ver as respostas na mesma tela, como no app de referência |
-| **Abrir em abas** | Uma aba por IA selecionada | Uso estritamente conforme os termos |
-| **Abrir em grade** | Até 4 janelas posicionadas lado a lado | Quando o site recusa iframe |
+| Página | Para quê |
+|---|---|
+| `app.html` | Workspace completo (mesmo app da Vercel). Os painéis viram **iframes**; botão **Enviar aos painéis** preenche todos e captura respostas. |
+| `compare.html?q=<texto>&sites=<ids>&columns=<1-4>` | Grade dedicada, “Enviar a todos”, respostas visíveis e **modo lote** (uma pergunta por linha, cada uma espera todos). |
 
-### Como os painéis funcionam
+O site na Vercel continua sem iframes: lá os painéis mantêm “Abrir chat”.
 
-1. A extensão pede `host_permissions` **somente para os 30 domínios do catálogo**
-   (nunca `<all_urls>`).
-2. Uma regra `declarativeNetRequest` remove `X-Frame-Options` e
-   `Content-Security-Policy` **apenas em respostas `sub_frame` desses domínios**
-   e ajusta os cabeçalhos `Sec-Fetch-*` para o site não detectar o enquadramento.
-3. Dentro de cada iframe, o content script `inject.js` localiza o campo de
-   mensagem e o preenche quando você clica em “Enviar a todos” (com retry de até
-   8 s, porque as interfaces montam depois do load).
-4. Se o campo não for encontrado, o painel mostra “manual: campo não encontrado”
-   e você cola com Ctrl+V.
+## Como o iframe é liberado (e com que escopo)
 
-**Limites:** alguns provedores (ex.: Gemini) podem continuar em branco por
-detecção de enquadramento ou políticas adicionais do Google; nesses casos use
-“Abrir em abas” ou a grade de janelas. O preenchimento pode quebrar quando o site
-muda o seletor.
+1. `host_permissions` cobrem somente os 30 domínios do catálogo (geradas do
+   mesmo arquivo de provedores — sem cópia manual, sem `<all_urls>`).
+2. A CSP da extensão lista `frame-src` apenas dos provedores com
+   `supportIframe: true`.
+3. A regra `declarativeNetRequest` remove `X-Frame-Options` e
+   `Content-Security-Policy` e ajusta `Sec-Fetch-*`, **somente** para
+   `resourceTypes: ["sub_frame"]` e `requestDomains` do catálogo.
+   `main_frame` fica intacto — há teste negativo provando que o topo do ChatGPT
+   continua com XFO/CSP.
 
-**Risco:** embutir e automatizar a interface de terceiros pode contrariar os
-termos de uso desses serviços. É uma escolha sua; o modo “abas” e o gateway por
-API não têm esse problema.
+> **Desvio conhecido:** o Chrome não casa `initiatorDomains` com origens
+> `chrome-extension://`. Incluir o ID ali fez os frames deixarem de carregar, então
+> o escopo efetivo é `requestDomains` + `sub_frame`. O isolamento do topo é
+> verificado por teste.
 
-## Privacidade
+## Content script e protocolo
 
-- Não lê cookies, histórico ou conversas.
-- Não envia dados para servidor da extensão (não existe servidor).
-- O prompt e a seleção ficam em `chrome.storage.local`.
-- As permissões de host existem para: embutir os painéis e preencher o campo.
+`content.js` (TypeScript strict, compilado por esbuild) roda em `all_frames` e só
+age quando `window.top !== window.self` **e** a mensagem vem da origem exata da
+extensão (`chrome-extension://<id>`) com `event.source === window.parent`.
 
-## Publicação em loja
+```text
+pai  → DZ23_ASK   { id, provider, text, submit }
+filho→ DZ23_STATUS{ id, state: typed | sent | failed, reason? }
+filho→ DZ23_ANSWER{ id, text }
+```
 
-Não está na Chrome Web Store. Instalação por ZIP/pasta é o caminho suportado.
-Para publicar, revise as políticas sobre modificação de cabeçalhos e automação de
-terceiros — a Chrome Web Store pode recusar o modo de painéis.
+- `targetOrigin` é sempre explícito (`PARENT_ORIGIN` no filho, origem do provedor
+  no pai). Nunca `'*'`.
+- Adaptadores iniciais: **ChatGPT, Claude, DeepSeek, Gemini** (`extension-src/adapters.ts`).
+  Se o campo/botão não aparecer em até 8 s, o status vira `failed` com motivo e o
+  painel orienta o envio manual — nada falha em silêncio.
+- As respostas capturadas entram na sessão do app (Histórico/Consensus). A página
+  `compare.html` também envia para o service worker, e o app drena ao abrir.
+
+## Configuração remota (somente dados)
+
+`config/providers.json` é publicado em
+`https://dz23-ai-compare.vercel.app/config/providers.json` com `version` e as flags
+por provedor (`supportIframe`, `supportUrlQuery`, `urlTemplate`, `adapter`,
+`blockedReason`, `enabled`, `hidden`).
+
+A extensão carrega com `loadRemoteConfig` (`extension-src/config.ts`):
+
+1. cache válido em `chrome.storage.local` (6 h);
+2. download HTTPS;
+3. **validação com zod** (`configSchema`);
+4. fallback para a cópia embutida.
+
+Nunca há `eval`/`new Function`: o JSON é apenas lido e validado.
+
+## Permissões
+
+`declarativeNetRequest`, `storage`, `sidePanel`, `scripting` + hosts do catálogo.
+Sem `cookies`, sem `tabs`, sem `clipboardRead`, sem `<all_urls>`.
+
+- **Side panel:** `side_panel.default_path = app.html` (abertura manual pelo menu
+  do Chrome; o ícone abre em aba).
+- **Provedor personalizado:** o app pede permissão em runtime e o service worker
+  cria uma regra dinâmica com o mesmo escopo. O iframe, porém, continua barrado
+  pela CSP estática do manifesto — abre em aba.
+
+## Modo lote
+
+Em `compare.html`, “Lote” abre uma fila (uma pergunta por linha). Cada pergunta é
+enviada a todos os painéis e a próxima só começa quando todos respondem, falham
+ou estouram 120 s. “Parar” interrompe após a pergunta corrente.
+
+## Limites e riscos
+
+- Gemini/Google e apps que detectam enquadramento ficam “só em aba” (motivo
+  visível no Diretório).
+- Preenchimento/captura dependem dos seletores; provedores mudam layout com
+  frequência.
+- O login é feito por você dentro do iframe; a extensão não lê cookie nem senha.
+- Embutir/automatizar interface de terceiros pode contrariar os termos de uso.
+  O modo “abas” e o gateway por API não têm esse problema.
+- Não está na Chrome Web Store: instalação por ZIP/pasta.
