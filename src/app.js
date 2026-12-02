@@ -90,6 +90,8 @@ const runtime = {
   missionId: '',
   /** @type {Map<string, number>} providerId para tabId devolvido pelo service worker */
   missionTabs: new Map(),
+  /** @type {Set<string>} provedores que recusaram iframe e passam a usar aba automaticamente */
+  tabProviders: new Set(),
   /** @type {Record<string, {state: string, detail: string, checkedAt: number, source: string}>} */
   connections: {},
   /** @type {string[]} */
@@ -852,6 +854,12 @@ function armFrameTimeout(providerId) {
   frame._dzTimeout = setTimeout(() => {
     const status = runtime.frameStatus[providerId];
     if (status && /pronto|carregado|resposta capturada/.test(status.label)) return;
+    if (!runtime.tabProviders.has(providerId)) {
+      runtime.tabProviders.add(providerId);
+      toast(`${providerById(store.getState(), providerId)?.name ?? providerId} recusou o painel; passa a usar aba orquestrada.`, 'info');
+      renderView();
+      return;
+    }
     setFrameStatus(providerId, 'recusou iframe — use Abrir original', 'error');
     frame.closest('article')?.classList.add('is-refused');
   }, 10000);
@@ -969,7 +977,7 @@ function askPanels() {
     return;
   }
   const frames = [...document.querySelectorAll('iframe[data-frame]')];
-  if (runtime.executionMode === 'tabs' && IS_EXTENSION) {
+  if (IS_EXTENSION) {
     const providers = currentWorkspace(store.getState()).providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean);
     if (!providers.length) {
       toast('Nenhuma IA no workspace.', 'info');
@@ -980,7 +988,7 @@ function askPanels() {
       for (const provider of providers) {
         setFrameStatus(provider.id, 'enviando na aba.', 'info');
         try {
-          const answer = await askTab(provider.id, text);
+          const answer = await askProvider(provider.id, text);
           const workspaceNow = currentWorkspace(store.getState());
           const session = ensureSessionForPrompt(text);
           setResponseSilent(workspaceNow.id, session.id, provider.id, answer);
@@ -1119,9 +1127,10 @@ async function askTab(providerId, text) {
   return String(reply.text ?? '');
 }
 
-/** Transporte único: aba orquestrada quando disponível, senão painel embutido. */
+/** Transporte único: aba quando o provedor recusou o painel ou o modo é abas. */
 function askProvider(providerId, text) {
-  if (runtime.executionMode === 'tabs' && IS_EXTENSION) return askTab(providerId, text);
+  const needsTab = runtime.executionMode === 'tabs' || runtime.tabProviders.has(providerId);
+  if (needsTab && IS_EXTENSION) return askTab(providerId, text);
   return askPanel(providerId, text);
 }
 
@@ -1135,7 +1144,9 @@ async function persistConnections() {
 
 async function probeProvider(providerId) {
   const missionId = ensureMissionId();
-  return chrome.runtime.sendMessage({ type: 'DZ23_TAB_PROBE', missionId, providerId }).catch(() => null);
+  const call = chrome.runtime.sendMessage({ type: 'DZ23_TAB_PROBE', missionId, providerId }).catch(() => null);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 15000));
+  return Promise.race([call, timeout]);
 }
 
 /**
@@ -1144,21 +1155,38 @@ async function probeProvider(providerId) {
  */
 async function checkConnections(providerIds, { focus = false, silent = false } = {}) {
   if (!IS_EXTENSION) return {};
+  // Uma verificação por vez: o boot e o botão "Verificar todas" não podem
+  // disputar o mesmo provedor e deixar o estado preso em "checking".
+  const previousRun = runtime.connectionsQueue ?? Promise.resolve();
+  const run = previousRun.then(() => doCheckConnections(providerIds, { focus, silent }));
+  runtime.connectionsQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function doCheckConnections(providerIds, { focus = false, silent = false } = {}) {
+  if (!IS_EXTENSION) return {};
   const providers = providerIds.map((providerId) => providerById(store.getState(), providerId)).filter(Boolean);
   if (!providers.length) return {};
   await openMissionTabs(providers, { focus });
   const results = {};
   for (const provider of providers) {
-    const previous = runtime.connections[provider.id]?.state;
     runtime.connections[provider.id] = {
       state: 'checking',
       detail: 'verificando a aba',
       checkedAt: runtime.connections[provider.id]?.checkedAt ?? 0,
       source: 'probe',
     };
-    if (!silent) renderView();
-    const probe = await probeProvider(provider.id);
-    const classified = classifyProbe(probe, provider, previous);
+  }
+  if (!silent) renderView();
+  const probes = await Promise.all(
+    providers.map(async (provider) => ({
+      provider,
+      previous: runtime.connections[provider.id]?.state,
+      probe: await probeProvider(provider.id),
+    })),
+  );
+  for (const { provider, previous, probe } of probes) {
+    const classified = classifyProbe(probe, provider, previous === 'checking' ? undefined : previous);
     runtime.connections[provider.id] = connectionRecord(classified, Date.now());
     results[provider.id] = runtime.connections[provider.id];
     if (runtime.executionMode === 'tabs') {
@@ -1198,11 +1226,16 @@ async function connectProvider(providerId) {
 }
 
 async function preflightTabs(participants) {
+  const probes = await Promise.all(
+    participants.map(async (provider) => ({
+      provider,
+      probe: await probeProvider(provider.id),
+    })),
+  );
   const ready = [];
   const problems = [];
-  for (const provider of participants) {
+  for (const { provider, probe } of probes) {
     const previous = runtime.connections[provider.id]?.state;
-    const probe = await probeProvider(provider.id);
     const classified = classifyProbe(probe, provider, previous);
     runtime.connections[provider.id] = connectionRecord(classified, Date.now());
     setFrameStatus(
@@ -1232,7 +1265,7 @@ async function startDebate(goalOverride) {  if (runtime.debateRunning) {
     return;
   }
   const mode = document.getElementById('debate-mode')?.value || 'consensus';
-  const useTabs = runtime.executionMode === 'tabs' && IS_EXTENSION;
+  const useTabs = IS_EXTENSION;
   const participants = useTabs
     ? workspace.providerIds.map((id) => providerById(store.getState(), id)).filter(Boolean)
     : [...document.querySelectorAll('iframe[data-frame]')].map((frame) => providerById(store.getState(), frame.dataset.frame)).filter(Boolean);

@@ -204,7 +204,7 @@ export function renderWorkspace(ctx) {
 
 function panelCard(ctx, provider, index) {  const { lastSession, workspace } = ctx;
   const answer = lastSession?.responses?.[provider.id];
-  const useTabs = IS_EXTENSION && ctx.runtime?.executionMode === 'tabs';
+  const useTabs = IS_EXTENSION && (ctx.runtime?.executionMode === 'tabs' || ctx.runtime?.tabProviders?.has?.(provider.id) === true);
   const canFrame = IS_EXTENSION && provider.supportIframe && !useTabs;
   const frameStatus = ctx.runtime?.frameStatus?.[provider.id];
 
