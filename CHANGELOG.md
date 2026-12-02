@@ -4,6 +4,28 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.23.0] — 2026-12-02
+
+### Adicionado
+
+- **Memória persistente por projeto**: requisitos, decisões, preferências,
+  restrições e arquitetura, isolados por workspace, injetados no objetivo do
+  debate e recarregados na interface; limite de 12.000 caracteres no total.
+- **Chat do debate**: proposta, crítica, réplica, voto e resultado final com
+  autor identificado; sem duplicatas e com `textContent` (sem XSS).
+- **Equipe até 64 participantes** no motor e na UI (antes 24/8); testes com
+  **16** e **32** participantes provam o fim do teto de 8.
+
+### Corrigido
+
+- Chat procurava `agentId`, mas o registro grava `agent` (`findRecord` cobre os dois).
+- Memória não recarregava após reload; agora `hydrateMemory()` roda na view.
+- Objetivo composto podia passar de 12.000 caracteres; truncamento com teste.
+
+### Testes
+
+- **234 testes**; E2E site **17/17** (memória após reload); extensão 10/10.
+- Contas Web reais e envio nos 3 novos provedores seguem `NOT_TESTED`.
 ## [4.22.0] — 2026-12-02
 
 ### Adicionado
