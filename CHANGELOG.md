@@ -4,6 +4,28 @@ Todas as mudanças relevantes deste projeto. Formato baseado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento
 semântico.
 
+## [4.19.2] — 2026-12-02
+
+### Adicionado
+
+- **Dola** no Diretório com o **ícone oficial** (PNG 198×198, kind color) e cor
+  de marca `#7c3aed`.
+- **Duck.ai**, **DeepAI** e **MiMo Studio** como atalhos gratuitos acessíveis
+  pelo navegador (`supportIframe: false` com motivo explícito; nenhum deles é
+  declarado automático).
+- Catálogo em **34 provedores**; manifesto e config regenerados.
+
+### Corrigido
+
+- Cores de marca `[data-brand]` para os quatro provedores novos (antes caíam no
+  fallback cinza; lint acusava 4 avisos).
+- Build versiona `app.css`/`main.js` e `/assets` deixou de ter cache de 1h
+  (correção de CSS antigo em cache).
+
+### Testes
+
+- **209 testes**; E2E site 14/14; extensão 9/9. Os três novos provedores seguem
+  `NOT_TESTED` para automação.
 ## [4.19.1] — 2026-12-02
 
 ### Corrigido
