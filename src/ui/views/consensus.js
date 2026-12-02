@@ -59,7 +59,7 @@ function setupView(ctx) {
           <textarea id="orchestrator-input" rows="3" maxlength="12000"
             placeholder="Escreva o que você quer. O orquestrador consulta as IAs, faz crítica e réplica e devolve a melhor resposta com a trilha."></textarea>
           <div class="orchestrator-chat-foot">
-            <span>Ele escolhe a equipe do workspace, roda as rodadas e só te devolve o resultado final.</span>
+            <span>Ele usa a equipe do workspace e já abre a missão com esse objetivo; as rodadas rodam na tela abaixo.</span>
             <button type="button" class="btn btn-primary" data-action="ask-orchestrator">${icon('arrow', 16)} Enviar ao orquestrador</button>
           </div>
         </section>
