@@ -3029,3 +3029,9 @@ body.has-expanded {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
+}
