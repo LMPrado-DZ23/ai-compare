@@ -13,6 +13,7 @@ import {
 import { findLegacyState, getItem, initStorage, removeItem, setItem, storageEstimate, storageMode } from './core/storage.js';
 import { generate, listModels, mapLimit } from './core/gateway-client.js';
 import { averageLatency } from './core/latency.js';
+import { createAttachment, composeGoal, ATTACHMENT_LIMITS } from './core/attachments.js';
 import { createKeyStore, chromeAdapter, memoryAdapter } from './core/keys-store.js';
 import {
   ROLES,
@@ -74,6 +75,8 @@ const runtime = {
   runs: {},
   frameStatus: {},
   pendingAsks: new Map(),
+  /** @type {Array<{name: string, text: string, chars: number}>} */
+  attachments: [],
   /** @type {ReturnType<typeof createKeyStore> | null} */
   keyStore: null,
   debate: null,
@@ -502,6 +505,34 @@ function bindEvents() {
   delegate(document.body, 'change', '[data-action="filter-history-workspace"]', (event, element) => {
     runtime.historyWorkspace = element.value;
     renderView();
+  });
+
+  delegate(document.body, 'change', '#orchestrator-files', async (event, element) => {
+    const files = [...(element.files ?? [])].slice(0, ATTACHMENT_LIMITS.files);
+    const accepted = [];
+    for (const file of files) {
+      if (!/\.(txt|md|csv|json|log|ya?ml|js|ts|html|css)$/i.test(file.name)) {
+        toast(`${file.name}: formato não suportado para anexo de texto.`, 'error');
+        continue;
+      }
+      try {
+        accepted.push(createAttachment(file.name, await readFile(file)));
+      } catch {
+        toast(`${file.name}: falha ao ler o arquivo.`, 'error');
+      }
+    }
+    runtime.attachments = accepted;
+    const list = document.getElementById('orchestrator-attachments');
+    if (list) {
+      list.replaceChildren(
+        ...accepted.map((item) => {
+          const li = document.createElement('li');
+          li.textContent = `${item.name} (${item.chars} caracteres)`;
+          return li;
+        }),
+      );
+    }
+    if (accepted.length) toast(`${accepted.length} anexo(s) pronto(s).`);
   });
 
   delegate(document.body, 'change', '[data-action="toggle-compact"]', (event, element) => {
@@ -1224,8 +1255,11 @@ async function handleAction(action, element, event) {
           toast('Adicione pelo menos duas IAs no workspace primeiro.', 'error');
           return;
         }
-        updateWorkspace(workspace.id, () => ({ draft: text }));
+        updateWorkspace(workspace.id, () => ({ draft: composeGoal(text, runtime.attachments) }));
+        runtime.attachments = [];
         document.getElementById('orchestrator-input').value = '';
+        const list = document.getElementById('orchestrator-attachments');
+        if (list) list.replaceChildren();
         navigate('workspace');
         await new Promise((resolve) => setTimeout(resolve, 500));
         await startDebate();

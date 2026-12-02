@@ -420,6 +420,21 @@ try {
     assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
     await context.close();
   });
+  await scenario('orquestrador: anexa documento de texto ao objetivo', async () => {
+    const { context, page, errors } = await newPage();
+    await page.click('[data-nav="consensus"]');
+    await page.waitForSelector('#orchestrator-files', { state: 'attached' });
+    await page.setInputFiles('#orchestrator-files', {
+      name: 'notas.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('conteudo do anexo de teste', 'utf8'),
+    });
+    await page.waitForSelector('#orchestrator-attachments li');
+    assert.match(await page.locator('#orchestrator-attachments').innerText(), /notas\.txt/);
+    assert.equal(errors.length, 0, `erros de pagina: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
 } catch (error) {
   console.error('Falha fatal no runner:', error);
   results.push({ name: 'runner', ok: false, error });

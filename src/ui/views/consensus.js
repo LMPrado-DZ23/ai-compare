@@ -62,6 +62,12 @@ function setupView(ctx) {
             <span>Ele usa a equipe do workspace e já abre a missão com esse objetivo; as rodadas rodam na tela abaixo.</span>
             <button type="button" class="btn btn-primary" data-action="ask-orchestrator">${icon('arrow', 16)} Enviar ao orquestrador</button>
           </div>
+          <div class="orchestrator-attach">
+            <label class="btn btn-quiet btn-sm" for="orchestrator-files">${icon('upload', 15)} Anexar texto</label>
+            <input id="orchestrator-files" type="file" multiple accept=".txt,.md,.csv,.json,.log,.yml,.yaml,.js,.ts,.html,.css" hidden />
+            <span class="field-hint">Até 5 arquivos de texto, 20 mil caracteres cada. Imagens ainda não são suportadas.</span>
+          </div>
+          <ul id="orchestrator-attachments" class="orchestrator-attachments" aria-live="polite"></ul>
         </section>
         <form id="mission-form" class="form mission-form">
           <div class="field">
