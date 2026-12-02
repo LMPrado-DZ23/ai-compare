@@ -6,7 +6,7 @@ Data: 2026-12-02 · v4.12.0
 
 | ID | Critério | Evidência | Estado |
 |---|---|---|---|
-| 5.1 | Adaptadores HTTP por provedor | `src/core/api-local.js`: Ollama, OpenRouter, Groq, Cerebras, Mistral, DeepSeek, OpenAI, Anthropic (mock de `fetch`; chamada real sem chave não roda) | PASS (mock) / BLOCKED (real) |
+| 5.1 | Adaptadores HTTP por provedor | `src/core/api-local.js`: Ollama, OpenRouter, Groq, Cerebras, Mistral, DeepSeek, OpenAI, Anthropic e **Gemini** (`x-goog-api-key`, modelo no caminho) — mock de `fetch`; chamada real sem chave não roda | PASS (mock) / BLOCKED (real) |
 | 5.2 | Timeout/abort/retry/backoff/circuit breaker | `callProvider` (AbortController) + `src/core/resilience.js` + `createBudgetedCaller` com retry re-reservando por tentativa e circuito por provedor; testes incluem retry no caller e bloqueio com circuito aberto | PASS (unitário/mock) |
 | 5.3 | Chaves cifradas AES-GCM + PBKDF2 ≥310k, só em memória | `src/core/keys.js` + 6 testes (round-trip, senha errada, adulteração, storage, sessão) | PASS |
 | 5.3b | Nunca em log/exportação/URL/content script | cofre não é exportado; payload não contém texto claro (teste) | PASS |
