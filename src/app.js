@@ -1141,7 +1141,13 @@ async function handleAction(action, element, event) {
         }
         try {
           const store = runtime.keyStore?.unlocked ? runtime.keyStore : keyStoreFor(password);
-          if (!store.unlocked) await store.unlock();
+          if (!store.unlocked) {
+            try {
+              await store.unlock();
+            } catch {
+              // cofre novo: save() cifra e cria
+            }
+          }
           const merged = {};
           for (const id of store.list()) merged[id] = store.get(id);
           merged[provider] = secret.trim();

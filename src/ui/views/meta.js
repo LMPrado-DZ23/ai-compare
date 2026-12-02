@@ -314,30 +314,30 @@ export function renderSettings(ctx) {
               <span>${runtime.keyStore.list().length ? runtime.keyStore.list().join(', ') : 'nenhuma chave salva'}</span>
             </div>
             <div class="row-actions">
-              <select id="key-provider" aria-label="Provedor">
-                ${['openrouter', 'groq', 'cerebras', 'mistral', 'deepseek', 'openai', 'anthropic', 'gemini'].map(
-                  (id) => html`<option value="${id}">${id}</option>`,
-                )}
-              </select>
-              <input type="password" id="key-secret" autocomplete="off" placeholder="Cole a chave do provedor" />
-              <button type="button" class="btn" data-action="keys-save">Salvar</button>
-            </div>
-          </div>
-          <div class="settings-row">
-            <div>
-              <strong>Apagar todas as chaves</strong>
-              <span>Remove o cofre deste navegador. Não há como recuperar depois.</span>
-            </div>
-            <div class="row-actions">
               <button type="button" class="btn btn-danger" data-action="keys-wipe">Apagar todas</button>
             </div>
           </div>`
         : html`<div class="settings-row">
             <div>
               <strong>Cofre bloqueado</strong>
-              <span>Desbloqueie com a senha local para salvar ou apagar chaves.</span>
+              <span>Informe a senha e salve a primeira chave para criar o cofre; depois use Desbloquear.</span>
             </div>
           </div>`}
+      <div class="settings-row">
+        <div>
+          <strong>Adicionar ou substituir chave</strong>
+          <span>Salvar com o cofre fechado cria o cofre com a senha informada acima.</span>
+        </div>
+        <div class="row-actions">
+          <select id="key-provider" aria-label="Provedor">
+            ${['openrouter', 'groq', 'cerebras', 'mistral', 'deepseek', 'openai', 'anthropic', 'gemini'].map(
+              (id) => html`<option value="${id}">${id}</option>`,
+            )}
+          </select>
+          <input type="password" id="key-secret" autocomplete="off" placeholder="Cole a chave do provedor" />
+          <button type="button" class="btn" data-action="keys-save">Salvar</button>
+        </div>
+      </div>
     </section>
 
     <section class="settings-card">
