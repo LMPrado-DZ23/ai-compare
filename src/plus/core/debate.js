@@ -141,6 +141,9 @@ export function createDebate(goal, participants, options = {}) {
     mode,
     team,
     labels: Object.fromEntries(team.map((member, index) => [member.id, `P${index + 1}`])),
+    // Quem já participou do debate. Só o motor acrescenta (criação e substituição);
+    // eliminação na competição tira do time, mas não do roster.
+    roster: team.map((member) => member.id),
     synthesizerId: options.synthesizerId ?? team[0].id,
     criteria: options.criteria ?? CRITERIA,
     target,
@@ -507,6 +510,7 @@ export function substituteAgent(debate, agentId, replacement, options = {}) {
       position === index ? { id: replacement.id, role, modality: replacement.modality ?? member.modality ?? 'web' } : member,
     ),
     labels,
+    roster: [...new Set([...(Array.isArray(debate.roster) ? debate.roster : team.map((member) => member.id)), replacement.id])],
     synthesizerId: debate.synthesizerId === agentId ? replacement.id : debate.synthesizerId,
     substitutions: [
       ...(Array.isArray(debate.substitutions) ? debate.substitutions : []),

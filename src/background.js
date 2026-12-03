@@ -14,7 +14,7 @@
 import { PROVIDERS, getProvider } from './core/catalog.js';
 import { getTasks, isDue, markTaskRun } from './core/scheduler.js';
 // Import estatico de proposito: o Chrome proibe import dinamico em service worker.
-import { buildRequest, readSse, extractFullText, describeError, redactSecrets } from './core/analyze.js';
+import { buildRequest, readSse, extractFullText, describeError, redactSecrets, streamSafeText } from './core/analyze.js';
 
 const JOB_TTL_MS = 15 * 60 * 1000;
 const SESSION = chrome.storage.session;
@@ -269,13 +269,14 @@ async function runAnalysis(port, request) {
       port.postMessage({ type: 'done', text: redact(extractFullText(request.protocol, data)) });
       return;
     }
-    // O texto acumulado é ocultado inteiro a cada pedaço: a chave pode vir partida entre pedaços.
+    // A chave pode vir partida entre pedaços: o trecho final sem espaço fica retido até
+    // completar (streamSafeText); só o texto acumulado e já ocultado vai para a tela.
     let shown = '';
     const text = await readSse(response.body, request.protocol, (_chunk, full) => {
-      const safe = redact(full);
-      const chunk = safe.startsWith(shown) ? safe.slice(shown.length) : safe;
+      const safe = streamSafeText(full, secrets);
+      if (safe === shown) return;
       shown = safe;
-      port.postMessage({ type: 'delta', chunk, text: safe });
+      port.postMessage({ type: 'delta', text: safe });
     });
     port.postMessage({ type: 'done', text: redact(text) });
   } catch (error) {

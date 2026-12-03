@@ -95,6 +95,7 @@ export function buildRequest(config) {
       url: `${base}${suffix}/messages`,
       init: {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': config.apiKey || '',
@@ -121,6 +122,7 @@ export function buildRequest(config) {
       url: `${base}${version}/models/${model}:${method}`,
       init: {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey || '' },
         body: JSON.stringify(body)
       }
@@ -136,7 +138,7 @@ export function buildRequest(config) {
   if (Number.isFinite(config.temperature)) body.temperature = config.temperature;
   const headers = { 'Content-Type': 'application/json' };
   if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
-  return { url: `${base}/chat/completions`, init: { method: 'POST', headers, body: JSON.stringify(body) } };
+  return { url: `${base}/chat/completions`, init: { method: 'POST', redirect: 'error', headers, body: JSON.stringify(body) } };
 }
 
 /**
@@ -258,7 +260,15 @@ export function redactSecrets(text, knownSecrets = []) {
   for (const secret of knownSecrets) {
     const value = String(secret || '');
     if (value.length < 4) continue;
-    for (const form of new Set([value, encodeURIComponent(value)])) out = out.split(form).join('[oculto]');
+    for (const form of new Set([value, encodeURIComponent(value)])) {
+      if (form.length >= 12) {
+        out = out.split(form).join('[oculto]');
+      } else {
+        // Curta: só como token isolado ("test" não pode apagar "contest").
+        const escaped = form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        out = out.replace(new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`, 'g'), '[oculto]');
+      }
+    }
   }
   // 2) Padrões conhecidos de chave (OpenAI/Anthropic sk-, Groq gsk_, xAI xai-, Hugging Face hf_, Google AIza).
   return out
@@ -268,6 +278,18 @@ export function redactSecrets(text, knownSecrets = []) {
     .replace(/(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{20,}/g, 'AIza[oculto]')
     .replace(/(x-api-key\s*[:=]\s*["']?)[^\s"'<>,]{8,}/gi, '$1[oculto]')
     .replace(/(bearer\s+["']?)[^\s"'<>]{16,}/gi, '$1[oculto]');
+}
+
+/**
+ * Texto seguro para mostrar DURANTE o streaming. Uma chave nunca tem espaço:
+ * o último trecho sem espaço fica retido até chegar o próximo espaço (ou o fim),
+ * porque ele pode ser o começo de uma chave ainda incompleta. O texto mostrado
+ * é sempre o acumulado já ocultado por inteiro.
+ */
+export function streamSafeText(full, knownSecrets = []) {
+  const redacted = redactSecrets(full, knownSecrets);
+  const match = redacted.match(/^[\s\S]*\s/);
+  return match ? match[0] : '';
 }
 
 export function describeError(status, detail = '', knownSecrets = []) {

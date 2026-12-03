@@ -341,6 +341,13 @@ async function main() {
         return;
       }
       const auth = String(req.headers.authorization || '');
+      if (req.url.startsWith('/sse/')) {
+        // Streaming com a chave partida: um caractere por evento SSE.
+        res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' });
+        for (const ch of `eco ${auth} fim `) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: ch } }] })}\n\n`);
+        res.end('data: [DONE]\n\n');
+        return;
+      }
       if (req.url.startsWith('/bad/')) {
         res.writeHead(401, { ...cors, 'Content-Type': 'text/plain' });
         res.end(`invalid key: ${auth}`);
@@ -368,6 +375,34 @@ async function main() {
       await options.fill('#apiKey', '');
     }
     pass('analise no service worker oculta a chave ecoada pelo provedor (resposta e erro)');
+
+    // Mesmo provedor, agora em streaming com a chave chegando 1 caractere por vez.
+    const echoServer2 = echoServer;
+    await new Promise((resolve) => echoServer2.listen(0, '127.0.0.1', resolve));
+    const ssePort = echoServer2.address().port;
+    try {
+      const streamed = await options.evaluate(
+        ({ base, key }) =>
+          new Promise((resolve) => {
+            const shown = [];
+            const port = chrome.runtime.connect({ name: 'analyze' });
+            port.onMessage.addListener((message) => {
+              if (message.type === 'delta') shown.push(message.text);
+              if (message.type === 'done' || message.type === 'error') resolve({ shown, final: message.text || message.message });
+            });
+            port.postMessage({ type: 'start', request: { protocol: 'openai', baseUrl: base, model: 'eco', apiKey: key, messages: [{ role: 'user', content: 'oi' }], stream: true } });
+          }),
+        { base: `http://127.0.0.1:${ssePort}/sse/v1`, key: echoKey }
+      );
+      assert.ok(streamed.shown.length > 0, 'houve deltas');
+      for (const text of streamed.shown) {
+        for (let n = 4; n <= echoKey.length; n += 1) assert.ok(!text.includes(echoKey.slice(0, n)), `delta mostrou "${echoKey.slice(0, n)}"`);
+      }
+      assert.match(streamed.final, /eco Bearer \[oculto\] fim/);
+    } finally {
+      echoServer2.close();
+    }
+    pass('streaming: chave partida em 1 caractere por evento nunca aparece, nem o começo');
 
     const presets = await options.locator('#apiPreset option').count();
     assert.ok(presets >= 6, `presets insuficientes: ${presets}`);

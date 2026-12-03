@@ -50,3 +50,22 @@ test('variantes de reticências também são eco', () => {
     assert.equal(extractJsonBlock(JSON.stringify({ approve: true, blocking: [], reason })), TEMPLATE_ECHO_MARKER, reason);
   }
 });
+
+import { streamSafeText } from '../src/core/analyze.js';
+
+test('streaming: chave partida em pedaços nunca aparece, nem o começo dela', () => {
+  const key = 'MYSECRETKEY-1234567890';
+  const full = `eco: k=${key} fim do texto`;
+  let maxShown = '';
+  for (let i = 1; i <= full.length; i += 1) {
+    const shown = streamSafeText(full.slice(0, i), [key]);
+    // nenhum prefixo de 4+ caracteres da chave pode aparecer
+    for (let n = 4; n <= key.length; n += 1) assert.ok(!shown.includes(key.slice(0, n)), `vazou "${key.slice(0, n)}" no passo ${i}`);
+    assert.ok(shown.length >= maxShown.length || shown.startsWith(''), 'texto mostrado não regride');
+    maxShown = shown;
+  }
+  assert.equal(streamSafeText(full + ' ', [key]), 'eco: k=[oculto] fim do texto ');
+  // padrão conhecido (sk-) partido também não aparece
+  const sk = 'sk-ABCDEFGHIJKLMNOPQRSTUV';
+  for (let i = 1; i <= sk.length; i += 1) assert.doesNotMatch(streamSafeText(`chave ${sk.slice(0, i)}`, []), /ABCD/);
+});

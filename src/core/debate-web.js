@@ -232,7 +232,7 @@ export function createJobWaiters({ setTimer = setTimeout, clearTimer = clearTime
 /* ------------------------------------------------ retomada de debate */
 
 export const DEBATE_CHECKPOINT_KEY = 'debateCheckpoint';
-export const DEBATE_CHECKPOINT_VERSION = 2;
+export const DEBATE_CHECKPOINT_VERSION = 3;
 
 /**
  * Ponto de retomada: o estado do debate depois de cada resposta registrada,
@@ -255,8 +255,12 @@ function validDebateShape(debate) {
   if (!ids.every((id) => typeof debate.labels[id] === 'string' && /^P\d+$/.test(debate.labels[id]))) return false;
   if (!ids.includes(debate.synthesizerId)) return false;
   if (debate.records.length > DEBATE_LIMITS.records) return false;
-  // Eliminado legítimo: tem proposta na rodada 1 (estava no time original).
-  const original = new Set(debate.records.filter((item) => item && item.round === 1 && item.stage === 'proposal').map((item) => item.agent));
+  // Procedência: o roster é mantido pelo motor (não vem dos registros) e contém o time atual.
+  // Integridade contra quem escreve no storage da extensão não é garantida aqui: é o mesmo
+  // nível de confiança da chave de API guardada no mesmo storage.
+  if (!Array.isArray(debate.roster) || debate.roster.length > DEBATE_LIMITS.teamMax) return false;
+  const roster = new Set(debate.roster.filter((id) => typeof id === 'string' && id));
+  if (roster.size !== debate.roster.length || !ids.every((id) => roster.has(id))) return false;
   return debate.records.every(
     (item) =>
       item &&
@@ -265,7 +269,7 @@ function validDebateShape(debate) {
       item.agent &&
       // Eliminado na competição mantém os registros antigos; na rodada atual só quem está no time.
       (ids.includes(item.agent) ||
-        (debate.mode === 'competition' && original.has(item.agent) && Number.isInteger(item.round) && item.round < debate.round)) &&
+        (debate.mode === 'competition' && roster.has(item.agent) && Number.isInteger(item.round) && item.round < debate.round)) &&
       DEBATE_STAGES.includes(item.stage) &&
       isInt(item.round, 1, debate.maxRounds) &&
       typeof item.text === 'string' &&

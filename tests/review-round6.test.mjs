@@ -69,7 +69,8 @@ test('registro de quem não está no time só vale em rodada anterior (sem inje�
   // Fora da competição ninguém sai do time: registro alheio é recusado mesmo em rodada antiga.
   const pastConsensus = { ...debate, round: 2, records: [{ agent: 'eliminado', stage: 'proposal', round: 1, text: 'x' }] };
   assert.equal(readDebateCheckpoint(debateCheckpoint(pastConsensus)), null);
-  const pastCompetition = { ...pastConsensus, mode: 'competition' };
+  // Na competição, quem saiu precisa estar no roster mantido pelo motor.
+  const pastCompetition = { ...pastConsensus, mode: 'competition', roster: [...debate.roster, 'eliminado'] };
   assert.ok(readDebateCheckpoint(debateCheckpoint(pastCompetition)));
 });
 
