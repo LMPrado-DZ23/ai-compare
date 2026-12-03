@@ -95,3 +95,22 @@ test('retomada: substituição forjada ou incoerente é recusada; A→B→A real
     'registro do substituído depois da rodada em que saiu'
   );
 });
+
+test('retomada: participante sintético via substituição é recusado (forjas do Codex em b3dbd84)', () => {
+  for (const mode of ['consensus', 'competition']) {
+    const team = defaultRoles(['chatgpt', 'gemini', 'claude']);
+    const { debate } = prepareDebate({ goal: 'X', team, mode, maxRounds: 3 });
+    const reject = (state, why) => assert.equal(readDebateCheckpoint(debateCheckpoint(state)), null, `${mode}: ${why}`);
+    reject(
+      { ...debate, roster: [...debate.roster, 'intruso'], substitutions: [{ from: 'intruso', to: 'gemini', round: 1 }], records: [{ agent: 'intruso', stage: 'proposal', round: 1, text: 'x' }] },
+      'intruso → membro real'
+    );
+    reject(
+      { ...debate, roster: [...debate.roster, 'intruso', 'fantasma'], substitutions: [{ from: 'intruso', to: 'fantasma', round: 1 }, { from: 'fantasma', to: 'intruso', round: 1 }] },
+      'ciclo sintético intruso → fantasma → intruso'
+    );
+    reject({ ...debate, initialTeam: undefined }, 'sem time de partida');
+    const real = substituteAgent(substituteAgent(debate, 'gemini', { id: 'grok' }), 'grok', { id: 'gemini' });
+    assert.ok(readDebateCheckpoint(debateCheckpoint(real)), `${mode}: A→B→A real`);
+  }
+});

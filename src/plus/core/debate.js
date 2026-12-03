@@ -144,6 +144,8 @@ export function createDebate(goal, participants, options = {}) {
     // Quem já participou do debate. Só o motor acrescenta (criação e substituição);
     // eliminação na competição tira do time, mas não do roster.
     roster: team.map((member) => member.id),
+    // Time de partida: âncora para reconstruir as substituições ao retomar.
+    initialTeam: team.map((member) => member.id),
     synthesizerId: options.synthesizerId ?? team[0].id,
     criteria: options.criteria ?? CRITERIA,
     target,

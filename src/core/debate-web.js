@@ -232,7 +232,7 @@ export function createJobWaiters({ setTimer = setTimeout, clearTimer = clearTime
 /* ------------------------------------------------ retomada de debate */
 
 export const DEBATE_CHECKPOINT_KEY = 'debateCheckpoint';
-export const DEBATE_CHECKPOINT_VERSION = 3;
+export const DEBATE_CHECKPOINT_VERSION = 4;
 
 /**
  * Ponto de retomada: o estado do debate depois de cada resposta registrada,
@@ -255,32 +255,35 @@ function validDebateShape(debate) {
   if (!ids.every((id) => typeof debate.labels[id] === 'string' && /^P\d+$/.test(debate.labels[id]))) return false;
   if (!ids.includes(debate.synthesizerId)) return false;
   if (debate.records.length > DEBATE_LIMITS.records) return false;
-  // Procedência: o roster é mantido pelo motor (não vem dos registros) e contém o time atual.
-  // Integridade contra quem escreve no storage da extensão não é garantida aqui: é o mesmo
-  // nível de confiança da chave de API guardada no mesmo storage.
-  // Cada substituição acrescenta um id ao roster; quem saiu por substituição mantém os registros
-  // até a rodada em que saiu.
+  // Integridade contra quem escreve no storage da extensão não é garantida aqui (mesmo nível de
+  // confiança da chave de API guardada no mesmo storage): o que se garante é um estado que o motor
+  // poderia ter produzido.
+  // Procedência das substituições: refaz a história a partir do time de partida. Cada saída
+  // precisa ser de quem estava no time naquele momento e cada chegada de quem não estava;
+  // o roster tem de ser exatamente o time de partida mais as chegadas.
   const substitutions = debate.substitutions ?? [];
   if (!Array.isArray(substitutions) || substitutions.length > DEBATE_LIMITS.records) return false;
-  if (!Array.isArray(debate.roster)) return false;
-  const roster = new Set(debate.roster.filter((id) => typeof id === 'string' && id));
-  if (roster.size !== debate.roster.length || !ids.every((id) => roster.has(id))) return false;
-  const validSub = (item, index) =>
-    item &&
-    typeof item.from === 'string' &&
-    typeof item.to === 'string' &&
-    item.from !== item.to &&
-    roster.has(item.from) &&
-    roster.has(item.to) &&
-    isInt(item.round, 1, debate.round) &&
-    // quem continua no time só pode ter saído se voltou depois (A→B→A)
-    (!ids.includes(item.from) || substitutions.slice(index + 1).some((later) => later && later.to === item.from));
-  if (!substitutions.every(validSub)) return false;
-  const arrivals = new Set(substitutions.map((item) => item.to));
-  if (debate.roster.length > DEBATE_LIMITS.teamMax + arrivals.size) return false;
-  // Fora da competição ninguém sai do time sem substituição: todo id do roster tem origem conhecida.
-  const departures = new Set(substitutions.map((item) => item.from));
-  if (debate.mode !== 'competition' && !debate.roster.every((id) => ids.includes(id) || departures.has(id) || arrivals.has(id))) return false;
+  const initial = debate.initialTeam;
+  if (!Array.isArray(initial) || initial.length < DEBATE_LIMITS.teamMin || initial.length > DEBATE_LIMITS.teamMax) return false;
+  if (!initial.every((id) => typeof id === 'string' && id) || new Set(initial).size !== initial.length) return false;
+  const present = new Set(initial);
+  let lastRound = 1;
+  for (const item of substitutions) {
+    if (!item || typeof item.from !== 'string' || typeof item.to !== 'string' || !item.to) return false;
+    if (!isInt(item.round, lastRound, debate.round)) return false;
+    if (!present.has(item.from) || present.has(item.to)) return false;
+    present.delete(item.from);
+    present.add(item.to);
+    lastRound = item.round;
+  }
+  // Fora da competição o time atual é exatamente o resultado das substituições; na competição,
+  // a eliminação tira do time sem substituição.
+  if (!ids.every((id) => present.has(id))) return false;
+  if (debate.mode !== 'competition' && present.size !== ids.length) return false;
+  if (!Array.isArray(debate.roster) || debate.roster.some((id) => typeof id !== 'string')) return false;
+  const roster = new Set(debate.roster);
+  const expected = new Set([...initial, ...substitutions.map((item) => item.to)]);
+  if (roster.size !== debate.roster.length || roster.size !== expected.size || ![...expected].every((id) => roster.has(id))) return false;
   const replacedUntil = new Map();
   for (const item of substitutions) replacedUntil.set(item.from, Math.max(replacedUntil.get(item.from) ?? 0, item.round));
   return debate.records.every(
