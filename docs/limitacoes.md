@@ -1,3 +1,6 @@
+> **v5 (DZ23 AI Compare):** o estado atualizado, com evidência, está em [`estado-v5.md`](estado-v5.md).
+> Este arquivo é o registro herdado do Arena e segue válido para o comparador e a automação.
+
 # Limitações e o que não foi testado
 
 Este arquivo existe para o relatório não mentir por omissão.

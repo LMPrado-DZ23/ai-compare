@@ -100,4 +100,6 @@ try {
 
 await writeFile(join(evidence, 'debate-local.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify({ result: report?.result, elapsedMs: report?.elapsedMs, lastLog: report?.log?.slice(-4) }, null, 2));
-process.exit(report?.result ? 0 : 1);
+// Concluído = chegou a um veredito do motor. Interrompido não é sucesso.
+const finished = ['CONSENSUS', 'PARTIAL', 'DEADLOCK'].includes(report?.result?.status);
+process.exit(finished ? 0 : 1);

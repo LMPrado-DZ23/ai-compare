@@ -15,6 +15,7 @@ import {
   parseRebuttal,
   parseVote,
   substituteAgent,
+  requiredAgents,
   DEBATE_STATUS,
 } from './debate.js';
 import { conflicts } from './checkpoint.js';
@@ -26,7 +27,7 @@ function validate(stage, raw) {
 }
 
 function stageAgents(debate) {
-  return debate.stage === 'synthesis' ? [debate.synthesizerId] : debate.team.map((member) => member.id);
+  return requiredAgents(debate);
 }
 
 /**
@@ -141,7 +142,7 @@ export async function runDebate(options) {
       }
 
       debate = record(debate, agentId, raw, { source: 'web', elapsedMs: Math.max(0, now() - startedAt) });
-      onEvent({ type: 'recorded', agentId, stage: debate.stage, round: debate.round });
+      onEvent({ type: 'recorded', agentId, stage: debate.stage, round: debate.round, debate });
     }
 
     debate = advance(debate);

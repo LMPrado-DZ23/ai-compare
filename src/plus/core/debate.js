@@ -157,6 +157,12 @@ export function createDebate(goal, participants, options = {}) {
 /** Etapas que exigem resposta de todos (crítica/rebuttal) ou de um (síntese). */
 export function requiredAgents(debate) {
   if (debate.stage === 'synthesis') return [debate.synthesizerId];
+  if (debate.stage === 'rebuttal') {
+    // Só replica quem tem objeção aberta contra si: exigir JSON de quem não tem
+    // nada a rebater só cria falha de formato (visto com modelos reais).
+    const targeted = new Set(debate.objections.filter((item) => item.status === 'open').map((item) => item.target));
+    return debate.team.filter((member) => targeted.has(debate.labels[member.id])).map((member) => member.id);
+  }
   return debate.team.map((member) => member.id);
 }
 

@@ -87,3 +87,21 @@ test('veredito da réplica aceita pt-BR, mas não palavra solta', async () => {
   assert.deepEqual(parsed.map((item) => item.verdict), ['concede', 'partial', 'defend']);
   assert.throws(() => parseRebuttal(JSON.stringify({ responses: [{ objection: 'o1', verdict: 'talvez' }] })), /veredito/);
 });
+
+test('só replica quem tem objeção aberta contra si', async () => {
+  const { requiredAgents } = await import('../src/plus/core/debate.js');
+  let debate = createDebate('X', [
+    { id: 'a', role: 'Orquestrador' },
+    { id: 'b', role: 'Code Reviewer' },
+    { id: 'c', role: 'QA Engineer' }
+  ], { maxRounds: 1, idFactory: () => 'd4' });
+  for (const id of ['a', 'b', 'c']) debate = record(debate, id, `Proposta ${id} completa.`);
+  debate = advance(debate);
+  debate = record(debate, 'a', JSON.stringify({ objections: [{ id: 'o1', target: 'P2', claim: 'Falta teste.', severity: 'major' }] }));
+  debate = record(debate, 'b', JSON.stringify({ scores: { P1: { precisao: 70 } } }));
+  debate = record(debate, 'c', JSON.stringify({ scores: { P1: { precisao: 75 } } }));
+  debate = advance(debate);
+  assert.equal(debate.stage, 'rebuttal');
+  assert.deepEqual(requiredAgents(debate), ['b']);
+  assert.throws(() => record(debate, 'a', '{"responses":[]}'), /não pertence à etapa/);
+});

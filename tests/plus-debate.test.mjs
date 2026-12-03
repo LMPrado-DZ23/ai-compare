@@ -8,6 +8,7 @@ import {
   parseCritique,
   parseRebuttal,
   missing,
+  requiredAgents,
   DEBATE_MODES,
   DEBATE_STATUS,
   DEBATE_LIMITS,
@@ -39,6 +40,11 @@ function critique(own, others) {
   });
 }
 
+/** Réplica vazia só de quem a etapa exige (quem tem objeção aberta contra si). */
+function rebutIfNeeded(state, id) {
+  return requiredAgents(state).includes(id) ? record(state, id, JSON.stringify({ responses: [] }), { now: NOW }) : state;
+}
+
 function fill(debate) {
   let state = debate;
   if (state.stage === 'proposal') {
@@ -49,7 +55,7 @@ function fill(debate) {
       state = record(state, member.id, critique(state.labels[member.id], others), { now: NOW });
     }
   } else if (state.stage === 'rebuttal') {
-    for (const member of state.team) state = record(state, member.id, JSON.stringify({ responses: [] }), { now: NOW });
+    for (const id of requiredAgents(state)) state = record(state, id, JSON.stringify({ responses: [] }), { now: NOW });
   } else if (state.stage === 'synthesis') {
     state = record(state, state.synthesizerId, 'síntese consolidada', { now: NOW });
   }
@@ -124,9 +130,9 @@ test('objeção bloqueante defendida impede consenso e leva a DEADLOCK', () => {
   state = record(state, 'c', critique('P3', ['P1', 'P2']), { now: NOW });
   state = advance(state, { now: NOW });
   assert.equal(state.stage, 'rebuttal');
-  state = record(state, 'a', JSON.stringify({ responses: [] }), { now: NOW });
+  state = rebutIfNeeded(state, 'a');
   state = record(state, 'b', JSON.stringify({ responses: [{ objection: state.objections[0].id, verdict: 'defend', argument: 'tenho prova' }] }), { now: NOW });
-  state = record(state, 'c', JSON.stringify({ responses: [] }), { now: NOW });
+  state = rebutIfNeeded(state, 'c');
   state = advance(state, { now: NOW });
   state = fill(state);
   state = advance(state, { now: NOW });
@@ -146,9 +152,9 @@ test('objeção bloqueante defendida impede consenso e leva a DEADLOCK', () => {
   state = record(state, 'b', critique('P2', ['P1', 'P3']), { now: NOW });
   state = record(state, 'c', critique('P3', ['P1', 'P2']), { now: NOW });
   state = advance(state, { now: NOW });
-  state = record(state, 'a', JSON.stringify({ responses: [] }), { now: NOW });
+  state = rebutIfNeeded(state, 'a');
   state = record(state, 'b', JSON.stringify({ responses: [{ objection: state.objections.at(-1).id, verdict: 'defend', argument: 'de novo' }] }), { now: NOW });
-  state = record(state, 'c', JSON.stringify({ responses: [] }), { now: NOW });
+  state = rebutIfNeeded(state, 'c');
   state = advance(state, { now: NOW });
   state = fill(state);
   state = advance(state, { now: NOW });

@@ -212,6 +212,7 @@ export function debateToMarkdown(debate, names = {}) {
     ...debate.team.map((member) => `- ${debate.labels[member.id]} · ${who(member.id)} — ${member.role}`),
     ''
   ];
+  if (debate.failure) out.push(`> **Interrompido:** ${line(debate.failure)}`, '');
   if (debate.selfReviewDiscarded) {
     out.push(`> ${debate.selfReviewDiscarded} nota(s)/objeção(ões) sobre a própria proposta foram descartadas (revisão cega).`, '');
   }

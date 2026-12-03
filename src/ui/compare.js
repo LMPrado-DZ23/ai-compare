@@ -22,6 +22,7 @@ import {
   MODE_LABELS
 } from '../core/debate-web.js';
 import { runDebate } from '../plus/core/orchestrator.js';
+import { callModel } from '../core/model-call.js';
 import { PROMPT_PACKS, TEMPLATES as PROMPT_LIBRARY } from '../plus/data/templates.js';
 import {
   SETTINGS_DEFAULTS,
@@ -682,32 +683,6 @@ async function enableOllama() {
   buildDebateTeam();
 }
 
-/** Uma chamada não-streaming pelo service worker (mesmo caminho da análise). */
-function callModel({ protocol, baseUrl, model, apiKey, prompt, timeoutMs }) {
-  return new Promise((resolve, reject) => {
-    const port = chrome.runtime.connect({ name: 'analyze' });
-    const stop = () => {
-      try {
-        port.disconnect();
-      } catch {
-        /* já desconectado */
-      }
-    };
-    port.onMessage.addListener((message) => {
-      if (message.type === 'done') {
-        stop();
-        resolve(String(message.text || ''));
-      } else if (message.type === 'error') {
-        stop();
-        reject(new Error(message.message || 'falha na chamada'));
-      }
-    });
-    port.postMessage({
-      type: 'start',
-      request: { protocol, baseUrl, model, apiKey, messages: [{ role: 'user', content: prompt }], stream: false, timeoutMs }
-    });
-  });
-}
 
 function buildDebateTeam() {
   const host = $('debateTeam');
@@ -861,8 +836,12 @@ async function startDebate() {
   const logSend = (request) =>
     debateLog(`R${request.round} · ${STAGE_LABELS[request.stage] || request.stage} → ${names[request.agentId]}${request.correction ? ' (pedido de correção do JSON)' : ''}`);
   // "Parar" corta também a chamada de API/Ollama em andamento, não só a espera dos painéis.
+  const controller = new AbortController();
   const stopped = new Promise((_, reject) => {
-    state.debate.onStop = () => reject(new Error('interrompido por você'));
+    state.debate.onStop = () => {
+      controller.abort();
+      reject(new Error('interrompido por você'));
+    };
   });
   stopped.catch(() => {});
   const routes = {};
@@ -870,7 +849,7 @@ async function startDebate() {
     const api = state.settings.api;
     const apiKey = await getApiKey();
     const call = createApiTransport((prompt) =>
-      callModel({ protocol: api.protocol, baseUrl: api.baseUrl, model: api.model, apiKey, prompt, timeoutMs: 120000 })
+      callModel({ protocol: api.protocol, baseUrl: api.baseUrl, model: api.model, apiKey, prompt, timeoutMs: 180000, signal: controller.signal })
     );
     routes[EXTRA_PARTICIPANTS.API] = (request) => {
       logSend(request);
@@ -880,7 +859,7 @@ async function startDebate() {
   if (team.some((member) => member.id === EXTRA_PARTICIPANTS.OLLAMA)) {
     const model = $('ollamaModel').value;
     const call = createApiTransport((prompt) =>
-      callModel({ protocol: OLLAMA_DEFAULT.protocol, baseUrl: OLLAMA_DEFAULT.baseUrl, model, apiKey: '', prompt, timeoutMs: 300000 })
+      callModel({ protocol: OLLAMA_DEFAULT.protocol, baseUrl: OLLAMA_DEFAULT.baseUrl, model, apiKey: '', prompt, timeoutMs: 300000, signal: controller.signal })
     );
     routes[EXTRA_PARTICIPANTS.OLLAMA] = (request) => {
       logSend(request);
@@ -895,6 +874,7 @@ async function startDebate() {
   const transport = createRoutedTransport(routes, webTransport);
 
   let result = null;
+  let latest = prepared.debate;
   try {
     result = await runDebate({
       goal,
@@ -905,6 +885,7 @@ async function startDebate() {
       debate: prepared.debate,
       signal: state.debate.signal,
       onEvent: (event) => {
+        if (event.debate) latest = event.debate;
         if (event.type === 'transport-error') debateLog(`Falha em ${names[event.agentId] || event.agentId}: ${event.message}`, 'error');
         if (event.type === 'invalid') debateLog(`${names[event.agentId] || event.agentId} respondeu fora do formato: ${event.message}`, 'error');
         if (event.type === 'stage' && event.status === 'RUNNING') {
@@ -914,13 +895,11 @@ async function startDebate() {
     });
   } catch (error) {
     debateLog(`Debate interrompido: ${String(error?.message || error)}`, 'error');
+    // Falhou no meio: guarda a trilha até onde foi, marcada como interrompida.
+    result = { ...latest, status: 'ABORTED', failure: String(error?.message || error) };
   }
 
   setDebateRunning(false);
-  if (!result) {
-    setStatus('Debate interrompido. Veja o registro.', 'error');
-    return;
-  }
   state.debate.result = result;
   const markdown = debateToMarkdown(result, names);
   $('debateOutput').textContent = markdown;

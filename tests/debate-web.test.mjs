@@ -173,3 +173,17 @@ test('participante de API sem resposta falha em vez de virar aprovação', async
 test('remove o bloco <think> de modelos de raciocínio', () => {
   assert.equal(normalizeAnswer('proposal', '<think>pensando {x}</think>\nUse PostgreSQL.'), 'Use PostgreSQL.');
 });
+
+test('relatório de debate interrompido mostra o motivo e a trilha parcial', () => {
+  const { debate } = prepareDebate({
+    goal: 'Teste',
+    team: defaultRoles(['chatgpt', 'gemini']),
+    mode: 'consensus',
+    maxRounds: 1,
+    captured: [{ providerId: 'chatgpt', text: 'Proposta capturada antes da falha.' }]
+  });
+  const md = debateToMarkdown({ ...debate, status: 'ABORTED', failure: 'gemini: resposta inválida em critique' }, { chatgpt: 'ChatGPT' });
+  assert.match(md, /\*\*Resultado:\*\* Interrompido/);
+  assert.match(md, /\*\*Interrompido:\*\* gemini: resposta inválida em critique/);
+  assert.match(md, /Proposta capturada antes da falha\./);
+});
