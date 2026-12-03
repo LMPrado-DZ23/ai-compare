@@ -135,3 +135,19 @@ test('retomada: rótulos repetidos ou de quem não participou são recusados (re
     assert.ok(readDebateCheckpoint(debateCheckpoint(substituteAgent(debate, 'gemini', { id: 'grok' }))), `${mode}: substituição mantém rótulos válidos`);
   }
 });
+
+import { participantId, newProfileId } from '../src/core/api-profiles.js';
+
+test('retomada: debate com perfil de API real (id gerado pela extensão) continua retomável', () => {
+  for (const mode of ['consensus', 'competition']) {
+    const profile = participantId(newProfileId([]));
+    const team = defaultRoles(['chatgpt', profile]);
+    const { debate } = prepareDebate({ goal: 'X', team, mode: 'consensus', maxRounds: 2 });
+    assert.ok(readDebateCheckpoint(debateCheckpoint(debate)), `${mode}: ${profile}`);
+    const three = prepareDebate({ goal: 'X', team: defaultRoles(['chatgpt', 'gemini', profile]), mode, maxRounds: 2 }).debate;
+    assert.ok(readDebateCheckpoint(debateCheckpoint(substituteAgent(three, 'gemini', { id: participantId(newProfileId([])) }))), `${mode}: substituto perfil`);
+  }
+  const team = defaultRoles(['chatgpt', 'gemini']);
+  const { debate } = prepareDebate({ goal: 'X', team, mode: 'consensus', maxRounds: 2 });
+  assert.equal(readDebateCheckpoint(debateCheckpoint({ ...debate, labels: { chatgpt: 'P01', gemini: 'P2' } })), null, 'rótulo com zero à esquerda');
+});

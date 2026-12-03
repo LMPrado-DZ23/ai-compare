@@ -9,6 +9,7 @@
 import { createDebate, record, DEBATE_LIMITS, DEBATE_MODES, DEBATE_STAGES, MODE_RULES } from '../plus/core/debate.js';
 import { ROLES } from '../plus/core/consensus.js';
 import { getProvider } from './catalog.js';
+import { profileIdFromParticipant } from './api-profiles.js';
 
 export const MODE_LABELS = Object.freeze({
   consensus: 'Consenso',
@@ -250,7 +251,8 @@ const isInt = (value, min, max) => Number.isInteger(value) && value >= min && va
 function knownParticipant(id) {
   if (typeof id !== 'string' || !id) return false;
   if (Object.values(EXTRA_PARTICIPANTS).includes(id)) return true;
-  if (/^api:p-[a-z0-9]{1,20}$/.test(id)) return true;
+  // Perfil de API: mesmo formato que sanitizeApiProfiles aceita para o id do perfil.
+  if (/^[a-z0-9-]{1,40}$/i.test(profileIdFromParticipant(id))) return true;
   return Boolean(getProvider(id));
 }
 
@@ -295,7 +297,7 @@ function validDebateShape(debate) {
   if (roster.size !== debate.roster.length || roster.size !== expected.size || ![...expected].every((id) => roster.has(id))) return false;
   // Rótulos cegos: só de quem passou pelo debate, um por participante, sem repetir.
   const labelEntries = Object.entries(debate.labels);
-  if (!labelEntries.every(([id, label]) => roster.has(id) && typeof label === 'string' && /^P\d+$/.test(label))) return false;
+  if (!labelEntries.every(([id, label]) => roster.has(id) && typeof label === 'string' && /^P[1-9]\d*$/.test(label))) return false;
   if (new Set(labelEntries.map(([, label]) => label)).size !== labelEntries.length) return false;
   const replacedUntil = new Map();
   for (const item of substitutions) replacedUntil.set(item.from, Math.max(replacedUntil.get(item.from) ?? 0, item.round));
