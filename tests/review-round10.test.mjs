@@ -43,10 +43,10 @@ test('chave longa (> retenção padrão) também fica retida até completar', ()
 });
 
 test('retomada: roster cresce com substituições além do tamanho máximo do time', () => {
-  const ids = Array.from({ length: DEBATE_LIMITS.teamMax }, (_, i) => `m${i}`);
+  const ids = Array.from({ length: DEBATE_LIMITS.teamMax }, (_, i) => `api:p-m${i}`);
   const team = defaultRoles(ids);
   const { debate } = prepareDebate({ goal: 'X', team, mode: 'consensus', maxRounds: 2 });
-  const swapped = substituteAgent(debate, 'm1', { id: 'novo' });
+  const swapped = substituteAgent(debate, 'api:p-m1', { id: 'api:p-novo' });
   assert.equal(swapped.roster.length, DEBATE_LIMITS.teamMax + 1);
   assert.ok(readDebateCheckpoint(debateCheckpoint(swapped)), '64 + 1 substituição retoma');
   assert.equal(readDebateCheckpoint(debateCheckpoint({ ...swapped, roster: [...swapped.roster, 'extra'] })), null, 'roster além das substituições não');
@@ -112,5 +112,26 @@ test('retomada: participante sintético via substituição é recusado (forjas d
     reject({ ...debate, initialTeam: undefined }, 'sem time de partida');
     const real = substituteAgent(substituteAgent(debate, 'gemini', { id: 'grok' }), 'grok', { id: 'gemini' });
     assert.ok(readDebateCheckpoint(debateCheckpoint(real)), `${mode}: A→B→A real`);
+  }
+});
+
+test('retomada: participante que a extensão não sabe acionar é recusado', () => {
+  const team = defaultRoles(['chatgpt', 'gemini', 'claude']);
+  const { debate } = prepareDebate({ goal: 'X', team, mode: 'competition', maxRounds: 2 });
+  const reject = (state, why) => assert.equal(readDebateCheckpoint(debateCheckpoint(state)), null, why);
+  reject({ ...debate, initialTeam: [...debate.initialTeam, 'intruso'], roster: [...debate.roster, 'intruso'] }, 'id desconhecido no time de partida');
+  reject(substituteAgent(debate, 'gemini', { id: 'javascript:alert(1)' }), 'substituto desconhecido');
+  assert.ok(readDebateCheckpoint(debateCheckpoint(substituteAgent(debate, 'gemini', { id: 'api:p-abc123' }))), 'perfil de API');
+  assert.ok(readDebateCheckpoint(debateCheckpoint(substituteAgent(debate, 'gemini', { id: 'local:ollama' }), { ollamaModel: 'qwen3:8b' })), 'Ollama');
+});
+
+test('retomada: rótulos repetidos ou de quem não participou são recusados (ressalva do Codex em 2968842)', () => {
+  for (const mode of ['consensus', 'competition']) {
+    const team = defaultRoles(['chatgpt', 'gemini', 'claude']);
+    const { debate } = prepareDebate({ goal: 'X', team, mode, maxRounds: 2 });
+    const reject = (state, why) => assert.equal(readDebateCheckpoint(debateCheckpoint(state)), null, `${mode}: ${why}`);
+    reject({ ...debate, labels: { ...debate.labels, gemini: debate.labels.chatgpt } }, 'rótulo repetido');
+    reject({ ...debate, labels: { ...debate.labels, mistral: 'P9' } }, 'rótulo de quem não está no roster');
+    assert.ok(readDebateCheckpoint(debateCheckpoint(substituteAgent(debate, 'gemini', { id: 'grok' }))), `${mode}: substituição mantém rótulos válidos`);
   }
 });

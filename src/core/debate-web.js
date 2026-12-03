@@ -8,6 +8,7 @@
  */
 import { createDebate, record, DEBATE_LIMITS, DEBATE_MODES, DEBATE_STAGES, MODE_RULES } from '../plus/core/debate.js';
 import { ROLES } from '../plus/core/consensus.js';
+import { getProvider } from './catalog.js';
 
 export const MODE_LABELS = Object.freeze({
   consensus: 'Consenso',
@@ -245,6 +246,14 @@ export function debateCheckpoint(debate, { names = {}, ollamaModel = '', backend
 
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
+/** Só participantes que a extensão sabe acionar: plataforma do catálogo, perfil de API ou extra. */
+function knownParticipant(id) {
+  if (typeof id !== 'string' || !id) return false;
+  if (Object.values(EXTRA_PARTICIPANTS).includes(id)) return true;
+  if (/^api:p-[a-z0-9]{1,20}$/.test(id)) return true;
+  return Boolean(getProvider(id));
+}
+
 /** Mesmo contrato de createDebate/record: estado fora dele não é retomado. */
 function validDebateShape(debate) {
   if (!DEBATE_MODES.includes(debate.mode) || !DEBATE_STAGES.includes(debate.stage)) return false;
@@ -265,11 +274,11 @@ function validDebateShape(debate) {
   if (!Array.isArray(substitutions) || substitutions.length > DEBATE_LIMITS.records) return false;
   const initial = debate.initialTeam;
   if (!Array.isArray(initial) || initial.length < DEBATE_LIMITS.teamMin || initial.length > DEBATE_LIMITS.teamMax) return false;
-  if (!initial.every((id) => typeof id === 'string' && id) || new Set(initial).size !== initial.length) return false;
+  if (!initial.every(knownParticipant) || new Set(initial).size !== initial.length || !ids.every(knownParticipant)) return false;
   const present = new Set(initial);
   let lastRound = 1;
   for (const item of substitutions) {
-    if (!item || typeof item.from !== 'string' || typeof item.to !== 'string' || !item.to) return false;
+    if (!item || typeof item.from !== 'string' || !knownParticipant(item.to)) return false;
     if (!isInt(item.round, lastRound, debate.round)) return false;
     if (!present.has(item.from) || present.has(item.to)) return false;
     present.delete(item.from);
@@ -284,6 +293,10 @@ function validDebateShape(debate) {
   const roster = new Set(debate.roster);
   const expected = new Set([...initial, ...substitutions.map((item) => item.to)]);
   if (roster.size !== debate.roster.length || roster.size !== expected.size || ![...expected].every((id) => roster.has(id))) return false;
+  // Rótulos cegos: só de quem passou pelo debate, um por participante, sem repetir.
+  const labelEntries = Object.entries(debate.labels);
+  if (!labelEntries.every(([id, label]) => roster.has(id) && typeof label === 'string' && /^P\d+$/.test(label))) return false;
+  if (new Set(labelEntries.map(([, label]) => label)).size !== labelEntries.length) return false;
   const replacedUntil = new Map();
   for (const item of substitutions) replacedUntil.set(item.from, Math.max(replacedUntil.get(item.from) ?? 0, item.round));
   return debate.records.every(
