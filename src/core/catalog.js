@@ -245,8 +245,8 @@ export const PROVIDERS = [
   site({
     id: 'yiyan',
     name: 'Yiyan',
-    url: 'https://yiyan.baidu.com/chat',
-    origin: 'https://yiyan.baidu.com',
+    url: 'https://wenxin.baidu.com/',
+    origin: 'https://wenxin.baidu.com',
     region: 'CN',
     type: 'assistant',
     steps: chatSteps(['textarea', 'div[contenteditable="true"]'], ['button[type="submit"]']),
@@ -275,8 +275,8 @@ export const PROVIDERS = [
   site({
     id: 'nanoai',
     name: 'NanoAI',
-    url: 'https://nanoai.live/',
-    origin: 'https://nanoai.live',
+    url: 'https://bot.n.cn/',
+    origin: 'https://bot.n.cn',
     region: 'CN',
     type: 'assistant',
     steps: chatSteps(['div[contenteditable="true"]', 'textarea'], ['button[type="submit"]']),
@@ -300,8 +300,8 @@ export const PROVIDERS = [
   site({
     id: 'kimi',
     name: 'Kimi',
-    url: 'https://kimi.com/',
-    origin: 'https://kimi.com',
+    url: 'https://www.kimi.com/',
+    origin: 'https://www.kimi.com',
     region: 'CN',
     type: 'assistant',
     steps: chatSteps(['div[contenteditable="true"]', 'textarea'], ['button[type="submit"]']),
@@ -462,19 +462,6 @@ export const PROVIDERS = [
     capture: CAP_GENERIC
   }),
   site({
-    id: 'lmarena',
-    name: 'LMArena',
-    url: 'https://lmarena.ai/',
-    origin: 'https://lmarena.ai',
-    region: 'US',
-    type: 'assistant',
-    steps: chatSteps(
-      ['textarea', 'div[contenteditable="true"]'],
-      ['button[type="submit"]', 'button[aria-label*="Send" i]', 'button[aria-label*="Enviar" i]']
-    ),
-    capture: CAP_GENERIC
-  }),
-  site({
     id: 'consensus',
     name: 'Consensus',
     url: 'https://consensus.app/',
@@ -581,8 +568,8 @@ export const PROVIDERS = [
   site({
     id: 'v0',
     name: 'v0',
-    url: 'https://v0.dev/',
-    origin: 'https://v0.dev',
+    url: 'https://v0.app/',
+    origin: 'https://v0.app',
     region: 'US',
     type: 'assistant',
     steps: chatSteps(

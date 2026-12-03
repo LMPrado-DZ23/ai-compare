@@ -129,9 +129,24 @@
   }
 
   /** Detecta sucesso do envio: seletor novo, editor esvaziado ou limpo. */
-  function submitSucceeded(step, editor) {
+  /** Quantos elementos casam com os seletores (para saber se apareceu um NOVO). */
+  function countMatches(selectors) {
+    let total = 0;
+    for (const selector of Array.isArray(selectors) ? selectors : []) {
+      try {
+        total += document.querySelectorAll(selector).length;
+      } catch {
+        /* seletor invalido */
+      }
+    }
+    return total;
+  }
+
+  // Numa conversa que já tem mensagens, o seletor de sucesso já existe antes do envio:
+  // só conta como enviado se aparecer um elemento NOVO.
+  function submitSucceeded(step, editor, before = 0) {
     if (step.success.selector && step.success.selector.length) {
-      if (firstVisible(step.success.selector)) return true;
+      if (countMatches(step.success.selector) > before) return true;
     }
     const text = readEditorText(editor);
     if (step.success.whenEditorEmpty && text.trim() === '') return true;
@@ -143,6 +158,8 @@
     const strategies = step.strategies.length ? step.strategies : ['button', 'enter'];
     const deadline = Date.now() + Math.min(step.timeoutMs, 30000);
     let used = '';
+    if (prompt && editor && !readEditorText(editor).trim()) throw new Error('texto nao entrou no campo');
+    const before = countMatches(step.success.selector);
 
     for (const strategy of strategies) {
       let action = null;
@@ -176,7 +193,7 @@
       const waitUntil = Math.min(deadline, Date.now() + Math.max(1500, step.success.waitMs));
       while (Date.now() < waitUntil) {
         await sleep(300);
-        if (submitSucceeded(step, editor)) return { ok: true, strategy: used };
+        if (submitSucceeded(step, editor, before)) return { ok: true, strategy: used };
         // reescrever o prompt se o site limpou antes de enviar
         if (editor && prompt && readEditorText(editor).trim() === '' && strategy === 'enter') {
           /* nada: o proximo laco tenta de novo */
@@ -207,11 +224,15 @@
     return '';
   }
 
-  function readCandidates(captureConfig) {
+  function readCandidates(captureConfig, withElements = false) {
     const containers = [];
-    for (const selector of captureConfig.container || []) {
+    const rankOf = new Map();
+    for (const [rank, selector] of (captureConfig.container || []).entries()) {
       try {
-        containers.push(...document.querySelectorAll(selector));
+        for (const node of document.querySelectorAll(selector)) {
+          if (!rankOf.has(node)) rankOf.set(node, rank);
+          containers.push(node);
+        }
       } catch {
         /* seletor invalido */
       }
@@ -234,7 +255,7 @@
         }
       }
       if (!picked) picked = String(container.innerText || '').trim();
-      if (picked) texts.push(picked);
+      if (picked) texts.push(withElements ? { element: container, text: picked, rank: rankOf.get(container) ?? 0 } : picked);
     }
     return texts;
   }
@@ -331,9 +352,9 @@
     const state = { editor: null, prompt: String(prompt || ''), lastSubmit: '', warnings: [] };
 
     try {
-      const baselineList = readCandidates(config.capture || {})
-        .map((candidate) => String(candidate.text || '').trim())
-        .filter(Boolean);
+      const baselineItems = readCandidates(config.capture || {}, true);
+      const baselineElements = new Set(baselineItems.map((item) => item.element));
+      const baselineList = baselineItems.map((item) => String(item.text || '').trim()).filter(Boolean);
       const baselineSet = new Set(baselineList);
       const baselineLongest = baselineList.sort((a, b) => b.length - a.length)[0] || '';
 
@@ -357,20 +378,40 @@
       let last = '';
       let stable = 0;
       let best = '';
+      let bestFromBlock = false;
       let lastReport = 0;
+      // Resposta curta ("ok", "Sim.") só vale vinda de um bloco de resposta novo e estável
+      // por mais tempo: texto curto solto na página costuma ser interface ("Pensando…").
+      const SHORT = 24;
 
       while (Date.now() - startedAt < captureMs) {
         await sleep(pollMs);
         let fresh = '';
-        for (const candidate of readCandidates(config.capture || {})) {
-          const part = freshPart(candidate.text);
-          if (part.length > fresh.length) fresh = part;
+        let fromBlock = false;
+        const items = readCandidates(config.capture || {}, true);
+        // Bloco de resposta que não existia antes do envio: é a resposta desta pergunta.
+        const added = items.filter((item) => !baselineElements.has(item.element) && !item.element.contains(document.activeElement));
+        // Do seletor mais específico que achou bloco novo, o último bloco (o mais recente).
+        const bestRank = Math.min(...added.map((item) => item.rank));
+        const newest = added.filter((item) => item.rank === bestRank).pop();
+        if (newest) {
+          fresh = String(newest.text || '').trim();
+          fromBlock = Boolean(fresh);
+        }
+        if (!fresh) {
+          for (const candidate of items) {
+            const part = freshPart(candidate.text);
+            if (part.length > fresh.length) fresh = part;
+          }
         }
         if (!fresh) continue;
         const promptText = String(prompt || '').trim();
         if (promptText && fresh.startsWith(promptText)) fresh = fresh.slice(promptText.length).trim();
         if (!fresh) continue;
-        if (fresh.length > best.length) best = fresh;
+        if (fresh.length > best.length || (fromBlock && fresh !== best)) {
+          best = fresh;
+          bestFromBlock = fromBlock;
+        }
 
         if (fresh === last) stable += 1;
         else {
@@ -383,10 +424,11 @@
           report({ type: 'CS_PROGRESS', jobId, providerId, text: best });
         }
 
-        if (stable >= stableRounds && best.length >= 24) break;
+        if (stable >= stableRounds && best.length >= SHORT) break;
+        if (stable >= stableRounds + 5 && bestFromBlock && best.length > 0) break;
       }
 
-      if (best.length < 24) {
+      if (best.length < SHORT && !(bestFromBlock && best.length > 0)) {
         report({ type: 'CS_DONE', jobId, providerId, ok: false, error: 'sem resposta utilizavel na captura' });
         return;
       }
@@ -427,13 +469,30 @@
   });
 })();
 // Avisa o comparador que esta pagina (iframe) carregou de verdade.
+// Páginas de chat montam o campo depois do carregamento: reavisa quando ele aparece.
+// depth: 0 = aba de topo, 1 = painel do comparador, 2+ = quadro interno do site (ignorado).
 try {
-  const hasComposer = [...document.querySelectorAll('textarea, [contenteditable="true"]')].some((el) => {
-    const rect = el.getBoundingClientRect();
-    return rect.width > 40 && rect.height > 10;
-  });
-  const contentLen = (document.body?.innerText || '').trim().length;
-  chrome.runtime.sendMessage({ type: 'CS_READY', href: location.href, hasComposer, contentLen }).catch(() => {});
+  let depth = 0;
+  for (let win = window; win !== win.parent && depth < 10; win = win.parent) depth += 1;
+  let lastComposer = null;
+  const report = () => {
+    const hasComposer = [...document.querySelectorAll('textarea, [contenteditable="true"]')].some((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 40 && rect.height > 10;
+    });
+    if (hasComposer === lastComposer) return hasComposer;
+    lastComposer = hasComposer;
+    const contentLen = (document.body?.innerText || '').trim().length;
+    chrome.runtime.sendMessage({ type: 'CS_READY', href: location.href, hasComposer, contentLen, depth }).catch(() => {});
+    return hasComposer;
+  };
+  if (depth <= 1 && !report()) {
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (report() || tries >= 20) clearInterval(timer);
+    }, 1000);
+  }
 } catch {
   /* sem runtime (aba comum) */
 }

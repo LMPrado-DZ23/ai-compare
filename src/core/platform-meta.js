@@ -29,7 +29,6 @@ export const PLATFORM_META = {
   metaso: { vendor: 'Metaso', category: 'pesquisa', modalities: ['texto', 'arquivos'], models: ['Metaso Research'], api: 'não pública' },
   perplexity: { vendor: 'Perplexity', category: 'pesquisa', modalities: ['texto', 'arquivos'], models: ['Sonar'], api: 'Sonar API', docs: 'https://docs.perplexity.ai' },
   notebooklm: { vendor: 'Google', category: 'pesquisa', modalities: ['texto', 'áudio', 'arquivos'], models: ['Gemini'], api: 'não pública' },
-  lmarena: { vendor: 'LMArena', category: 'comparação', modalities: ['texto', 'imagem'], models: ['multi-provedor'], api: 'não pública' },
   arena: { vendor: 'Arena', category: 'comparação', modalities: ['texto', 'imagem', 'vídeo'], models: ['multi-provedor'], api: 'não pública' },
   consensus: { vendor: 'Consensus', category: 'pesquisa', modalities: ['texto'], models: ['multi-provedor'], api: 'não pública' },
   elicit: { vendor: 'Elicit', category: 'pesquisa', modalities: ['texto', 'arquivos'], models: ['multi-provedor'], api: 'não pública' },

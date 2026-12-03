@@ -189,7 +189,8 @@ function buildPanels() {
       frame.className = 'panel-frame';
       frame.src = frameSrc(provider, prompt);
       frame.title = `${provider.name} (embutido)`;
-      frame.loading = 'lazy';
+      // No autoteste todos os painéis precisam abrir, inclusive os fora da área visível.
+      frame.loading = state.forceFrame ? 'eager' : 'lazy';
       frame.referrerPolicy = 'no-referrer';
       frame.addEventListener('load', () => {
         frame.dataset.loaded = '1';
@@ -207,7 +208,9 @@ function buildPanels() {
       // Site pode recusar enquadramento (ou exigir login em aba de topo).
       // Depois de 12s sem load, oferece o plano B em vez de um quadro branco.
       const fallbackTimer = setTimeout(() => {
-        if (frame.dataset.loaded === '1') return;
+        // Página que já avisou que está viva (CS_READY) não perde o painel; no autoteste o
+        // painel nunca é trocado pelo plano B, para o resultado medir o iframe.
+        if (frame.dataset.loaded === '1' || state.forceFrame || state.readyInfo.has(provider.id)) return;
         frame.remove();
         const fallback = document.createElement('div');
         fallback.className = 'panel-fallback';
@@ -390,7 +393,9 @@ function onJobUpdate(message) {
     const entry = state.run.panels.find((panel) => panel.providerId === message.providerId);
     if (entry) {
       entry.status = message.state;
-      entry.text = pickBestAnswer([message.text || entry.text]);
+      // Resposta confirmada pelo content script pode ser curta ("ok", "Sim."): não descarta.
+      const confirmed = message.state === 'done' ? String(message.text || '').trim() : '';
+      entry.text = pickBestAnswer([message.text || entry.text]) || confirmed;
       entry.error = message.error || '';
       entry.shareUrl = message.shareUrl || '';
     }
@@ -1216,7 +1221,8 @@ async function runSelfTest(providerIds = null) {
       for (const provider of batch) {
         const entry = state.run?.panels.find((panel) => panel.providerId === provider.id) || {};
         const ready = state.readyInfo.get(provider.id) || null;
-        const probe = { frameLoaded: loaded.get(provider.id), ready, status: entry.status || 'pending', text: entry.text || '', error: entry.error || '' };
+        const frameNow = document.querySelector(`.panel[data-provider="${provider.id}"] iframe`)?.dataset.loaded === '1';
+        const probe = { frameLoaded: loaded.get(provider.id) || frameNow || Boolean(ready), ready, status: entry.status || 'pending', text: entry.text || '', error: entry.error || '' };
         results.push({
           id: provider.id,
           name: provider.name,
@@ -1299,7 +1305,14 @@ async function init() {
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === 'PANEL_READY') {
-      state.readyInfo.set(message.providerId, { hasComposer: Boolean(message.hasComposer), contentLen: Number(message.contentLen) || 0, href: String(message.href || '') });
+      // Quadro interno do site (depth > 1) não fala pelo painel.
+      if (Number(message.depth) > 1) return false;
+      const before = state.readyInfo.get(message.providerId);
+      state.readyInfo.set(message.providerId, {
+        hasComposer: Boolean(message.hasComposer) || Boolean(before?.hasComposer),
+        contentLen: Math.max(Number(message.contentLen) || 0, before?.contentLen || 0),
+        href: String(message.href || '')
+      });
       if (message.hasComposer || Number(message.contentLen) > 80) state.ready.add(message.providerId);
       return false;
     }

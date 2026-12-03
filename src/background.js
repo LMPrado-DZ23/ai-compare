@@ -348,7 +348,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             providerId: readyProvider.id,
             hasComposer: Boolean(message.hasComposer),
             contentLen: Number(message.contentLen) || 0,
-            href: String(message.href || '').slice(0, 300)
+            href: String(message.href || '').slice(0, 300),
+            depth: Number(message.depth) || 0
           });
         }
         sendResponse({ ok: Boolean(readyProvider) });

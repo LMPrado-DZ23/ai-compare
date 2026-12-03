@@ -1,0 +1,92 @@
+{
+  "checkedAt": "2026-12-03T06:05:14.242Z",
+  "results": [
+    {
+      "count": 4,
+      "elapsedMs": 41003,
+      "panels": [
+        "chatgpt",
+        "gemini",
+        "claude",
+        "deepseek"
+      ],
+      "team": [
+        "ChatGPT",
+        "Gemini",
+        "Claude",
+        "DeepSeek"
+      ],
+      "result": {
+        "status": "CONSENSUS",
+        "agreement": 100,
+        "rounds": 1
+      },
+      "lastLog": [
+        "R1 · Votação → Gemini",
+        "R1 · Votação → Claude",
+        "R1 · Votação → DeepSeek",
+        "Resultado: Consenso · 100% de concordância"
+      ]
+    },
+    {
+      "count": 5,
+      "elapsedMs": 50998,
+      "panels": [
+        "chatgpt",
+        "gemini",
+        "grok",
+        "claude",
+        "deepseek"
+      ],
+      "team": [
+        "ChatGPT",
+        "Gemini",
+        "Grok",
+        "Claude",
+        "DeepSeek"
+      ],
+      "result": {
+        "status": "CONSENSUS",
+        "agreement": 100,
+        "rounds": 1
+      },
+      "lastLog": [
+        "R1 · Votação → Grok",
+        "R1 · Votação → Claude",
+        "R1 · Votação → DeepSeek",
+        "Resultado: Consenso · 100% de concordância"
+      ]
+    },
+    {
+      "count": 6,
+      "elapsedMs": 61587,
+      "panels": [
+        "chatgpt",
+        "gemini",
+        "grok",
+        "claude",
+        "deepseek",
+        "perplexity"
+      ],
+      "team": [
+        "ChatGPT",
+        "Gemini",
+        "Grok",
+        "Claude",
+        "DeepSeek",
+        "Perplexity"
+      ],
+      "result": {
+        "status": "CONSENSUS",
+        "agreement": 100,
+        "rounds": 1
+      },
+      "lastLog": [
+        "R1 · Votação → Claude",
+        "R1 · Votação → DeepSeek",
+        "R1 · Votação → Perplexity",
+        "Resultado: Consenso · 100% de concordância"
+      ]
+    }
+  ]
+}
