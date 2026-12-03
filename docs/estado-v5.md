@@ -10,11 +10,11 @@ achados entraram como correção + teste de regressão que falhava antes.
 
 | Item | Estado | Evidência |
 |---|---|---|
-| Testes de unidade | VERIFIED | `npm test` → 324 pass, 0 fail |
+| Testes de unidade | VERIFIED | `npm test` → 355 pass, 0 fail |
 | Lint + portões | VERIFIED | `npm run lint`: sintaxe, eval/innerHTML, http, padrões de host do manifest, `import()` no service worker |
 | Build | VERIFIED | `npm run build` → 40 plataformas, v5.0.0, digest em `dist/build-report.json` |
-| E2E Chromium | VERIFIED | `npm run e2e` → 42 PASS |
-| E2E Microsoft Edge | VERIFIED | `E2E_CHANNEL=msedge npm run e2e` → 42 PASS (user agent `Edg/` conferido) |
+| E2E Chromium | VERIFIED | `npm run e2e` → 44 PASS |
+| E2E Microsoft Edge | VERIFIED | `E2E_CHANNEL=msedge npm run e2e` → 44 PASS (user agent `Edg/` conferido) |
 | Acessibilidade | VERIFIED | `npm run a11y` → 0 violações sérias/críticas em 11 telas (axe-core 4.14, WCAG 2.0/2.1/2.2 A+AA) |
 | Tela estreita (side panel) | VERIFIED | E2E mede gaveta em 400 e 768 px, sem rolagem horizontal; foco de teclado visível |
 | Debate real entre modelos pela extensão | VERIFIED | `node e2e/debate-local.mjs qwen2.5-coder:7b qwen3:8b` → CONSENSUS 100% (`docs/evidence/debate-local.json`) |
@@ -23,6 +23,11 @@ achados entraram como correção + teste de regressão que falhava antes.
 | Perfis de API como participantes | VERIFIED | unidade + E2E: chave nunca no DOM; campo vazio mantém a chave salva |
 | Autoteste "Testar todas (iframe)" | VERIFIED (mecanismo) | E2E: relatório honesto sem login (nenhum falso APROVADO) |
 | Paridade visual com o AI Compare original | VERIFIED | `e2e/render-reference.mjs` × `e2e/render-ours.mjs`, capturas em `docs/evidence/` |
+
+## Limites aceitos pelos revisores
+
+- Quem grava o `chrome.storage.local` da extensão consegue montar um ponto salvo coerente com o motor (e já lê a chave guardada ali). A validação garante estado que o motor poderia produzir, não assinatura.
+- Chave curta (menos de 12 caracteres) colada a letra, número, `-` ou `_` não é ocultada (para "test" não apagar "contest").
 
 ## Depende do dono (BLOCKED)
 
@@ -52,3 +57,7 @@ achados entraram como correção + teste de regressão que falhava antes.
 | Chave da análise voltava para o campo da tela (legível no DOM) | Arena | auditoria própria |
 | Autoteste aprovaria "not ok" | nova | revisão Codex |
 | Contraste abaixo de AA, checkbox aninhado em botão, nome acessível | Arena | axe-core |
+| Chave partida entre pedaços SSE aparecia no streaming (prefixo, forma codificada em URL, chave com espaço) | nova | revisão DeepSeek/Codex (rodadas 9–11) |
+| Streaming parava em texto sem espaço (chinês, minificado) | nova | revisão DeepSeek |
+| Ponto salvo aceitava participante inventado, substituição incoerente, rótulo repetido | nova | revisão Codex/DeepSeek (rodadas 10–14) |
+| Debate com perfil de API real perdia o ponto salvo | nova | revisão DeepSeek (rodada 14) |
