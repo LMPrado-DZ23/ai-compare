@@ -11,6 +11,10 @@ import {
   defaultRoles,
   createWebTransport,
   createJobWaiters,
+  debateCheckpoint,
+  readDebateCheckpoint,
+  checkpointSummary,
+  DEBATE_CHECKPOINT_KEY,
   createApiTransport,
   createRoutedTransport,
   parseOllamaModels,
@@ -794,28 +798,52 @@ function stopDebate() {
   debateLog('Parando…', 'error');
 }
 
-async function startDebate() {
+/** Participantes de um debate salvo, com os nomes que ele tinha. */
+function resumeParticipants(resume) {
+  return resume.debate.team.map((member) => ({
+    id: member.id,
+    name: resume.names[member.id] || panelName(member.id),
+    modality: member.modality || 'web'
+  }));
+}
+
+async function saveDebateCheckpoint(debate, names, ollamaModel) {
+  await chrome.storage.local.set({ [DEBATE_CHECKPOINT_KEY]: debateCheckpoint(debate, { names, ollamaModel }) }).catch(() => {});
+}
+
+async function refreshResumeBox() {
+  const stored = await chrome.storage.local.get(DEBATE_CHECKPOINT_KEY).catch(() => ({}));
+  const checkpoint = readDebateCheckpoint(stored?.[DEBATE_CHECKPOINT_KEY]);
+  state.debate.checkpoint = checkpoint;
+  $('debateResumeBox').hidden = !checkpoint || state.debate.running;
+  if (checkpoint) $('debateResumeText').textContent = `Debate interrompido: "${checkpoint.debate.goal.slice(0, 80)}" — ${checkpointSummary(checkpoint)}.`;
+}
+
+async function startDebate(resume = null) {
   if (state.debate.running) return;
-  const goal = $('prompt').value.trim();
+  const goal = resume ? resume.debate.goal : $('prompt').value.trim();
   if (!goal) {
     setStatus('Escreva a pergunta (o objetivo do debate) no campo de baixo.', 'error');
     $('prompt').focus();
     return;
   }
-  const providers = debateParticipants();
+  const providers = resume ? resumeParticipants(resume) : debateParticipants();
   if (providers.length < 2) {
     setStatus('O debate precisa de pelo menos 2 participantes.', 'error');
     return;
   }
-  const team = providers.map((provider, index) => ({
-    id: provider.id,
-    role: state.debate.roles.get(provider.id) || defaultRoles(providers.map((item) => item.id))[index].role,
-    modality: provider.modality
-  }));
-  const mode = $('debateMode').value;
-  const maxRounds = Number($('debateRounds').value) || 2;
+  const team = resume
+    ? resume.debate.team
+    : providers.map((provider, index) => ({
+        id: provider.id,
+        role: state.debate.roles.get(provider.id) || defaultRoles(providers.map((item) => item.id))[index].role,
+        modality: provider.modality
+      }));
+  const mode = resume ? resume.debate.mode : $('debateMode').value;
+  const maxRounds = resume ? resume.debate.maxRounds : Number($('debateRounds').value) || 2;
+  const ollamaModel = resume ? resume.ollamaModel : $('ollamaModel').value;
   const captured =
-    $('debateReuse').checked && state.run && state.run.prompt === goal
+    !resume && $('debateReuse').checked && state.run && state.run.prompt === goal
       ? state.run.panels.filter((panel) => panel.status === 'done' && isUsefulAnswer(panel.text))
       : [];
 
@@ -829,9 +857,17 @@ async function startDebate() {
     }
   }
 
+  // Retomada com painéis web: abre os painéis do debate salvo antes de enviar.
+  const webIds = team.filter((member) => (member.modality || 'web') === 'web').map((member) => member.id);
+  if (resume && webIds.length) {
+    state.selected = new Set(webIds);
+    buildPanels();
+    await waitUntil(() => webIds.every((id) => state.readyInfo.has(id)), 20000);
+  }
+
   let prepared;
   try {
-    prepared = prepareDebate({ goal, team, mode, maxRounds, captured });
+    prepared = resume ? { debate: resume.debate, reused: 0 } : prepareDebate({ goal, team, mode, maxRounds, captured });
   } catch (error) {
     setStatus(`Debate não iniciou: ${String(error?.message || error)}`, 'error');
     return;
@@ -871,7 +907,7 @@ async function startDebate() {
     };
   }
   if (team.some((member) => member.id === EXTRA_PARTICIPANTS.OLLAMA)) {
-    const model = $('ollamaModel').value;
+    const model = ollamaModel;
     const call = createApiTransport((prompt) =>
       callModel({ protocol: OLLAMA_DEFAULT.protocol, baseUrl: OLLAMA_DEFAULT.baseUrl, model, apiKey: '', prompt, timeoutMs: 300000, signal: controller.signal })
     );
@@ -899,7 +935,11 @@ async function startDebate() {
       debate: prepared.debate,
       signal: state.debate.signal,
       onEvent: (event) => {
-        if (event.debate) latest = event.debate;
+        if (event.debate) {
+          latest = event.debate;
+          // Só estado em andamento é ponto de retomada (o evento final "aborted" não sobrescreve).
+          if (latest.status === 'RUNNING') saveDebateCheckpoint(latest, names, ollamaModel);
+        }
         if (event.type === 'transport-error') debateLog(`Falha em ${names[event.agentId] || event.agentId}: ${event.message}`, 'error');
         if (event.type === 'invalid') debateLog(`${names[event.agentId] || event.agentId} respondeu fora do formato: ${event.message}`, 'error');
         if (event.type === 'stage' && event.status === 'RUNNING') {
@@ -914,6 +954,9 @@ async function startDebate() {
   }
 
   setDebateRunning(false);
+  // Terminou de verdade: não há o que retomar. Interrompido fica salvo para retomar.
+  if (result && result.status !== 'ABORTED') await chrome.storage.local.remove(DEBATE_CHECKPOINT_KEY).catch(() => {});
+  refreshResumeBox();
   state.debate.result = result;
   const markdown = debateToMarkdown(result, names);
   $('debateOutput').textContent = markdown;
@@ -1199,7 +1242,22 @@ async function init() {
     }
   });
   $('ollamaModel').addEventListener('change', buildDebateTeam);
+  $('debateResume').addEventListener('click', (event) => {
+    event.preventDefault();
+    if (!state.debate.checkpoint) return;
+    $('debateResumeBox').hidden = true;
+    startDebate(state.debate.checkpoint).catch((error) => {
+      setDebateRunning(false);
+      setStatus(`Não consegui retomar: ${String(error?.message || error)}`, 'error');
+    });
+  });
+  $('debateDiscard').addEventListener('click', async (event) => {
+    event.preventDefault();
+    await chrome.storage.local.remove(DEBATE_CHECKPOINT_KEY).catch(() => {});
+    refreshResumeBox();
+  });
   $('debateToggle').addEventListener('click', () => {
+    refreshResumeBox();
     refreshApiOption();
     buildDebateTeam();
     toggleDrawer('debateDrawer');

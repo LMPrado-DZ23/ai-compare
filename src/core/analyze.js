@@ -256,7 +256,7 @@ export function redactSecrets(text) {
   return String(text || '')
     .replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, '$1-[oculto]')
     .replace(/\bAIza[0-9A-Za-z_-]{20,}/g, 'AIza[oculto]')
-    .replace(/(bearer\s+)\S{8,}/gi, '$1[oculto]');
+    .replace(/(bearer\s+)\S{16,}/gi, '$1[oculto]');
 }
 
 export function describeError(status, detail = '') {

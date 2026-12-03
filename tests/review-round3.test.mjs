@@ -29,3 +29,8 @@ test('eco com reticências Unicode também não vira voto', () => {
   assert.equal(extractJsonBlock('{"approve":true,"blocking":[],"reason":"…"}'), TEMPLATE_ECHO_MARKER);
   assert.equal(JSON.parse(extractJsonBlock('{"approve":true,"blocking":[],"reason":"Bom…"}')).reason, 'Bom…');
 });
+
+test('texto comum depois de "Bearer" não é ocultado (sem sobrerredação)', () => {
+  assert.equal(redactSecrets('Bearer authentication failed'), 'Bearer authentication failed');
+  assert.equal(redactSecrets('Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig'), 'Bearer [oculto]');
+});

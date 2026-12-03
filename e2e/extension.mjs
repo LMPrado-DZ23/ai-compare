@@ -228,6 +228,32 @@ async function main() {
     assert.equal(await page.locator('#run').isDisabled(), false, 'Comparar deveria destravar ao parar');
     pass('parar debate devolve o controle sem inventar resultado');
 
+    // Retomada: ponto salvo com a proposta do ChatGPT já respondida.
+    await page.evaluate(async () => {
+      const web = await import('/core/debate-web.js');
+      const engine = await import('/plus/core/debate.js');
+      const team = web.defaultRoles(['chatgpt', 'gemini']);
+      let { debate } = web.prepareDebate({ goal: 'Retomada de teste', team, mode: 'consensus', maxRounds: 1 });
+      debate = engine.record(debate, 'chatgpt', 'Proposta do ChatGPT já capturada antes da queda.');
+      await chrome.storage.local.set({ [web.DEBATE_CHECKPOINT_KEY]: web.debateCheckpoint(debate, { names: { chatgpt: 'ChatGPT', gemini: 'Gemini' } }) });
+    });
+    await page.click('#debateToggle');
+    await page.click('#debateToggle');
+    await page.waitForSelector('#debateResumeBox:not([hidden])', { timeout: 5000 });
+    assert.match(String(await page.locator('#debateResumeText').textContent()), /Retomada de teste.*1 resposta\(s\) já registrada\(s\)/);
+    await page.click('#debateResume');
+    await page.waitForFunction(() => /Propostas →/.test(document.getElementById('debateLog').textContent), null, { timeout: 30000 });
+    const resumeLog = String(await page.locator('#debateLog').textContent());
+    assert.match(resumeLog, /Propostas → Gemini/);
+    assert.doesNotMatch(resumeLog, /Propostas → ChatGPT/, 'a proposta já registrada não pode ser reenviada');
+    await page.click('#debateStop');
+    await page.waitForSelector('#debateStart:not([hidden])', { timeout: 15000 });
+    const kept = await worker.evaluate(async () => (await chrome.storage.local.get('debateCheckpoint')).debateCheckpoint);
+    assert.ok(kept, 'interrompido continua disponível para retomar');
+    await page.click('#debateDiscard');
+    await page.waitForSelector('#debateResumeBox[hidden]', { state: 'attached', timeout: 5000 });
+    pass('retomar debate continua de onde parou e nao reenvia o que foi respondido');
+
     // Side panel / janela estreita: a gaveta não pode virar uma fita de 160 px.
     for (const width of [400, 768]) {
       await page.setViewportSize({ width, height: 820 });

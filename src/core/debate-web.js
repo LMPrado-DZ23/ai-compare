@@ -228,6 +228,40 @@ export function createJobWaiters({ setTimer = setTimeout, clearTimer = clearTime
   };
 }
 
+/* ------------------------------------------------ retomada de debate */
+
+export const DEBATE_CHECKPOINT_KEY = 'debateCheckpoint';
+export const DEBATE_CHECKPOINT_VERSION = 1;
+
+/**
+ * Ponto de retomada: o estado do debate depois de cada resposta registrada,
+ * com o necessário para refazer os transportes (nomes e modelo do Ollama).
+ * Nunca guarda chave de API.
+ */
+export function debateCheckpoint(debate, { names = {}, ollamaModel = '' } = {}) {
+  return { version: DEBATE_CHECKPOINT_VERSION, savedAt: Date.now(), debate, names, ollamaModel: String(ollamaModel || '') };
+}
+
+/** Lê o ponto salvo; devolve null se não der para retomar com segurança. */
+export function readDebateCheckpoint(raw) {
+  if (!raw || raw.version !== DEBATE_CHECKPOINT_VERSION) return null;
+  const debate = raw.debate;
+  if (!debate || debate.status !== 'RUNNING' || typeof debate.goal !== 'string' || !debate.goal.trim()) return null;
+  if (!Array.isArray(debate.team) || debate.team.length < 2 || !Array.isArray(debate.records)) return null;
+  if (!debate.team.every((member) => member && typeof member.id === 'string' && member.id && typeof member.role === 'string')) return null;
+  if (!debate.labels || typeof debate.labels !== 'object') return null;
+  if (debate.team.some((member) => member.id === EXTRA_PARTICIPANTS.OLLAMA) && !raw.ollamaModel) return null;
+  const names = raw.names && typeof raw.names === 'object' ? raw.names : {};
+  return { debate, names, ollamaModel: String(raw.ollamaModel || ''), savedAt: Number(raw.savedAt) || 0 };
+}
+
+/** Resumo de uma linha para o botão de retomar. */
+export function checkpointSummary(checkpoint) {
+  const { debate } = checkpoint;
+  const answered = debate.records.length;
+  return `${MODE_LABELS[debate.mode] || debate.mode} · rodada ${debate.round}/${debate.maxRounds} · etapa ${STAGE_LABELS[debate.stage] || debate.stage} · ${answered} resposta(s) já registrada(s)`;
+}
+
 /** Participantes fora dos painéis web: a API das Configurações e o Ollama local. */
 export const EXTRA_PARTICIPANTS = Object.freeze({
   API: 'api:byok',
