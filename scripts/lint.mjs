@@ -85,6 +85,19 @@ async function main() {
   }
   if (!manifest.options_page) issues.push('manifest: options_page ausente');
 
+  // Padrão de host sem caminho ("https://site.com") é inválido para o Chrome:
+  // a permissão é ignorada e o painel perde cookies e liberação de iframe.
+  const validPattern = /^(https:\/\/(\*\.)?[^/*]+|http:\/\/(localhost|127\.0\.0\.1))\/.*$/;
+  for (const pattern of [...(manifest.host_permissions || []), ...(manifest.optional_host_permissions || [])]) {
+    if (pattern === 'https://*/*') continue;
+    if (!validPattern.test(pattern)) issues.push(`manifest: padrao de host invalido "${pattern}" (precisa de caminho, ex.: /*)`);
+  }
+  for (const entry of manifest.content_scripts || []) {
+    for (const pattern of entry.matches || []) {
+      if (!validPattern.test(pattern)) issues.push(`manifest: match invalido em content_scripts "${pattern}"`);
+    }
+  }
+
   if (issues.length) {
     console.error(`lint falhou (${issues.length}):`);
     for (const issue of issues) console.error(`- ${issue}`);

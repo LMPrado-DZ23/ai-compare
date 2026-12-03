@@ -58,7 +58,7 @@ if (catalog.includes("id: 'huggingchat'")) {
   await writeFile(catalogPath, catalog, 'utf8');
 
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const origins = sites.map(([, , , origin]) => origin);
+  const origins = sites.map(([, , , origin]) => `${origin.replace(/\/+$/, "")}/*`);
   manifest.host_permissions = [...new Set([...manifest.host_permissions, ...origins])];
   const patterns = sites.map(([, , url]) => `${new URL(url).origin}/*`);
   manifest.content_scripts[0].matches = [...new Set([...manifest.content_scripts[0].matches, ...patterns])];
