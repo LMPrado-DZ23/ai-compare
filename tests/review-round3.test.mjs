@@ -36,8 +36,9 @@ test('texto comum depois de "Bearer" não é ocultado (sem sobrerredação)', ()
 });
 
 test('autoteste aceita "ok" formatado, mas não frase', () => {
-  for (const answer of ['`ok`', 'ok 👍', 'Okay.', 'ok,', 'ok…', 'ok。']) assert.equal(isExpectedAnswer(answer), true, answer);
-  for (const answer of ['not ok', 'ok, mas depende', 'Ok\n\nFontes: x']) assert.equal(isExpectedAnswer(answer), false, answer);
+  for (const answer of ['`ok`', 'ok 👍', 'ok,', 'ok…', 'ok。', 'ｏｋ']) assert.equal(isExpectedAnswer(answer), true, answer);
+  // O prompt pede exatamente "ok": "okay" e frases não valem.
+  for (const answer of ['not ok', 'ok, mas depende', 'Ok\n\nFontes: x', 'Okay.']) assert.equal(isExpectedAnswer(answer), false, answer);
 });
 
 test('ocultação não engole aspas/chaves depois do token', () => {

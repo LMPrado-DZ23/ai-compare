@@ -71,7 +71,11 @@ test('checkpoint inválido, concluído ou de outra versão não é oferecido', (
   assert.equal(readDebateCheckpoint({ ...debateCheckpoint(debate), version: 99 }), null);
   assert.equal(readDebateCheckpoint(debateCheckpoint({ ...debate, status: 'CONSENSUS' })), null);
   assert.equal(readDebateCheckpoint(debateCheckpoint({ ...debate, team: [debate.team[0]] })), null);
-  const withOllama = { ...debate, team: [...debate.team, { id: EXTRA_PARTICIPANTS.OLLAMA, role: 'QA Engineer' }] };
+  const withOllama = {
+    ...debate,
+    team: [...debate.team, { id: EXTRA_PARTICIPANTS.OLLAMA, role: 'QA Engineer' }],
+    labels: { ...debate.labels, [EXTRA_PARTICIPANTS.OLLAMA]: 'P3' }
+  };
   assert.equal(readDebateCheckpoint(debateCheckpoint(withOllama)), null, 'Ollama sem modelo salvo não retoma');
   assert.ok(readDebateCheckpoint(debateCheckpoint(withOllama, { ollamaModel: 'qwen3:8b' })));
 });

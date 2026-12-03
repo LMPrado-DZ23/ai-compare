@@ -25,7 +25,33 @@ export function profileIdFromParticipant(agentId) {
 export function isSafeBaseUrl(value) {
   if (!isHttpUrl(value)) return false;
   const url = new URL(String(value).trim());
+  // Credencial embutida (user:senha@, ?key=, #token) apareceria na tela: recusada.
+  if (url.username || url.password || url.search || url.hash) return false;
   return url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+}
+
+/** Mesmo backend + mesmo modelo = mesmo votante, mesmo que tenha outro nome. */
+export function backendFingerprint({ protocol, baseUrl, model }) {
+  let origin = '';
+  try {
+    const url = new URL(String(baseUrl || '').trim());
+    const host = url.hostname === '127.0.0.1' || url.hostname === '[::1]' ? 'localhost' : url.hostname;
+    origin = `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}${url.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    origin = String(baseUrl || '');
+  }
+  return `${protocol || ''}|${origin.toLowerCase()}|${String(model || '').trim().toLowerCase()}`;
+}
+
+/** Devolve a primeira duplicata [a, b] entre participantes de API, ou null. */
+export function findDuplicateBackend(participants) {
+  const seen = new Map();
+  for (const item of participants) {
+    const key = backendFingerprint(item);
+    if (seen.has(key)) return [seen.get(key), item];
+    seen.set(key, item);
+  }
+  return null;
 }
 
 function cleanText(value, max) {
@@ -50,13 +76,17 @@ export function sanitizeApiProfiles(list) {
   return out;
 }
 
-export function newProfileId(existing = []) {
+/**
+ * Id que nunca se repete: reaproveitar "p1" depois de apagar um perfil faria um
+ * debate retomado trocar de modelo sob o nome antigo.
+ */
+export function newProfileId(existing = [], random = () => globalThis.crypto.randomUUID()) {
   const ids = new Set(existing.map((item) => item.id));
-  for (let i = 1; i < 1000; i += 1) {
-    const id = `p${i}`;
-    if (!ids.has(id)) return id;
+  for (let i = 0; i < 10; i += 1) {
+    const id = `p-${String(random()).replace(/[^a-z0-9]/gi, '').slice(0, 20).toLowerCase()}`;
+    if (id.length > 4 && !ids.has(id)) return id;
   }
-  throw new Error('limite de perfis');
+  throw new Error('não consegui gerar id de perfil');
 }
 
 /** Rótulo para a tela: nunca inclui a chave. */

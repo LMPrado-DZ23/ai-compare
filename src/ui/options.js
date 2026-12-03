@@ -142,6 +142,10 @@ async function save() {
     setStatus('URL da API inválida.', 'error');
     return;
   }
+  if (baseUrl && !isSafeBaseUrl(baseUrl)) {
+    setStatus('Use https (ou http só em localhost) e sem credencial na URL: a chave não pode ir em texto puro.', 'error');
+    return;
+  }
   settings = await saveSettings({
     enabledProviders: settings.enabledProviders,
     maxPanels: Number($('maxPanels').value),

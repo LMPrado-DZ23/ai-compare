@@ -6,10 +6,10 @@
  * pedido. Painel carregado, campo achado ou botão clicado não bastam.
  */
 export const SELFTEST_PROMPT = 'Responda apenas com a palavra: ok';
-/** A resposta, sem pontuação/aspas/crase/emoji nas pontas, precisa ser exatamente "ok" (ou "okay"). */
+/** A resposta, sem pontuação/aspas/crase/emoji nas pontas, precisa ser exatamente "ok" . */
 export function isExpectedAnswer(text) {
-  const core = String(text || '').trim().toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-  return core === 'ok' || core === 'okay';
+  const core = String(text || '').normalize('NFKC').trim().toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  return core === 'ok';
 }
 
 export const VERDICTS = Object.freeze({

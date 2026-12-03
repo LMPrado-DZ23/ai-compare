@@ -224,6 +224,17 @@ async function openProviderTabs(prompt, providerIds) {
  */
 async function runAnalysis(port, request) {
   let built;
+  // Mesma regra das chamadas do debate: chave nunca vai em http para host remoto.
+  try {
+    const target = new URL(String(request.baseUrl || ''));
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname);
+    if (request.apiKey && target.protocol !== 'https:' && !(target.protocol === 'http:' && local)) {
+      port.postMessage({ type: 'error', message: 'URL sem https: a chave não é enviada em texto puro para host remoto' });
+      return;
+    }
+  } catch {
+    /* URL inválida: buildRequest recusa abaixo */
+  }
   try {
     built = buildRequest({
       protocol: request.protocol,

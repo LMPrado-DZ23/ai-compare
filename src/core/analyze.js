@@ -252,15 +252,26 @@ export async function readSse(body, protocol, onDelta) {
  * @param {string} [detail]
  */
 /** Provedor às vezes ecoa a chave no corpo do erro: nunca deixa ela chegar a log ou histórico. */
-export function redactSecrets(text) {
-  return String(text || '')
-    .replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, '$1-[oculto]')
-    .replace(/\bAIza[0-9A-Za-z_-]{20,}/g, 'AIza[oculto]')
-    .replace(/(bearer\s+)[^\s"'<>]{16,}/gi, '$1[oculto]');
+export function redactSecrets(text, knownSecrets = []) {
+  let out = String(text || '');
+  // 1) A chave exata usada na chamada (e a forma codificada em URL), qualquer que seja o formato.
+  for (const secret of knownSecrets) {
+    const value = String(secret || '');
+    if (value.length < 6) continue;
+    for (const form of new Set([value, encodeURIComponent(value)])) out = out.split(form).join('[oculto]');
+  }
+  // 2) Padrões conhecidos de chave (OpenAI/Anthropic sk-, Groq gsk_, xAI xai-, Hugging Face hf_, Google AIza).
+  return out
+    .replace(/(?<![A-Za-z0-9])(sk|rk)-[A-Za-z0-9_-]{16,}/g, '$1-[oculto]')
+    .replace(/(?<![A-Za-z0-9])(gsk|hf)_[A-Za-z0-9]{16,}/g, '$1_[oculto]')
+    .replace(/(?<![A-Za-z0-9])xai-[A-Za-z0-9]{16,}/g, 'xai-[oculto]')
+    .replace(/(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{20,}/g, 'AIza[oculto]')
+    .replace(/(x-api-key\s*[:=]\s*["']?)[^\s"'<>,]{8,}/gi, '$1[oculto]')
+    .replace(/(bearer\s+["']?)[^\s"'<>]{16,}/gi, '$1[oculto]');
 }
 
-export function describeError(status, detail = '') {
-  const suffix = detail ? ` (${redactSecrets(detail).slice(0, 200)})` : '';
+export function describeError(status, detail = '', knownSecrets = []) {
+  const suffix = detail ? ` (${redactSecrets(detail, knownSecrets).slice(0, 200)})` : '';
   if (status === 401 || status === 403) return `Chave recusada pelo provedor${suffix}`;
   if (status === 404) return `Endpoint ou modelo nao existe${suffix}`;
   if (status === 429) return `Limite de uso do provedor atingido${suffix}`;

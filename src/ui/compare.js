@@ -28,7 +28,7 @@ import {
 } from '../core/debate-web.js';
 import { runDebate } from '../plus/core/orchestrator.js';
 import { callModel } from '../core/model-call.js';
-import { participantId, profileIdFromParticipant, profileLabel } from '../core/api-profiles.js';
+import { participantId, profileIdFromParticipant, profileLabel, backendFingerprint, findDuplicateBackend } from '../core/api-profiles.js';
 import { SELFTEST_PROMPT, VERDICT_HINTS, verdictFor, summarize, chunk } from '../core/selftest.js';
 
 const SELFTEST_BATCH = 4;
@@ -838,13 +838,25 @@ function resumeParticipants(resume) {
   }));
 }
 
-async function saveDebateCheckpoint(debate, names, ollamaModel) {
-  await chrome.storage.local.set({ [DEBATE_CHECKPOINT_KEY]: debateCheckpoint(debate, { names, ollamaModel }) }).catch(() => {});
+let checkpointWrites = Promise.resolve();
+
+function saveDebateCheckpoint(debate, names, ollamaModel, backends) {
+  checkpointWrites = checkpointWrites
+    .then(() => chrome.storage.local.set({ [DEBATE_CHECKPOINT_KEY]: debateCheckpoint(debate, { names, ollamaModel, backends }) }))
+    .catch(() => {});
+  return checkpointWrites;
+}
+
+async function clearDebateCheckpoint() {
+  await checkpointWrites;
+  await chrome.storage.local.remove(DEBATE_CHECKPOINT_KEY).catch(() => {});
 }
 
 async function refreshResumeBox() {
   const stored = await chrome.storage.local.get(DEBATE_CHECKPOINT_KEY).catch(() => ({}));
-  const checkpoint = readDebateCheckpoint(stored?.[DEBATE_CHECKPOINT_KEY]);
+  const raw = stored?.[DEBATE_CHECKPOINT_KEY];
+  const checkpoint = readDebateCheckpoint(raw);
+  if (raw && !checkpoint && !state.debate.running) await clearDebateCheckpoint();
   state.debate.checkpoint = checkpoint;
   $('debateResumeBox').hidden = !checkpoint || state.debate.running;
   if (checkpoint) $('debateResumeText').textContent = `Debate interrompido: "${checkpoint.debate.goal.slice(0, 80)}" — ${checkpointSummary(checkpoint)}.`;
@@ -894,6 +906,41 @@ async function startDebate(resume = null) {
     state.selected = new Set(webIds);
     buildPanels();
     await waitUntil(() => webIds.every((id) => state.readyInfo.has(id)), 20000);
+  }
+
+  // Cada participante de API/local é congelado aqui (perfil + chave lidos uma vez):
+  // apagar ou editar o perfil no meio do debate não troca quem está votando.
+  const nameOf = (id) => providers.find((provider) => provider.id === id)?.name || id;
+  const profilesNow = await getApiProfiles().catch(() => []);
+  state.debate.profiles = profilesNow;
+  const backends = {};
+  for (const member of team) {
+    if (member.id === EXTRA_PARTICIPANTS.API) {
+      const api = state.settings.api;
+      backends[member.id] = { protocol: api.protocol, baseUrl: api.baseUrl, model: api.model, apiKey };
+    } else if (member.id === EXTRA_PARTICIPANTS.OLLAMA) {
+      backends[member.id] = { protocol: OLLAMA_DEFAULT.protocol, baseUrl: OLLAMA_DEFAULT.baseUrl, model: ollamaModel, apiKey: '' };
+    } else if (profileIdFromParticipant(member.id)) {
+      const profile = profilesNow.find((item) => item.id === profileIdFromParticipant(member.id));
+      if (!profile) {
+        setStatus(`O perfil de API de "${nameOf(member.id)}" não existe mais.`, 'error');
+        return;
+      }
+      backends[member.id] = { ...profile, apiKey: await getProfileSecret(profile.id) };
+    }
+  }
+  const duplicate = findDuplicateBackend(Object.entries(backends).map(([id, backend]) => ({ ...backend, id })));
+  if (duplicate) {
+    setStatus(`${nameOf(duplicate[0].id)} e ${nameOf(duplicate[1].id)} usam o mesmo backend e modelo: seriam o mesmo votante duas vezes.`, 'error');
+    return;
+  }
+  const fingerprints = Object.fromEntries(Object.entries(backends).map(([id, backend]) => [id, backendFingerprint(backend)]));
+  if (resume) {
+    const changed = Object.keys(fingerprints).find((id) => resume.backends[id] !== fingerprints[id]);
+    if (changed) {
+      setStatus(`${nameOf(changed)} mudou (URL ou modelo) desde que o debate começou: retomar trocaria quem vota. Descarte e comece de novo.`, 'error');
+      return;
+    }
   }
 
   let prepared;
@@ -950,18 +997,13 @@ async function startDebate(resume = null) {
   for (const member of team) {
     const profileId = profileIdFromParticipant(member.id);
     if (!profileId) continue;
-    const profile = (state.debate.profiles.length ? state.debate.profiles : await getApiProfiles()).find((item) => item.id === profileId);
-    if (!profile) {
-      debateLog(`Perfil de API "${profileId}" não existe mais; o debate não pode seguir com ele.`, 'error');
-      setDebateRunning(false);
-      return;
-    }
-    const call = createApiTransport(async (prompt) =>
+    const frozen = backends[member.id];
+    const call = createApiTransport((prompt) =>
       callModel({
-        protocol: profile.protocol,
-        baseUrl: profile.baseUrl,
-        model: profile.model,
-        apiKey: await getProfileSecret(profile.id),
+        protocol: frozen.protocol,
+        baseUrl: frozen.baseUrl,
+        model: frozen.model,
+        apiKey: frozen.apiKey,
         prompt,
         timeoutMs: 180000,
         signal: controller.signal
@@ -994,7 +1036,7 @@ async function startDebate(resume = null) {
         if (event.debate) {
           latest = event.debate;
           // Só estado em andamento é ponto de retomada (o evento final "aborted" não sobrescreve).
-          if (latest.status === 'RUNNING') saveDebateCheckpoint(latest, names, ollamaModel);
+          if (latest.status === 'RUNNING') saveDebateCheckpoint(latest, names, ollamaModel, fingerprints);
         }
         if (event.type === 'transport-error') debateLog(`Falha em ${names[event.agentId] || event.agentId}: ${event.message}`, 'error');
         if (event.type === 'invalid') debateLog(`${names[event.agentId] || event.agentId} respondeu fora do formato: ${event.message}`, 'error');
@@ -1011,7 +1053,7 @@ async function startDebate(resume = null) {
 
   setDebateRunning(false);
   // Terminou de verdade: não há o que retomar. Interrompido fica salvo para retomar.
-  if (result && result.status !== 'ABORTED') await chrome.storage.local.remove(DEBATE_CHECKPOINT_KEY).catch(() => {});
+  if (result && result.status !== 'ABORTED') await clearDebateCheckpoint();
   refreshResumeBox();
   state.debate.result = result;
   const markdown = debateToMarkdown(result, names);
@@ -1309,7 +1351,7 @@ async function init() {
   });
   $('debateDiscard').addEventListener('click', async (event) => {
     event.preventDefault();
-    await chrome.storage.local.remove(DEBATE_CHECKPOINT_KEY).catch(() => {});
+    await clearDebateCheckpoint();
     refreshResumeBox();
   });
   $('debateToggle').addEventListener('click', () => {

@@ -7,7 +7,17 @@
  * de 8B sem streaming passa disso com folga. A página da extensão não tem esse
  * limite e, com a permissão de host, não esbarra em CORS.
  */
-import { buildRequest, extractFullText, describeError } from './analyze.js';
+import { buildRequest, extractFullText, describeError, redactSecrets } from './analyze.js';
+
+/** Com chave: https em qualquer host, http só local. */
+export function isKeySafeUrl(baseUrl) {
+  try {
+    const url = new URL(String(baseUrl || '').trim());
+    return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+  } catch {
+    return false;
+  }
+}
 
 export const MODEL_CALL_LIMITS = Object.freeze({ minMs: 5_000, maxMs: 600_000 });
 
@@ -20,6 +30,7 @@ export async function callModel(options) {
   const { protocol, baseUrl, model, apiKey = '', prompt, signal, fetchImpl = globalThis.fetch } = options ?? {};
   const timeoutMs = Math.min(Math.max(Number(options?.timeoutMs) || 120_000, MODEL_CALL_LIMITS.minMs), MODEL_CALL_LIMITS.maxMs);
   if (!String(prompt || '').trim()) throw new Error('prompt vazio');
+  if (apiKey && !isKeySafeUrl(baseUrl)) throw new Error('URL sem https: a chave não é enviada em texto puro para host remoto');
 
   const built = buildRequest({ protocol, baseUrl, model, apiKey, messages: [{ role: 'user', content: prompt }], stream: false });
   const controller = new AbortController();
@@ -33,11 +44,11 @@ export async function callModel(options) {
     const response = await fetchImpl(built.url, { ...built.init, signal: controller.signal });
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      throw new Error(describeError(response.status, detail));
+      throw new Error(describeError(response.status, detail, [apiKey]));
     }
     const text = extractFullText(protocol, await response.json());
     if (!String(text || '').trim()) throw new Error(`resposta vazia de ${model}`);
-    return text;
+    return redactSecrets(text, [apiKey]);
   } catch (error) {
     if (controller.signal.aborted) {
       if (signal?.aborted) throw new Error('interrompido por você');

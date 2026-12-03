@@ -6,7 +6,7 @@
  * que as IAs web embrulham em blocos de código, o timeout, o reaproveitamento das
  * respostas já capturadas e a exportação em Markdown.
  */
-import { createDebate, record, DEBATE_LIMITS, DEBATE_MODES, MODE_RULES } from '../plus/core/debate.js';
+import { createDebate, record, DEBATE_LIMITS, DEBATE_MODES, DEBATE_STAGES, MODE_RULES } from '../plus/core/debate.js';
 import { ROLES } from '../plus/core/consensus.js';
 
 export const MODE_LABELS = Object.freeze({
@@ -239,8 +239,32 @@ export const DEBATE_CHECKPOINT_VERSION = 1;
  * com o necessário para refazer os transportes (nomes e modelo do Ollama).
  * Nunca guarda chave de API.
  */
-export function debateCheckpoint(debate, { names = {}, ollamaModel = '' } = {}) {
-  return { version: DEBATE_CHECKPOINT_VERSION, savedAt: Date.now(), debate, names, ollamaModel: String(ollamaModel || '') };
+export function debateCheckpoint(debate, { names = {}, ollamaModel = '', backends = {} } = {}) {
+  return { version: DEBATE_CHECKPOINT_VERSION, savedAt: Date.now(), debate, names, ollamaModel: String(ollamaModel || ''), backends };
+}
+
+const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+
+/** Mesmo contrato de createDebate/record: estado fora dele não é retomado. */
+function validDebateShape(debate) {
+  if (!DEBATE_MODES.includes(debate.mode) || !DEBATE_STAGES.includes(debate.stage)) return false;
+  if (!isInt(debate.maxRounds, DEBATE_LIMITS.roundsMin, DEBATE_LIMITS.roundsMax) || !isInt(debate.round, 1, debate.maxRounds)) return false;
+  if (!Array.isArray(debate.history) || !Array.isArray(debate.objections)) return false;
+  const ids = debate.team.map((member) => member.id);
+  if (new Set(ids).size !== ids.length) return false;
+  if (!ids.every((id) => typeof debate.labels[id] === 'string' && /^P\d+$/.test(debate.labels[id]))) return false;
+  if (!ids.includes(debate.synthesizerId)) return false;
+  if (debate.records.length > DEBATE_LIMITS.records) return false;
+  return debate.records.every(
+    (item) =>
+      item &&
+      typeof item === 'object' &&
+      ids.includes(item.agent) &&
+      DEBATE_STAGES.includes(item.stage) &&
+      isInt(item.round, 1, debate.maxRounds) &&
+      typeof item.text === 'string' &&
+      item.text.length <= DEBATE_LIMITS.answer
+  );
 }
 
 /** Lê o ponto salvo; devolve null se não der para retomar com segurança. */
@@ -251,9 +275,15 @@ export function readDebateCheckpoint(raw) {
   if (!Array.isArray(debate.team) || debate.team.length < 2 || !Array.isArray(debate.records)) return null;
   if (!debate.team.every((member) => member && typeof member.id === 'string' && member.id && typeof member.role === 'string')) return null;
   if (!debate.labels || typeof debate.labels !== 'object') return null;
+  if (!validDebateShape(debate)) return null;
   if (debate.team.some((member) => member.id === EXTRA_PARTICIPANTS.OLLAMA) && !raw.ollamaModel) return null;
-  const names = raw.names && typeof raw.names === 'object' ? raw.names : {};
-  return { debate, names, ollamaModel: String(raw.ollamaModel || ''), savedAt: Number(raw.savedAt) || 0 };
+  const names = Object.fromEntries(
+    Object.entries(raw.names && typeof raw.names === 'object' ? raw.names : {}).filter(([, value]) => typeof value === 'string').map(([key, value]) => [key, value.slice(0, 80)])
+  );
+  const backends = Object.fromEntries(
+    Object.entries(raw.backends && typeof raw.backends === 'object' ? raw.backends : {}).filter(([, value]) => typeof value === 'string')
+  );
+  return { debate, names, ollamaModel: String(raw.ollamaModel || ''), backends, savedAt: Number(raw.savedAt) || 0 };
 }
 
 /** Resumo de uma linha para o botão de retomar. */

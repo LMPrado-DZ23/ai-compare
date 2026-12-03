@@ -42,6 +42,9 @@ test('entradas inválidas, duplicadas e excesso são descartados', () => {
 test('id de participante ida e volta; rótulo nunca mostra chave', () => {
   assert.equal(profileIdFromParticipant(participantId('p3')), 'p3');
   assert.equal(profileIdFromParticipant('chatgpt'), '');
-  assert.equal(newProfileId([{ id: 'p1' }, { id: 'p2' }]), 'p3');
+  // Id aleatório: nunca reaproveita o de um perfil apagado.
+  const id = newProfileId([{ id: 'p1' }], () => '0f8e-ABC');
+  assert.equal(id, 'p-0f8eabc');
+  assert.notEqual(newProfileId([]), newProfileId([]));
   assert.equal(profileLabel({ name: 'Groq', model: 'llama' }, false), 'Groq · llama (sem chave)');
 });
