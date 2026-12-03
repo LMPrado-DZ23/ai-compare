@@ -56,3 +56,13 @@ test('resposta vazia é falha, nunca texto em branco', async () => {
     /resposta vazia/
   );
 });
+
+import { redactSecrets, describeError } from '../src/core/analyze.js';
+
+test('chave ecoada pelo provedor nunca chega ao log', () => {
+  const echoed = 'invalid key sk-proj-ABCDEFGHIJ123 Authorization: Bearer abcdefghijklmnopqrstuv AIzaSyA1234567890123456789012';
+  const clean = redactSecrets(echoed);
+  assert.doesNotMatch(clean, /ABCDEFGHIJ123|abcdefghijklmnopqrstuv|A1234567890123456789012/);
+  assert.match(clean, /Bearer \[oculto\]/);
+  assert.doesNotMatch(describeError(401, echoed), /abcdefghijklmnopqrstuv/);
+});

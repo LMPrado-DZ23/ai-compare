@@ -452,3 +452,48 @@ html, body {
 .battle-reveal { margin: 10px 0 0; font-size: 13px; }
 .battle-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .battle-table th, .battle-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #eee); }
+
+/* ---------------------------------------------- paridade com o original */
+/* Mesma composição do AI Compare original (CSS próprio, valores medidos nas
+   capturas lado a lado): fundo com leve gradiente, barra lateral mais clara,
+   cards de modelo cinza sem borda forte e barra de pergunta alta com anel. */
+.page-home { background: linear-gradient(135deg, #f7f7f7 0%, #efefef 100%); }
+.page-home .sidebar { background: #fafafb; border-right: 1px solid #efefef; }
+.page-home .main { padding-top: 22px; }
+.page-home .page-title { margin: 8px 0 26px; font-size: 28px; }
+.page-home .card {
+  width: min(720px, 100%);
+  padding: 20px 20px 22px;
+  border-color: #ececec;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.04);
+  /* 40 modelos não cabem numa tela: a lista rola dentro do card e a barra de pergunta nunca cobre conteúdo. */
+  max-height: calc(100vh - 210px);
+  overflow: auto;
+}
+.page-home .grid { gap: 10px 10px; }
+.page-home .tile {
+  min-height: 37px;
+  background: #f4f4f4;
+  border-color: #ececec;
+  border-radius: 9px;
+  font-size: 13.5px;
+}
+.page-home .tile:hover { background: #ededed; border-color: #e2e2e2; }
+.page-home .tile[aria-pressed="true"] { background: #f4f4f4; border-color: #dcdcdc; }
+.page-home .agents .tile { min-height: 36px; }
+.page-home .composer-wrap { bottom: 28px; }
+.page-home .composer {
+  width: min(940px, 100%);
+  height: 66px;
+  border: 2px solid #e6e6e6;
+  border-radius: 20px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
+  padding: 0 10px 0 18px;
+}
+.page-home .composer .send { width: 52px; height: 40px; border-radius: 12px; font-size: 13px; font-weight: 700; }
+.page-home .sidebar-foot {
+  background: #fff;
+  border: 1px solid #ececec;
+  border-radius: 10px;
+  padding: 8px 10px;
+}

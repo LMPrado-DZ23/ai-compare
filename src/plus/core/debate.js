@@ -116,6 +116,9 @@ export function createDebate(goal, participants, options = {}) {
     fail(`Equipe deve ter entre ${DEBATE_LIMITS.teamMin} e ${DEBATE_LIMITS.teamMax} participantes.`);
   }
   if (!DEBATE_MODES.includes(mode)) fail('Modo inválido.');
+  if (mode === 'super' && participants.length < 3) {
+    fail('Super Consenso exige ao menos 3 participantes (2 revisores além de quem escreve a síntese).');
+  }
   if (!Number.isInteger(maxRounds) || maxRounds < DEBATE_LIMITS.roundsMin || maxRounds > DEBATE_LIMITS.roundsMax) {
     fail('Rodadas fora do intervalo.');
   }
@@ -211,7 +214,7 @@ const SEVERITY_SYNONYMS = Object.freeze({
 export function normalizeSeverity(value) {
   if (value === undefined || value === null || value === '') return 'major';
   if (typeof value !== 'string') return 'blocking';
-  const key = value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const key = value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   return SEVERITY_SYNONYMS[key] ?? 'blocking';
 }
 
@@ -272,7 +275,7 @@ const VERDICT_SYNONYMS = Object.freeze({
 
 function normalizeVerdict(value) {
   if (typeof value !== 'string') return null;
-  const key = value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const key = value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   return VERDICT_SYNONYMS[key] ?? null;
 }
 
@@ -449,7 +452,8 @@ function tally(debate) {
     ),
   }));
   const approvals = votes.filter((vote) => vote.approve && vote.blocking.length === 0).length;
-  const agreement = Math.round((approvals / votes.length) * 100);
+  // Sem votantes não existe concordância: nunca vira consenso (estado corrompido).
+  const agreement = votes.length ? Math.round((approvals / votes.length) * 100) : 0;
   const open = debate.objections.filter((item) => item.status === 'open');
   const openBlocking = open.filter((item) => item.severity === 'blocking');
   const openMajor = open.filter((item) => item.severity === 'major');
@@ -462,6 +466,7 @@ function tally(debate) {
   const consensus =
     agreement >= target &&
     openBlocking.length === 0 &&
+    votes.length > 0 &&
     vetoes.length === 0 &&
     !superWithoutReviewers &&
     (debate.mode !== 'super' || openMajor.length === 0);
@@ -527,6 +532,7 @@ export function advance(debate, options = {}) {
     // descartada e contada, em vez de derrubar o debate inteiro por um deslize
     // de formato de um participante.
     let discarded = 0;
+    let invalidTargets = 0;
     const critiques = roundRecords
       .filter((item) => item.stage === 'critique')
       .map((item) => {
@@ -538,8 +544,10 @@ export function advance(debate, options = {}) {
           discarded += 1;
         }
         const labels = new Set(Object.values(debate.labels));
+        const own = parsed.objections.filter((objection) => objection.target === label).length;
         const kept = parsed.objections.filter((objection) => objection.target !== label && labels.has(objection.target));
-        discarded += parsed.objections.length - kept.length;
+        discarded += own;
+        invalidTargets += parsed.objections.length - kept.length - own;
         return { agent: item.agent, label, scores, objections: kept };
       });
     const objections = [];
@@ -552,7 +560,8 @@ export function advance(debate, options = {}) {
       ...next,
       critiques,
       objections: [...debate.objections, ...objections],
-      selfReviewDiscarded: (debate.selfReviewDiscarded ?? 0) + discarded
+      selfReviewDiscarded: (debate.selfReviewDiscarded ?? 0) + discarded,
+      invalidTargetDiscarded: (debate.invalidTargetDiscarded ?? 0) + invalidTargets
     };
     next.scores = scoreProposals({ ...next, critiques });
     return { ...next, stage: 'rebuttal', updatedAt: now };
@@ -650,7 +659,7 @@ export function advance(debate, options = {}) {
   const objections = debate.objections.map((item) =>
     relabel.has(item.target)
       ? { ...item, target: relabel.get(item.target) }
-      : { ...item, status: item.status === 'open' ? 'withdrawn' : item.status }
+      : { ...item, target: `eliminado:${item.target}`, status: item.status === 'open' ? 'withdrawn' : item.status }
   );
 
   return {
@@ -662,7 +671,7 @@ export function advance(debate, options = {}) {
     round: debate.round + 1,
     stage: 'proposal',
     lastBlockingSignature: signature,
-    openObjections: result.open,
+    openObjections: objections.filter((item) => item.status === 'open'),
     updatedAt: now,
   };
 }

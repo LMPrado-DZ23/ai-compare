@@ -448,3 +448,28 @@ body.app-compare #debateDrawer, body.app-compare #libraryDrawer { width: min(620
 .selftest-table td:last-child { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selftest-table tr[data-verdict="APROVADO"] td:nth-child(2) { color: var(--ok); font-weight: 650; }
 .selftest-table tr:not([data-verdict="APROVADO"]) td:nth-child(2) { color: var(--err); font-weight: 650; }
+
+/* ---------------------------------- comparação: paridade com o original */
+/* Painéis como cartões com calha cinza entre eles, selo "Página carregada",
+   e o campo de pergunta numa pílula cinza dentro da barra branca. */
+body.app-compare { background: #f2f2f2; }
+body.app-compare #panels { gap: 16px; padding: 0 0 0 0; }
+body.app-compare .panel {
+  background: #fff;
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .06);
+}
+body.app-compare .panel-head { height: 28px; border-bottom: 1px solid #f0f0ef; border-radius: 14px 14px 0 0; }
+body.app-compare .float-status:empty, body.app-compare .float-status[data-idle="1"] { display: none; }
+body.app-compare #composer.float-bar {
+  width: min(930px, calc(100% - 220px));
+  border-radius: 24px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .08);
+}
+body.app-compare #composer input {
+  background: #f4f4f4;
+  border: 1px solid #e6e6e6;
+  border-radius: 14px;
+  padding: 11px 14px;
+}

@@ -18,7 +18,8 @@ const SETTINGS_KEY = 'settings';
 const API_KEY_KEY = 'apiSecret';
 
 export const SETTINGS_DEFAULTS = Object.freeze({
-  enabledProviders: PROVIDERS.slice(0, 4).map((provider) => provider.id),
+  // Padrão do original: ChatGPT, Claude e Gemini, uma linha de três painéis.
+  enabledProviders: ['chatgpt', 'claude', 'gemini'].filter((id) => PROVIDERS.some((provider) => provider.id === id)),
   maxPanels: 6,
   templateId: 'resumo',
   recordHistory: true,

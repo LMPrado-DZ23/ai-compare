@@ -86,6 +86,8 @@ function tabFallback(provider) {
 function setStatus(text, tone = '') {
   const node = $('status');
   node.textContent = text;
+  // "Pronto." sozinho no meio da tela é ruído: o original não mostra nada em repouso.
+  node.dataset.idle = text === 'Pronto.' ? '1' : '0';
   if (tone) node.dataset.tone = tone;
   else delete node.dataset.tone;
 }
@@ -166,7 +168,7 @@ function buildPanels() {
     name.textContent = provider.name;
     const stateLabel = document.createElement('span');
     stateLabel.className = 'panel-state';
-    stateLabel.textContent = 'ociosa';
+    stateLabel.textContent = 'carregando';
     head.append(dot, name, stateLabel);
 
     const body = document.createElement('div');
@@ -259,7 +261,7 @@ function renderPanel(providerId, patch) {
   Object.assign(panel, patch);
   const status = panel.status || 'idle';
   panel.dot.dataset.state = status;
-  const labels = { idle: 'aguardando', pending: 'na fila', running: 'enviando', capturing: 'capturando', done: 'carregada', error: 'falhou' };
+  const labels = { idle: 'carregando', pending: 'na fila', running: 'enviando', capturing: 'capturando', done: 'Página carregada', error: 'falhou' };
   panel.stateLabel.textContent = labels[status] || status;
   if (panel.text) {
     panel.info.textContent = `${panel.text.length.toLocaleString('pt-BR')} caracteres`;
@@ -916,7 +918,8 @@ async function startDebate() {
   const markdown = debateToMarkdown(result, names);
   $('debateOutput').textContent = markdown;
   $('debateCopy').disabled = false;
-  const good = result.status === 'CONSENSUS' || result.status === 'COMPLETED';
+  // Concluído sem votação só é "bom" se não ficou bloqueante aberta.
+  const good = result.status === 'CONSENSUS' || (result.status === 'COMPLETED' && !result.openBlocking);
   debateLog(
     `Resultado: ${STATUS_LABELS[result.status] || result.status}${Number.isFinite(result.agreement) ? ` · ${result.agreement}% de concordância` : ''}`,
     good ? 'ok' : result.status === 'ABORTED' ? 'error' : ''

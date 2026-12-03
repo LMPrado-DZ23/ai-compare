@@ -67,12 +67,13 @@ test('quem escreveu a síntese não é chamado a votar', () => {
   assert.throws(() => record(state, 'a', JSON.stringify({ approve: true, blocking: [], reason: 'meu' })), /não pertence/);
 });
 
-test('Super Consensus com 2 participantes não aprova a própria síntese', () => {
-  let state = toVote(createDebate('X', TEAM3.slice(0, 2), { mode: 'super', maxRounds: 1, idFactory: () => 'v3' }));
+test('Super Consensus com 2 participantes é recusado na criação (não teria revisores independentes)', () => {
+  assert.throws(() => createDebate('X', TEAM3.slice(0, 2), { mode: 'super', maxRounds: 1, idFactory: () => 'v3' }), /ao menos 3 participantes/);
+  let state = toVote(createDebate('X', TEAM3, { mode: 'super', maxRounds: 1, idFactory: () => 'v3b' }));
+  assert.deepEqual(requiredAgents(state).sort(), ['b', 'c']);
   for (const id of requiredAgents(state)) state = record(state, id, JSON.stringify({ approve: true, blocking: [], reason: 'ok' }));
   state = advance(state);
-  assert.notEqual(state.status, DEBATE_STATUS.CONSENSUS);
-  assert.equal(state.superWithoutReviewers, true);
+  assert.equal(state.status, DEBATE_STATUS.CONSENSUS, 'com 2 revisores independentes o Super pode concluir');
 });
 
 test('modo sem votação termina COMPLETED e informa bloqueante aberta', () => {
@@ -94,7 +95,8 @@ test('objeção para participante inexistente é descartada, não trava o debate
   state = record(state, 'c', JSON.stringify({ scores: { P1: { precisao: 70 } } }));
   state = advance(state);
   assert.equal(state.objections.length, 0);
-  assert.equal(state.selfReviewDiscarded, 1);
+  assert.equal(state.invalidTargetDiscarded, 1);
+  assert.equal(state.selfReviewDiscarded, 0, 'alvo inexistente não é autoavaliação');
 });
 
 test('competição renumera rótulos sem trocar o dono das objeções', () => {
@@ -130,4 +132,45 @@ test('com 2 participantes só o outro vota; o autor da síntese nunca aprova o p
   state = advance(state);
   assert.equal(state.status, DEBATE_STATUS.CONSENSUS);
   assert.deepEqual(state.votes.map((vote) => vote.agent), ['b']);
+});
+
+test('estado corrompido sem votantes nunca vira consenso', () => {
+  let state = toVote(createDebate('X', TEAM3.slice(0, 2), { maxRounds: 1, idFactory: () => 'v8' }));
+  state = record(state, 'b', JSON.stringify({ approve: true, blocking: [], reason: 'ok' }));
+  // Corrompe: o único votante some do time antes da apuração.
+  const corrupted = { ...state, team: state.team.filter((member) => member.id === state.synthesizerId) };
+  const result = advance(corrupted);
+  assert.notEqual(result.status, DEBATE_STATUS.CONSENSUS);
+  assert.equal(result.agreement, 0);
+});
+
+test('objeção contra quem foi eliminado não passa a apontar para outro participante', () => {
+  const team = [...TEAM3, { id: 'd', role: 'Tech Lead' }];
+  let state = createDebate('X', team, { mode: 'competition', maxRounds: 3, idFactory: () => 'v9' });
+  for (const member of state.team) state = record(state, member.id, 'Proposta ' + member.id + '.');
+  state = advance(state);
+  const critique = (scores, objections = []) => JSON.stringify({ scores, objections });
+  // b (P2) sai com a pior nota; existe objeção aberta CONTRA b.
+  state = record(state, 'a', critique({ P2: { precisao: 10 }, P3: { precisao: 90 }, P4: { precisao: 80 } }, [{ id: 'x', target: 'P2', claim: 'Errado.', severity: 'major' }]));
+  state = record(state, 'b', critique({ P1: { precisao: 90 }, P3: { precisao: 90 }, P4: { precisao: 80 } }));
+  state = record(state, 'c', critique({ P1: { precisao: 90 }, P2: { precisao: 10 }, P4: { precisao: 80 } }));
+  state = record(state, 'd', critique({ P1: { precisao: 90 }, P2: { precisao: 10 }, P3: { precisao: 90 } }));
+  state = advance(state);
+  state = record(state, 'b', JSON.stringify({ responses: [{ objection: 'x', verdict: 'defend', argument: 'mantenho' }] }));
+  state = advance(state);
+  state = record(state, state.synthesizerId, 'Síntese.');
+  state = advance(state);
+  // Um veto força a rodada 2, onde a competição elimina o pior (b).
+  const [first, ...rest] = requiredAgents(state);
+  state = record(state, first, JSON.stringify({ approve: false, blocking: ['falta prova'], reason: 'veto' }));
+  for (const id of rest) state = record(state, id, JSON.stringify({ approve: true, blocking: [], reason: 'ok' }));
+  state = advance(state);
+
+  assert.equal(state.round, 2);
+  assert.ok(!state.team.some((member) => member.id === 'b'));
+  const against = state.objections.find((item) => item.id.endsWith('-x'));
+  assert.equal(against.target, 'eliminado:P2');
+  assert.equal(against.status, 'withdrawn');
+  assert.ok(!Object.values(state.labels).includes(against.target));
+  assert.ok(state.openObjections.every((item) => Object.values(state.labels).includes(item.target)));
 });

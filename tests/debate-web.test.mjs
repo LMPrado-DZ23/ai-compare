@@ -12,7 +12,7 @@ import {
   MODE_LABELS
 } from '../src/core/debate-web.js';
 import { runDebate } from '../src/plus/core/orchestrator.js';
-import { DEBATE_MODES } from '../src/plus/core/debate.js';
+import { DEBATE_MODES, parseVote } from '../src/plus/core/debate.js';
 
 test('extrai JSON de captura no formato do ChatGPT (rótulo + Copiar código)', () => {
   const captured = 'Claro! Aqui está:\njson\nCopiar código\n{"approve": true, "blocking": [], "reason": "ok {com chave}"}\nEspero ter ajudado.';
@@ -191,8 +191,10 @@ test('relatório de debate interrompido mostra o motivo e a trilha parcial', () 
 test('eco do modelo do prompt não vira voto (consenso falso)', () => {
   const echo = 'Formato pedido: {"approve":true,"blocking":[],"reason":"..."}\nMeu voto: {"approve":false,"blocking":["sem backup"],"reason":"falta plano de backup"}';
   assert.deepEqual(JSON.parse(extractJsonBlock(echo)), { approve: false, blocking: ['sem backup'], reason: 'falta plano de backup' });
+  // Caminho API/Ollama: só o JSON do modelo, sem texto em volta. Nunca pode chegar ao motor como voto.
   const onlyEcho = '{"approve":true,"blocking":[],"reason":"..."}';
-  assert.equal(extractJsonBlock(onlyEcho), onlyEcho, 'só o eco: devolve o texto para o motor recusar');
+  assert.notEqual(extractJsonBlock(onlyEcho), onlyEcho);
+  assert.throws(() => parseVote(normalizeAnswer('vote', onlyEcho)), /JSON/);
 });
 
 test('dois objetos diferentes: não escolhe, devolve o texto para correção', () => {

@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
-const reference = resolve(root, '..', 'ai-compare-rea', 'app');
+const reference = process.env.AI_COMPARE_REFERENCE || resolve(root, '..', '..', 'ai-compare-rea', 'app');
 const out = join(root, 'docs', 'evidence');
 const profile = join(root, '.tmp', 'reference-profile');
 const extId = 'dkhpgbbhlnmjbkihoeniojpkggkabbbl';

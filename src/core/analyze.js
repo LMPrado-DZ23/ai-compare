@@ -254,9 +254,9 @@ export async function readSse(body, protocol, onDelta) {
 /** Provedor às vezes ecoa a chave no corpo do erro: nunca deixa ela chegar a log ou histórico. */
 export function redactSecrets(text) {
   return String(text || '')
-    .replace(/(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, '$1-[oculto]')
-    .replace(/AIza[0-9A-Za-z_-]{20,}/g, 'AIza[oculto]')
-    .replace(/(bearers+)[A-Za-z0-9._-]{12,}/gi, '$1[oculto]');
+    .replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, '$1-[oculto]')
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}/g, 'AIza[oculto]')
+    .replace(/(bearer\s+)[A-Za-z0-9._-]{12,}/gi, '$1[oculto]');
 }
 
 export function describeError(status, detail = '') {

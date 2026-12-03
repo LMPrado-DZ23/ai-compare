@@ -95,12 +95,27 @@ function jsonCandidates(raw) {
 }
 
 /**
- * O exemplo de formato do prompt (valores "...", "0-100", "concede|defend") é
- * JSON válido. Se a IA o repetir, ele não pode virar voto nem crítica.
+ * O exemplo de formato do prompt é JSON válido. Se a IA o repetir, ele não pode
+ * virar voto nem crítica. Eco = os campos-chave do modelo ainda com o valor de
+ * exemplo; um "..." isolado em campo secundário (ex.: evidence) não é eco.
  */
 export function isTemplateEcho(json) {
-  return /"\.\.\."|"concede\|defend|"blocking\|major|"fato\|l|<id exato/.test(json);
+  if (/"concede\|defend|"blocking\|major|"fato\|l|<id exato/.test(json)) return true;
+  let value;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return false;
+  }
+  if (!value || typeof value !== 'object') return false;
+  if ('approve' in value && String(value.reason ?? '').trim() === '...') return true;
+  if (Array.isArray(value.objections) && value.objections.some((item) => String(item?.claim ?? '').trim() === '...')) return true;
+  if (Array.isArray(value.responses) && value.responses.some((item) => String(item?.argument ?? '').trim() === '...')) return true;
+  return false;
 }
+
+/** Texto que o motor sempre recusa: leva ao pedido de correção, nunca a voto. */
+export const TEMPLATE_ECHO_MARKER = 'RESPOSTA_INVALIDA: a IA repetiu o modelo de formato do prompt em vez de responder.';
 
 /**
  * As IAs web devolvem o JSON dentro de bloco de código, com rótulo ("json",
@@ -111,15 +126,20 @@ export function isTemplateEcho(json) {
 export function extractJsonBlock(text) {
   const raw = String(text || '');
   const valid = [];
+  let echoes = 0;
   for (const candidate of jsonCandidates(raw)) {
     try {
       const normalized = JSON.stringify(JSON.parse(candidate));
-      if (!isTemplateEcho(normalized) && !valid.includes(normalized)) valid.push(normalized);
+      if (isTemplateEcho(normalized)) echoes += 1;
+      else if (!valid.includes(normalized)) valid.push(normalized);
     } catch {
       /* não é JSON */
     }
   }
-  return valid.length === 1 ? valid[0] : raw;
+  if (valid.length === 1) return valid[0];
+  // Só eco (inclusive JSON puro vindo da API/Ollama): nunca devolver o eco ao motor.
+  if (!valid.length && echoes) return TEMPLATE_ECHO_MARKER;
+  return raw;
 }
 
 /** Ajusta o texto capturado ao que o motor aceita. */
@@ -292,6 +312,9 @@ export function debateToMarkdown(debate, names = {}) {
   }
   if (debate.status === 'COMPLETED' && debate.openBlocking) {
     out.push(`> Modo sem votação: ${debate.openBlocking} objeção(ões) bloqueante(s) seguem abertas.`, '');
+  }
+  if (debate.invalidTargetDiscarded) {
+    out.push(`> ${debate.invalidTargetDiscarded} objeção(ões) contra participante inexistente foram descartadas.`, '');
   }
   if (debate.selfReviewDiscarded) {
     out.push(`> ${debate.selfReviewDiscarded} nota(s)/objeção(ões) sobre a própria proposta foram descartadas (revisão cega).`, '');
