@@ -975,9 +975,9 @@ async function startDebate(resume = null) {
   stopped.catch(() => {});
   const routes = {};
   if (team.some((member) => member.id === EXTRA_PARTICIPANTS.API)) {
-    const api = state.settings.api;
+    const frozen = backends[EXTRA_PARTICIPANTS.API];
     const call = createApiTransport((prompt) =>
-      callModel({ protocol: api.protocol, baseUrl: api.baseUrl, model: api.model, apiKey, prompt, timeoutMs: 180000, signal: controller.signal })
+      callModel({ protocol: frozen.protocol, baseUrl: frozen.baseUrl, model: frozen.model, apiKey: frozen.apiKey, prompt, timeoutMs: 180000, signal: controller.signal })
     );
     routes[EXTRA_PARTICIPANTS.API] = (request) => {
       logSend(request);

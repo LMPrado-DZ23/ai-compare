@@ -21,7 +21,7 @@ import {
   getProfileSecret,
   setProfileSecret
 } from '../core/store.js';
-import { newProfileId, profileLabel, isSafeBaseUrl, MAX_API_PROFILES } from '../core/api-profiles.js';
+import { newProfileId, profileLabel, isSafeBaseUrl, hasUrlCredential, MAX_API_PROFILES } from '../core/api-profiles.js';
 import {
   login,
   logout,
@@ -142,8 +142,14 @@ async function save() {
     setStatus('URL da API inválida.', 'error');
     return;
   }
-  if (baseUrl && !isSafeBaseUrl(baseUrl)) {
-    setStatus('Use https (ou http só em localhost) e sem credencial na URL: a chave não pode ir em texto puro.', 'error');
+  if (baseUrl && hasUrlCredential(baseUrl)) {
+    setStatus('Tire a credencial da URL (user:senha@, ?key=, #): use o campo Chave.', 'error');
+    return;
+  }
+  // http em rede local sem chave (Ollama/LM Studio em outra máquina) é permitido; com chave, só https ou localhost.
+  const keyInUse = Boolean($('apiKey').value.trim() || (await getApiKey()));
+  if (baseUrl && keyInUse && !isSafeBaseUrl(baseUrl)) {
+    setStatus('Com chave, use https (ou http só em localhost): a chave não pode ir em texto puro.', 'error');
     return;
   }
   settings = await saveSettings({

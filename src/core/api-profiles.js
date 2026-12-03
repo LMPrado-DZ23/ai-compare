@@ -5,7 +5,7 @@
  * O perfil (nome, URL, modelo) é configuração; a chave fica em outra área do
  * storage, nunca volta para a tela e nunca entra no export.
  */
-import { detectProtocol, isHttpUrl } from './analyze.js';
+import { detectProtocol, isHttpUrl, normalizeBaseUrl } from './analyze.js';
 
 export const API_PROFILES_KEY = 'apiProfiles';
 export const API_PROFILE_SECRETS_KEY = 'apiProfileSecrets';
@@ -30,17 +30,31 @@ export function isSafeBaseUrl(value) {
   return url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 }
 
-/** Mesmo backend + mesmo modelo = mesmo votante, mesmo que tenha outro nome. */
-export function backendFingerprint({ protocol, baseUrl, model }) {
-  let origin = '';
+/** URL sem credencial embutida (user:senha@, ?key=, #). Vale com ou sem chave. */
+export function hasUrlCredential(value) {
   try {
-    const url = new URL(String(baseUrl || '').trim());
-    const host = url.hostname === '127.0.0.1' || url.hostname === '[::1]' ? 'localhost' : url.hostname;
-    origin = `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}${url.pathname.replace(/\/+$/, '')}`;
+    const url = new URL(String(value || '').trim());
+    return Boolean(url.username || url.password || url.search || url.hash);
   } catch {
-    origin = String(baseUrl || '');
+    return false;
   }
-  return `${protocol || ''}|${origin.toLowerCase()}|${String(model || '').trim().toLowerCase()}`;
+}
+
+/** Mesmo backend + mesmo modelo = mesmo votante, mesmo que tenha outro nome ou URL equivalente. */
+export function backendFingerprint({ protocol, baseUrl, model }) {
+  const proto = protocol || detectProtocol(baseUrl);
+  const normalized = normalizeBaseUrl(proto, baseUrl) || String(baseUrl || '');
+  let origin = normalized;
+  try {
+    const url = new URL(normalized);
+    const lower = url.hostname.toLowerCase();
+    const host = lower === '127.0.0.1' || lower === '[::1]' ? 'localhost' : lower;
+    // Só o host é case-insensitive; o caminho é preservado (há gateways sensíveis a maiúsculas).
+    origin = `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}${url.pathname}`.replace(/\/+$/, '');
+  } catch {
+    /* mantém o texto normalizado */
+  }
+  return `${proto}|${origin}|${String(model || '').trim().toLowerCase()}`;
 }
 
 /** Devolve a primeira duplicata [a, b] entre participantes de API, ou null. */

@@ -232,7 +232,7 @@ export function createJobWaiters({ setTimer = setTimeout, clearTimer = clearTime
 /* ------------------------------------------------ retomada de debate */
 
 export const DEBATE_CHECKPOINT_KEY = 'debateCheckpoint';
-export const DEBATE_CHECKPOINT_VERSION = 1;
+export const DEBATE_CHECKPOINT_VERSION = 2;
 
 /**
  * Ponto de retomada: o estado do debate depois de cada resposta registrada,
@@ -259,7 +259,10 @@ function validDebateShape(debate) {
     (item) =>
       item &&
       typeof item === 'object' &&
-      ids.includes(item.agent) &&
+      typeof item.agent === 'string' &&
+      item.agent &&
+      // Eliminado na competição mantém os registros antigos; na rodada atual só quem está no time.
+      (ids.includes(item.agent) || (Number.isInteger(item.round) && item.round < debate.round)) &&
       DEBATE_STAGES.includes(item.stage) &&
       isInt(item.round, 1, debate.maxRounds) &&
       typeof item.text === 'string' &&
