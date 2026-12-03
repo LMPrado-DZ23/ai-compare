@@ -1,0 +1,698 @@
+import { PROVIDERS, displayName, getProvider } from '../core/catalog.js';
+import { buildAnalysisInput, pickBestAnswer, isUsefulAnswer } from '../core/extract.js';
+import { TEMPLATES, buildAnalysisPrompt, getTemplate } from '../core/prompts.js';
+import { buildAgentSystem, sanitizeAgentIds } from '../core/agents.js';
+import { buildTaskEmail, getTask } from '../core/scheduler.js';
+import { plural } from '../core/ptbr.js';
+import { getSession, requestJson } from '../core/account.js';
+import {
+  SETTINGS_DEFAULTS,
+  getSettings,
+  saveSettings,
+  getApiKey,
+  saveRun,
+  listRuns,
+  deleteRun,
+  clearRuns,
+  toExportPayload,
+  getFavorites,
+  isFavorite,
+  toggleFavoriteRun
+} from '../core/store.js';
+
+const $ = (id) => document.getElementById(id);
+
+/** @type {{settings: any, selected: Set<string>, jobId: string|null, panels: Map<string, any>, run: any, analyzing: boolean}} */
+const state = {
+  settings: { ...SETTINGS_DEFAULTS },
+  selected: new Set(),
+  agents: [],
+  jobId: null,
+  panels: new Map(),
+  run: null,
+  analyzing: false,
+  taskId: '',
+  autoRan: false,
+  ready: new Set(),
+  tabMode: new Set(),
+  remote: null
+};
+
+
+function tabFallback(provider) {
+  const fallback = document.createElement('div');
+  fallback.className = 'panel-fallback';
+  const text = document.createElement('p');
+  text.textContent = 'Esta plataforma roda em aba. Ao comparar, ela abre sozinha e a resposta volta para este painel.';
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'ghost';
+  open.textContent = 'Abrir agora';
+  open.addEventListener('click', () => chrome.tabs.create({ url: provider.url, active: false }));
+  fallback.append(text, open);
+  return fallback;
+}
+function setStatus(text, tone = '') {
+  const node = $('status');
+  node.textContent = text;
+  if (tone) node.dataset.tone = tone;
+  else delete node.dataset.tone;
+}
+
+function setHint(text) {
+  const node = $('hint');
+  if (node) node.textContent = text;
+}
+
+/* ------------------------------------------------------------------ chips */
+
+function buildChips() {
+  const host = $('chips');
+  host.replaceChildren();
+  for (const provider of PROVIDERS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.dataset.provider = provider.id;
+    button.textContent = displayName(provider);
+    button.setAttribute('aria-pressed', String(state.selected.has(provider.id)));
+    button.title = `${provider.region} · ${provider.type}`;
+    button.addEventListener('click', () => {
+      if (state.selected.has(provider.id)) {
+        state.selected.delete(provider.id);
+      } else {
+        if (state.selected.size >= state.settings.maxPanels) {
+          setStatus(`Máximo de ${state.settings.maxPanels} painéis. Desmarque um para escolher outro.`, 'error');
+          return;
+        }
+        state.selected.add(provider.id);
+      }
+      button.setAttribute('aria-pressed', String(state.selected.has(provider.id)));
+      buildPanels();
+    });
+    host.append(button);
+  }
+}
+
+/* ----------------------------------------------------------------- panels */
+
+function selectedProviders() {
+  return PROVIDERS.filter((provider) => state.selected.has(provider.id));
+}
+
+function frameSrc(provider, prompt) {
+  if (provider.supportUrlQuery && prompt) {
+    const separator = provider.url.includes('?') ? '&' : '?';
+    return `${provider.url}${separator}q=${encodeURIComponent(prompt)}`;
+  }
+  return provider.url;
+}
+
+function buildPanels() {
+  const host = $('panels');
+  host.replaceChildren();
+  state.panels.clear();
+
+  const prompt = $('prompt').value.trim();
+  const chosen = selectedProviders();
+  const cols = Math.max(1, Math.min(state.settings.layoutCols || 3, chosen.length || 1));
+  host.style.setProperty('--cols', String(cols));
+
+  for (const provider of chosen) {
+    const section = document.createElement('article');
+    section.className = 'panel';
+    section.dataset.provider = provider.id;
+
+    const head = document.createElement('div');
+    head.className = 'panel-head';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.dataset.state = 'idle';
+    dot.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'panel-name';
+    name.textContent = provider.name;
+    const stateLabel = document.createElement('span');
+    stateLabel.className = 'panel-state';
+    stateLabel.textContent = 'ociosa';
+    head.append(dot, name, stateLabel);
+
+    const body = document.createElement('div');
+    body.className = 'panel-body';
+    body.style.flex = '1';
+    body.style.display = 'flex';
+
+    if (state.settings.iframeMode && provider.embed !== false) {
+      const frame = document.createElement('iframe');
+      frame.className = 'panel-frame';
+      frame.src = frameSrc(provider, prompt);
+      frame.title = `${provider.name} (embutido)`;
+      frame.loading = 'lazy';
+      frame.referrerPolicy = 'no-referrer';
+      frame.addEventListener('load', () => {
+        frame.dataset.loaded = '1';
+        renderPanel(provider.id, { status: 'done' });
+      });
+      body.append(frame);
+      setTimeout(() => {
+        if (state.ready.has(provider.id)) return;
+        state.tabMode.add(provider.id);
+        body.replaceChildren(tabFallback(provider));
+        const label = body.closest('.panel')?.querySelector('.panel-state');
+        if (label) label.textContent = 'em aba';
+      }, 12000);
+
+      // Site pode recusar enquadramento (ou exigir login em aba de topo).
+      // Depois de 12s sem load, oferece o plano B em vez de um quadro branco.
+      const fallbackTimer = setTimeout(() => {
+        if (frame.dataset.loaded === '1') return;
+        frame.remove();
+        const fallback = document.createElement('div');
+        fallback.className = 'panel-fallback';
+        const text = document.createElement('p');
+        text.textContent = `${provider.name} não carregou embutido. Abra em uma aba: a resposta volta para este painel.`;
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'ghost';
+        open.textContent = 'Abrir em aba';
+        open.addEventListener('click', () => chrome.tabs.create({ url: provider.url, active: false }));
+        fallback.append(text, open);
+        body.append(fallback);
+      }, 12000);
+      frame.addEventListener('load', () => clearTimeout(fallbackTimer), { once: true });
+    } else {
+      state.tabMode.add(provider.id);
+      body.append(tabFallback(provider));
+    }
+
+    const foot = document.createElement('div');
+    foot.className = 'panel-foot';
+    const info = document.createElement('span');
+    info.textContent = '—';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'ghost';
+    copy.textContent = 'Copiar';
+    copy.disabled = true;
+    copy.addEventListener('click', async () => {
+      const panel = state.panels.get(provider.id);
+      if (!panel?.text) return;
+      await navigator.clipboard.writeText(panel.text);
+      setStatus(`Resposta de ${provider.name} copiada.`, 'ok');
+    });
+    const shareLink = document.createElement('a');
+    shareLink.className = 'ghost';
+    shareLink.textContent = 'Link';
+    shareLink.hidden = true;
+    shareLink.target = '_blank';
+    shareLink.rel = 'noopener';
+    const openTab = document.createElement('button');
+    openTab.type = 'button';
+    openTab.className = 'ghost';
+    openTab.textContent = 'Abrir em aba';
+    openTab.addEventListener('click', () => chrome.tabs.create({ url: provider.url, active: false }));
+    foot.append(info, shareLink, copy, openTab);
+
+    section.append(head, body, foot);
+    host.append(section);
+    state.panels.set(provider.id, { dot, stateLabel, info, copy, shareLink, text: '', shareUrl: '', status: 'idle' });
+  }
+
+  updateAnalyzeButton();
+}
+
+function renderPanel(providerId, patch) {
+  const panel = state.panels.get(providerId);
+  if (!panel) return;
+  Object.assign(panel, patch);
+  const status = panel.status || 'idle';
+  panel.dot.dataset.state = status;
+  const labels = { idle: 'aguardando', pending: 'na fila', running: 'enviando', capturing: 'capturando', done: 'carregada', error: 'falhou' };
+  panel.stateLabel.textContent = labels[status] || status;
+  if (panel.text) {
+    panel.info.textContent = `${panel.text.length.toLocaleString('pt-BR')} caracteres`;
+    panel.copy.disabled = false;
+  } else if (panel.error) {
+    panel.info.textContent = panel.error;
+    panel.info.style.color = 'var(--err)';
+  } else {
+    panel.info.textContent = '—';
+    panel.info.style.color = '';
+  }
+  if (panel.shareUrl && panel.shareLink) {
+    panel.shareLink.href = panel.shareUrl;
+    panel.shareLink.hidden = false;
+  }
+}
+
+function updateAnalyzeButton() {
+  const ready = [...state.panels.values()].some((panel) => panel.status === 'done' && isUsefulAnswer(panel.text));
+  $('analyze').disabled = !ready || state.analyzing;
+}
+
+async function updateFavoriteButton() {
+  const button = $('favorite');
+  if (!state.run) {
+    button.disabled = true;
+    button.textContent = 'Favoritar';
+    return;
+  }
+  button.disabled = false;
+  const favorites = await getFavorites().catch(() => []);
+  button.textContent = isFavorite(favorites, state.run.id) ? 'Favoritado' : 'Favoritar';
+  button.setAttribute('aria-pressed', String(isFavorite(favorites, state.run.id)));
+}
+
+async function toggleRunFavorite() {
+  if (!state.run) return;
+  const result = await toggleFavoriteRun(state.run);
+  $('favorite').textContent = result.active ? 'Favoritado' : 'Favoritar';
+  $('favorite').setAttribute('aria-pressed', String(result.active));
+  setStatus(result.active ? 'Execução salva nos favoritos.' : 'Execução removida dos favoritos.', 'ok');
+}
+
+/* ------------------------------------------------------------- comparison */
+
+async function runComparison(mode = 'iframe') {
+  const prompt = $('prompt').value.trim();
+  if (!prompt) {
+    setStatus('Escreva a pergunta antes de comparar.', 'error');
+    $('prompt').focus();
+    return;
+  }
+  const providers = selectedProviders();
+  if (!providers.length) {
+    setStatus('Selecione pelo menos uma plataforma.', 'error');
+    return;
+  }
+
+  $('run').disabled = true;
+  $('runTabs').disabled = true;
+  setStatus(`Enviando para ${plural(providers.length, 'plataforma', 'plataformas')}…`);
+
+  for (const provider of providers) renderPanel(provider.id, { status: 'pending', text: '', error: '' });
+
+  const response = await chrome.runtime.sendMessage({
+    type: 'RUN_ALL',
+    prompt,
+    providerIds: providers.map((provider) => provider.id),
+    tabProviderIds: [...state.tabMode],
+    mode
+  }).catch((error) => ({ ok: false, error: String(error?.message || error) }));
+
+  if (!response?.ok) {
+    setStatus(`Falha ao iniciar: ${response?.error || 'erro desconhecido'}`, 'error');
+    $('run').disabled = false;
+    $('runTabs').disabled = false;
+    return;
+  }
+
+  state.jobId = response.jobId;
+  state.run = {
+    id: response.jobId,
+    createdAt: Date.now(),
+    prompt,
+    templateId: $('template').value,
+    agentIds: [...state.agents],
+    panels: providers.map((provider) => ({
+      providerId: provider.id,
+      name: provider.name,
+      status: 'pending',
+      text: '',
+      error: ''
+    })),
+    analysis: ''
+  };
+  setStatus('Rodando. As respostas aparecem conforme cada plataforma termina.');
+  await updateFavoriteButton();
+}
+
+function onJobUpdate(message) {
+  if (!state.jobId || message.jobId !== state.jobId) return;
+  const provider = getProvider(message.providerId);
+  if (!provider) return;
+
+  renderPanel(message.providerId, {
+    status: message.state,
+    text: message.text || '',
+    error: message.error || '',
+    shareUrl: message.shareUrl || ''
+  });
+
+  if (state.run) {
+    const entry = state.run.panels.find((panel) => panel.providerId === message.providerId);
+    if (entry) {
+      entry.status = message.state;
+      entry.text = pickBestAnswer([message.text || entry.text]);
+      entry.error = message.error || '';
+      entry.shareUrl = message.shareUrl || '';
+    }
+  }
+
+  const panels = [...state.panels.values()];
+  const finished = panels.every((panel) => panel.status === 'done' || panel.status === 'error');
+  if (finished) {
+    $('run').disabled = false;
+    $('runTabs').disabled = false;
+    const done = panels.filter((panel) => panel.status === 'done').length;
+    setStatus(`${done} de ${panels.length} responderam.`, done ? 'ok' : 'error');
+    persistRun();
+    if (state.taskId) sendTaskEmail().catch(() => {});
+    if (state.remote?.requestId) sendRemoteResult().catch(() => {});
+  }
+  updateAnalyzeButton();
+}
+
+/** Devolve o resultado para a página do Remote Search, que cifra e envia. */
+async function sendRemoteResult() {
+  const panels = [...state.panels.entries()].map(([providerId, panel]) => ({
+    providerId,
+    name: panelName(providerId),
+    status: panel.status,
+    text: panel.text,
+    error: panel.error
+  }));
+  await chrome.runtime.sendMessage({
+    type: 'REMOTE_RESULT',
+    requestId: state.remote.requestId,
+    panels,
+    analysis: state.run?.analysis || ''
+  });
+  setStatus('Resultado enviado ao celular.', 'ok');
+}
+
+/** @param {string} providerId */
+function panelName(providerId) {
+  return getProvider(providerId)?.name || providerId;
+}
+
+/** Envia o resumo da tarefa agendada para o e-mail do dono, via backend. */
+async function sendTaskEmail() {
+  const task = await getTask(state.taskId);
+  if (!task || !task.email) return;
+
+  const session = await getSession();
+  if (!session?.token) {
+    setStatus('Tarefa executada. Entre na conta DZ23 para receber o resumo por e-mail.');
+    return;
+  }
+
+  const email = buildTaskEmail(task, {
+    panels: state.run?.panels || [],
+    analysis: state.run?.analysis || ''
+  });
+
+  try {
+    await requestJson('/v1/notify', {
+      method: 'POST',
+      token: session.token,
+      baseUrl: state.settings.backendBase,
+      body: { to: task.email, subject: email.subject, text: email.text }
+    });
+    setStatus('Resumo enviado por e-mail.', 'ok');
+  } catch (error) {
+    setStatus(`Tarefa executada, mas o e-mail falhou: ${String(error?.message || error)}`, 'error');
+  }
+}
+
+async function persistRun() {
+  if (!state.run || !state.settings.recordHistory) return;
+  try {
+    await saveRun(state.run);
+    const runs = await listRuns();
+    const overflow = runs.length - state.settings.maxHistory;
+    if (overflow > 0) {
+      for (const run of runs.slice(state.settings.maxHistory)) await deleteRun(run.id);
+    }
+  } catch (error) {
+    setStatus(`Resposta capturada, mas o histórico falhou: ${String(error?.message || error)}`, 'error');
+  }
+}
+
+/* --------------------------------------------------------------- analysis */
+
+function analysisInput() {
+  return buildAnalysisInput(
+    [...state.panels.entries()].map(([providerId, panel]) => ({
+      name: getProvider(providerId)?.name || providerId,
+      status: panel.status,
+      text: panel.text,
+      error: panel.error
+    }))
+  );
+}
+
+async function analyze() {
+  if (state.analyzing) return;
+  const apiKey = await getApiKey();
+  const api = state.settings.api;
+  if (!api.baseUrl || !api.model) {
+    setStatus('Configure a URL e o modelo em Opções para usar a análise.', 'error');
+    return;
+  }
+
+  const { text } = buildAnalysisPrompt($('template').value, analysisInput(), TEMPLATES);
+  const agentSystem = buildAgentSystem(state.agents);
+  const system = [api.system, agentSystem].filter(Boolean).join('\n\n');
+  const output = $('analysisOutput');
+  output.textContent = '';
+  state.analyzing = true;
+  updateAnalyzeButton();
+  $('analysisHint').textContent = `Analisando com ${api.model}…`;
+
+  const port = chrome.runtime.connect({ name: 'analyze' });
+  port.onMessage.addListener(async (message) => {
+    if (message.type === 'delta') {
+      output.textContent = message.text;
+      output.scrollTop = output.scrollHeight;
+      return;
+    }
+    if (message.type === 'done') {
+      output.textContent = message.text;
+      state.analyzing = false;
+      updateAnalyzeButton();
+      $('analysisHint').textContent = `Analisado com ${api.model}.`;
+      $('copyAnalysis').disabled = !message.text;
+      if (state.run) {
+        state.run.analysis = message.text;
+        await persistRun();
+      }
+      return;
+    }
+    if (message.type === 'error') {
+      state.analyzing = false;
+      updateAnalyzeButton();
+      $('analysisHint').textContent = 'A análise falhou.';
+      setStatus(message.message, 'error');
+    }
+  });
+
+  port.postMessage({
+    type: 'start',
+    request: {
+      protocol: api.protocol,
+      baseUrl: api.baseUrl,
+      model: api.model,
+      apiKey,
+      system,
+      messages: [{ role: 'user', content: text }],
+      stream: true
+    }
+  });
+}
+
+/* ---------------------------------------------------------------- history */
+
+async function openHistory() {
+  const dialog = $('historyDialog');
+  const host = $('historyList');
+  host.replaceChildren();
+  const runs = await listRuns().catch(() => []);
+  if (!runs.length) {
+    const empty = document.createElement('p');
+    empty.className = 'hint';
+    empty.textContent = 'Nenhuma comparação salva ainda.';
+    host.append(empty);
+  }
+  for (const run of runs) {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const q = document.createElement('div');
+    q.className = 'q';
+    q.textContent = run.prompt;
+    const when = document.createElement('div');
+    when.className = 'hint';
+    const done = (run.panels || []).filter((panel) => panel.status === 'done').length;
+    when.textContent = `${new Date(run.createdAt).toLocaleString('pt-BR')} · ${plural(done, 'resposta', 'respostas')}`;
+    meta.append(q, when);
+    const load = document.createElement('button');
+    load.type = 'button';
+    load.className = 'ghost';
+    load.textContent = 'Abrir';
+    load.addEventListener('click', () => {
+      $('prompt').value = run.prompt;
+      $('analysisOutput').textContent = run.analysis || '';
+      $('copyAnalysis').disabled = !run.analysis;
+      dialog.close();
+      setStatus('Execução carregada. Envie de novo para atualizar as respostas.');
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'danger';
+    remove.textContent = 'Excluir';
+    remove.addEventListener('click', async () => {
+      await deleteRun(run.id);
+      await openHistory();
+    });
+    item.append(meta, load, remove);
+    host.append(item);
+  }
+  dialog.showModal();
+}
+
+async function exportHistory() {
+  const runs = await listRuns().catch(() => []);
+  const payload = toExportPayload({ settings: state.settings, runs });
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `ai-compare-historico-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ------------------------------------------------------------------- init */
+
+function fillTemplates() {
+  const select = $('template');
+  select.replaceChildren();
+  for (const template of TEMPLATES) {
+    const option = document.createElement('option');
+    option.value = template.id;
+    option.textContent = template.name;
+    option.title = template.description;
+    select.append(option);
+  }
+  select.value = state.settings.templateId;
+  select.addEventListener('change', () => {
+    state.settings.templateId = select.value;
+  });
+}
+
+async function init() {
+  state.settings = await getSettings();
+  state.selected = new Set(state.settings.enabledProviders.slice(0, state.settings.maxPanels));
+
+  const params = new URLSearchParams(location.search);
+  const providersParam = params.get('providers');
+  if (providersParam) {
+    const ids = providersParam
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => getProvider(id));
+    if (ids.length) state.selected = new Set(ids.slice(0, state.settings.maxPanels));
+  }
+  state.agents = sanitizeAgentIds((params.get('agents') || '').split(',').map((id) => id.trim()));
+  state.taskId = String(params.get('task') || '');
+  const remotePair = params.get('remote');
+  const remoteRequest = params.get('requestId');
+  state.remote = remotePair && remoteRequest ? { pairId: remotePair, requestId: remoteRequest } : null;
+
+  fillTemplates();
+
+  // DNR tem que estar ativa ANTES de criar os iframes — senão o primeiro load
+  // bate no XFO/CSP e o painel fica com a página de erro do Chrome.
+  await chrome.runtime.sendMessage({ type: 'REGISTER_COMPARE' }).catch(() => null);
+  const prepared = await chrome.runtime.sendMessage({ type: 'PREPARE_TAB' }).catch(() => null);
+  if (!prepared?.ok) {
+    setStatus('Sem permissão para liberar enquadramento nesta aba; as plataformas vão abrir em abas.', 'error');
+  }
+
+  buildChips();
+  buildPanels();
+
+  const presetPrompt = params.get('q');
+  if (presetPrompt) {
+    $('prompt').value = presetPrompt;
+  }
+
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.type === 'PANEL_READY') {
+      if (message.hasComposer || Number(message.contentLen) > 80) state.ready.add(message.providerId);
+      return false;
+    }
+    if (message?.type === 'JOB_UPDATE') onJobUpdate(message);
+    return false;
+  });
+
+  $('composer').addEventListener('submit', (event) => {
+    event.preventDefault();
+    runComparison('iframe');
+  });
+  $('layoutToggle').addEventListener('click', async () => {
+    const next = ((state.settings.layoutCols || 3) % 4) + 1;
+    state.settings = await saveSettings({ layoutCols: next });
+    buildPanels();
+    setStatus(next === 1 ? 'Layout: 1 coluna.' : `Layout: ${next} colunas.`);
+  });
+  $('expandToggle').addEventListener('click', () => {
+    const panel = $('modelsPanel');
+    panel.hidden = !panel.hidden;
+  });
+  $('refreshPanels').addEventListener('click', () => {
+    for (const frame of document.querySelectorAll('#panels iframe')) frame.src = frame.src;
+    setStatus('Plataformas recarregadas.');
+  });
+  $('modelsToggle').addEventListener('click', () => {
+    const panel = $('modelsPanel');
+    panel.hidden = !panel.hidden;
+  });
+  $('analysisToggle').addEventListener('click', () => {
+    const drawer = $('analysisDrawer');
+    drawer.classList.toggle('visible');
+    if (drawer.classList.contains('visible')) drawer.open = true;
+  });
+  $('accountButton').addEventListener('click', () => chrome.runtime.openOptionsPage());
+  $('runTabs').addEventListener('click', () => runComparison('tabs'));
+  $('analyze').addEventListener('click', analyze);
+  $('favorite').addEventListener('click', toggleRunFavorite);
+  $('copyAnalysis').addEventListener('click', async () => {
+    await navigator.clipboard.writeText($('analysisOutput').textContent || '');
+    setStatus('Análise copiada.', 'ok');
+  });
+  $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
+  $('openHistory').addEventListener('click', openHistory);
+  $('closeHistory').addEventListener('click', () => $('historyDialog').close());
+  $('exportHistory').addEventListener('click', exportHistory);
+  $('clearHistory').addEventListener('click', async () => {
+    await clearRuns();
+    await openHistory();
+  });
+
+  $('prompt').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      runComparison('iframe');
+    }
+  });
+
+  const provider = getProvider([...state.selected][0]);
+  setHint(provider ? `${plural(state.selected.size, 'plataforma', 'plataformas')} · Ctrl+Enter envia` : 'Ctrl+Enter envia');
+  window.addEventListener('beforeunload', () => {
+    chrome.runtime.sendMessage({ type: 'RELEASE_TAB' }).catch(() => null);
+  });
+
+  // Modo tarefa agendada e modo remoto: roda sozinho assim que os painéis carregarem.
+  if (state.taskId || state.remote?.requestId) {
+    setTimeout(() => {
+      if (state.autoRan) return;
+      state.autoRan = true;
+      runComparison('iframe');
+    }, 1500);
+  }
+}
+
+init().catch((error) => setStatus(`Falha ao iniciar: ${String(error?.message || error)}`, 'error'));

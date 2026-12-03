@@ -1,0 +1,202 @@
+{
+  "checkedAt": "2026-12-02T23:25:56.064Z",
+  "total": 24,
+  "embeds": 13,
+  "blocked": 0,
+  "empty": 2,
+  "errors": 9,
+  "results": [
+    {
+      "id": "chatgpt",
+      "status": "embeds",
+      "title": "ChatGPT: Chat, Work, Create & Code with AI",
+      "bodyLen": 506,
+      "frameUrl": "https://chatgpt.com/",
+      "error": ""
+    },
+    {
+      "id": "gemini",
+      "status": "embeds",
+      "title": "Google Gemini",
+      "bodyLen": 207,
+      "frameUrl": "https://gemini.google.com/app",
+      "error": ""
+    },
+    {
+      "id": "grok",
+      "status": "embeds",
+      "title": "Grok",
+      "bodyLen": 894,
+      "frameUrl": "https://grok.com/",
+      "error": ""
+    },
+    {
+      "id": "claude",
+      "status": "embeds",
+      "title": "Faça login ou crie uma conta | Claude.ai",
+      "bodyLen": 3573,
+      "frameUrl": "https://claude.ai/login?from=logout&reauth=1&returnTo=%2Fnew%3F",
+      "error": ""
+    },
+    {
+      "id": "deepseek",
+      "status": "empty",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "https://chat.deepseek.com/",
+      "error": ""
+    },
+    {
+      "id": "dots",
+      "status": "embeds",
+      "title": "点点",
+      "bodyLen": 62,
+      "frameUrl": "https://dots.ai/chat/home/new",
+      "error": ""
+    },
+    {
+      "id": "doubao",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "metaso",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "yiyan",
+      "status": "embeds",
+      "title": "百度文心助手 - 办公学习一站解决",
+      "bodyLen": 100,
+      "frameUrl": "https://wenxin.baidu.com/?enter_type=yiyan_site",
+      "error": ""
+    },
+    {
+      "id": "yuanbao",
+      "status": "empty",
+      "title": "Yuanbao–Tencent's All-in-One AI Assistant",
+      "bodyLen": 23,
+      "frameUrl": "https://yuanbao.tencent.com/",
+      "error": ""
+    },
+    {
+      "id": "arena",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "nanoai",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "chatglm",
+      "status": "embeds",
+      "title": "AgentMore - 智谱清言 | 多 Agent 云端协作平台",
+      "bodyLen": 177,
+      "frameUrl": "https://chatglm.cn/?alichlgref=https://chatglm.cn/main/alltoolsdetail&refer__991=2edd91f327-oirE3sqseEMsx0sdSs//TsRTstsAAsgG6ElsA1ioOASsGNMgbTsLX6AbsLTobmlWdbe_smcsIijlsBk05skrsishHWsFsDisyYsW8kbs0mRNsuXg8j/sT8jCs4WjGri/cs28DcjO5voZjPrsjqdisOsoDus0csOmks6ijIr_csZkjLroPxdheIZWsIBWs=ZwusOksTbsjes6gas8iUE/gsLxjQK8sJbsjV53vby/fs1J/BtRAj4/jEb6josT8O5Ji51ksCssuisjDKlmLCP4fEvcl8aFha9dMkY=RekhiK4glbXeLaQ_kU2Q0o00g/g9JffJfiolQ3y8P4oA0ZxuKsEuTwxgajofRfF_NvsTDacs5J8ixTQ3wa4eL/w0HIxHf28EWyjO8AqIiOVT/ohxTeCIipebbEk8oeC0wsVNe6ksokZ_5lZofks",
+      "error": ""
+    },
+    {
+      "id": "kimi",
+      "status": "embeds",
+      "title": "Kimi AI 官网：K3.1 Pro 上线，编程与智能体任务全面升级",
+      "bodyLen": 275,
+      "frameUrl": "https://www.kimi.com/",
+      "error": ""
+    },
+    {
+      "id": "qianwen",
+      "status": "embeds",
+      "title": "千问-阿里 AI 助手",
+      "bodyLen": 357,
+      "frameUrl": "https://www.qianwen.com/",
+      "error": ""
+    },
+    {
+      "id": "qwen",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "zhida",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "xiaohongshu",
+      "status": "embeds",
+      "title": "- 小红书搜索",
+      "bodyLen": 838,
+      "frameUrl": "https://www.xiaohongshu.com/search_result/?type=51",
+      "error": ""
+    },
+    {
+      "id": "copilot",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "perplexity",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "poe",
+      "status": "embeds",
+      "title": "Poe - Chat de IA rápido e útil",
+      "bodyLen": 705,
+      "frameUrl": "https://poe.com/login?redirect_url=%2F",
+      "error": ""
+    },
+    {
+      "id": "zai",
+      "status": "no-frame",
+      "title": "",
+      "bodyLen": 0,
+      "frameUrl": "",
+      "error": ""
+    },
+    {
+      "id": "mistral",
+      "status": "embeds",
+      "title": "Vibe Work",
+      "bodyLen": 233,
+      "frameUrl": "https://chat.mistral.ai/work",
+      "error": ""
+    },
+    {
+      "id": "minimax",
+      "status": "embeds",
+      "title": "MiniMax Code: Minimize Effort, Maximize Intelligence",
+      "bodyLen": 683,
+      "frameUrl": "https://agent.minimax.io/",
+      "error": ""
+    }
+  ]
+}

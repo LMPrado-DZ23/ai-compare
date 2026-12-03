@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare · Busca remota</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Navegação">
+        <img class="sidebar-logo" src="../icons/brand/dz23-48.png" alt="" aria-hidden="true" />
+        <nav class="nav" aria-label="Principal">
+          <a class="nav-item" href="home.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+            Início
+          </a>
+          <a class="nav-item" href="options.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 9h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 2Z"/></svg>
+            Configurações
+          </a>
+          <a class="nav-item" href="history.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            Histórico
+          </a>
+          <a class="nav-item" href="tasks.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            Tarefas agendadas
+          </a>
+          <a class="nav-item" href="remote.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            Busca remota
+          </a>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="avatar" aria-hidden="true">AR</span>
+          <span class="sidebar-user">
+            <span class="who">Anônimo</span>
+            <span class="plan">Grátis · sem conta</span>
+          </span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <h1 class="page-title">Busca remota</h1>
+        <div id="status" class="toast-inline" role="status" aria-live="polite"></div>
+
+        <section class="card" aria-labelledby="relayTitle">
+          <h2 class="section-title" id="relayTitle">Servidor de conexão</h2>
+          <p class="hint">
+            O celular fala com este computador por um relay WebSocket. Os frames vão cifrados
+            (ECDH P-256 + AES-GCM); o relay só encaminha. Ele não roda na Vercel: suba com
+            <code>npm run relay</code>.
+          </p>
+          <div class="fields">
+            <div class="field span-2">
+              <label for="relayUrl">URL do relay</label>
+              <input class="input" id="relayUrl" type="url" placeholder="http://localhost:8788" autocomplete="off" />
+            </div>
+          </div>
+          <div class="actions">
+            <button id="connect" class="btn primary" type="button">Conectar</button>
+            <button id="disconnect" class="btn" type="button" hidden>Desconectar</button>
+            <span id="relayStatus" class="hint">desconectado</span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="deviceTitle">
+          <h2 class="section-title" id="deviceTitle">Este computador</h2>
+          <p class="hint">Fingerprint: <code id="fingerprint">…</code></p>
+          <div class="actions">
+            <button id="makeTicket" class="btn" type="button" disabled>Gerar código de pareamento</button>
+          </div>
+          <div id="ticketBox" class="ticket" hidden>
+            <p class="hint">Digite este código no celular (válido por 5 minutos):</p>
+            <p class="ticket-code" id="ticketCode"></p>
+            <button id="copyTicket" class="btn" type="button">Copiar código</button>
+          </div>
+        </section>
+
+        <section class="card" id="pendingCard" aria-labelledby="pendingTitle" hidden>
+          <h2 class="section-title" id="pendingTitle">Pedido de pareamento</h2>
+          <p class="hint" id="pendingInfo"></p>
+          <div class="actions">
+            <button id="approve" class="btn primary" type="button">Aprovar</button>
+            <button id="reject" class="btn danger" type="button">Recusar</button>
+          </div>
+        </section>
+
+        <section class="card" id="pairedCard" aria-labelledby="pairedTitle" hidden>
+          <h2 class="section-title" id="pairedTitle">Pareado</h2>
+          <p class="hint" id="pairedInfo"></p>
+          <div class="actions">
+            <button id="revoke" class="btn danger" type="button">Desparear</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="logTitle">
+          <h2 class="section-title" id="logTitle">Atividade</h2>
+          <pre class="entry-text" id="log" aria-live="polite"></pre>
+        </section>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="remote.js"></script>
+  </body>
+</html>

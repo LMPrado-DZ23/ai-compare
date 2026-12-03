@@ -1,0 +1,481 @@
+{
+  "checkedAt": "2026-12-02T21:45:33.767Z",
+  "total": 24,
+  "composerOk": 15,
+  "loginRequired": 6,
+  "challenge": 2,
+  "noComposer": 0,
+  "unreachable": 1,
+  "errors": 0,
+  "elapsedMs": 47854,
+  "results": [
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "url": "https://chatgpt.com/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "ChatGPT: Chat, Work, Create & Code with AI",
+      "notes": [],
+      "durationMs": 5515,
+      "foundSelectors": {
+        "input": "textarea[name=\"prompt\"]",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "url": "https://gemini.google.com/app",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": true,
+      "title": "Google Gemini",
+      "notes": [],
+      "durationMs": 6492,
+      "foundSelectors": {
+        "input": "rich-textarea div[contenteditable=\"true\"]",
+        "submit": "",
+        "container": "",
+        "content": "[class*=\"markdown\"]"
+      }
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "url": "https://grok.com/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": true,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Grok",
+      "notes": [],
+      "durationMs": 6426,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "button[type=\"submit\"]",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "url": "https://claude.ai/new",
+      "status": "login-required",
+      "input": false,
+      "submit": true,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Faça login ou crie uma conta | Claude.ai",
+      "notes": [
+        "página pede login antes do composer"
+      ],
+      "durationMs": 5508,
+      "foundSelectors": {
+        "input": "",
+        "submit": "button[type=\"submit\"]",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "url": "https://chat.deepseek.com/",
+      "status": "challenge",
+      "input": false,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Vamos confirmar que você é humano",
+      "notes": [
+        "captcha/verificação antes do composer"
+      ],
+      "durationMs": 5523,
+      "foundSelectors": {
+        "input": "",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "dots",
+      "name": "Dots",
+      "url": "https://dots.ai/",
+      "status": "login-required",
+      "input": false,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "点点",
+      "notes": [
+        "página pede login antes do composer"
+      ],
+      "durationMs": 7089,
+      "foundSelectors": {
+        "input": "",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "doubao",
+      "name": "Doubao",
+      "url": "https://doubao.com/chat",
+      "status": "login-required",
+      "input": false,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "豆包",
+      "notes": [
+        "página pede login antes do composer"
+      ],
+      "durationMs": 8571,
+      "foundSelectors": {
+        "input": "",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "metaso",
+      "name": "Metaso",
+      "url": "https://metaso.cn/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": true,
+      "captureContent": false,
+      "title": "秘塔AI搜索",
+      "notes": [],
+      "durationMs": 9674,
+      "foundSelectors": {
+        "input": "textarea",
+        "submit": "",
+        "container": "[class*=\"message\"]",
+        "content": ""
+      }
+    },
+    {
+      "id": "yiyan",
+      "name": "Yiyan",
+      "url": "https://yiyan.baidu.com/chat",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "百度文心助手 - 办公学习一站解决",
+      "notes": [],
+      "durationMs": 11610,
+      "foundSelectors": {
+        "input": "textarea",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "yuanbao",
+      "name": "Yuanbao",
+      "url": "https://yuanbao.tencent.com/chat/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "元宝-腾讯旗下全能AI助手",
+      "notes": [],
+      "durationMs": 7273,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "arena",
+      "name": "Arena",
+      "url": "https://arena.ai/text/side-by-side",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": true,
+      "captureContent": true,
+      "title": "Arena AI: Compare Models Side by Side",
+      "notes": [],
+      "durationMs": 6039,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "",
+        "container": "[class*=\"prose\"]",
+        "content": ".prose"
+      }
+    },
+    {
+      "id": "nanoai",
+      "name": "NanoAI",
+      "url": "https://nanoai.live/",
+      "status": "unreachable",
+      "input": false,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "",
+      "notes": [
+        "page.goto: net::ERR_NAME_NOT_RESOLVED at https://nanoai.live/\nCall log:\n\u001b[2m  - navigating to \"https://nanoai.live/\", waiting until \"domcontentloaded\"\u001b[22m\n"
+      ],
+      "durationMs": 6090
+    },
+    {
+      "id": "chatglm",
+      "name": "ChatGLM",
+      "url": "https://chatglm.cn/main/alltoolsdetail",
+      "status": "challenge",
+      "input": false,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Verification",
+      "notes": [
+        "captcha/verificação antes do composer"
+      ],
+      "durationMs": 7132,
+      "foundSelectors": {
+        "input": "",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi",
+      "url": "https://kimi.com/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Kimi AI 官网：K3.1 Pro 上线，编程与智能体任务全面升级",
+      "notes": [],
+      "durationMs": 8261,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "qianwen",
+      "name": "Qianwen",
+      "url": "https://www.qianwen.com/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": true,
+      "captureContent": true,
+      "title": "千问-阿里 AI 助手",
+      "notes": [],
+      "durationMs": 6608,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "",
+        "container": "[class*=\"assistant\"]",
+        "content": ".whitespace-pre-wrap"
+      }
+    },
+    {
+      "id": "qwen",
+      "name": "Qwen",
+      "url": "https://chat.qwen.ai/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": true,
+      "captureContent": false,
+      "title": "Qwen",
+      "notes": [],
+      "durationMs": 5508,
+      "foundSelectors": {
+        "input": "textarea",
+        "submit": "",
+        "container": "[class*=\"message\"]",
+        "content": ""
+      }
+    },
+    {
+      "id": "zhida",
+      "name": "Zhida",
+      "url": "https://zhida.zhihu.com/",
+      "status": "login-required",
+      "input": false,
+      "submit": true,
+      "captureContainer": true,
+      "captureContent": false,
+      "title": "知乎 - 有问题，就会有答案",
+      "notes": [
+        "página pede login antes do composer"
+      ],
+      "durationMs": 7334,
+      "foundSelectors": {
+        "input": "",
+        "submit": "button[type=\"submit\"]",
+        "container": "[class*=\"message\"]",
+        "content": ""
+      }
+    },
+    {
+      "id": "xiaohongshu",
+      "name": "Xiaohongshu",
+      "url": "https://www.xiaohongshu.com/search_result",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": true,
+      "title": "- 小红书搜索",
+      "notes": [],
+      "durationMs": 8223,
+      "foundSelectors": {
+        "input": "#search-input",
+        "submit": "",
+        "container": "",
+        "content": "[class*=\"title\"]"
+      }
+    },
+    {
+      "id": "copilot",
+      "name": "Copilot",
+      "url": "https://copilot.com/",
+      "status": "login-required",
+      "input": false,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Microsoft Copilot | Sign in",
+      "notes": [
+        "página pede login antes do composer"
+      ],
+      "durationMs": 7008,
+      "foundSelectors": {
+        "input": "",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "url": "https://www.perplexity.ai/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Perplexity",
+      "notes": [],
+      "durationMs": 5442,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "poe",
+      "name": "Poe",
+      "url": "https://poe.com/",
+      "status": "login-required",
+      "input": false,
+      "submit": false,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Poe - Chat de IA rápido e útil",
+      "notes": [
+        "página pede login antes do composer"
+      ],
+      "durationMs": 6320,
+      "foundSelectors": {
+        "input": "",
+        "submit": "",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "zai",
+      "name": "Z.ai",
+      "url": "https://chat.z.ai/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": true,
+      "captureContainer": true,
+      "captureContent": false,
+      "title": "Z.ai - Advanced AI Chatbot & Agent powered by GLM-5.3-Flash",
+      "notes": [],
+      "durationMs": 7940,
+      "foundSelectors": {
+        "input": "textarea",
+        "submit": "button[type=\"submit\"]",
+        "container": "[class*=\"message\"]",
+        "content": ""
+      }
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "url": "https://chat.mistral.ai/chat",
+      "status": "composer-ok",
+      "input": true,
+      "submit": true,
+      "captureContainer": false,
+      "captureContent": false,
+      "title": "Vibe Work",
+      "notes": [],
+      "durationMs": 11784,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "button[type=\"submit\"]",
+        "container": "",
+        "content": ""
+      }
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax",
+      "url": "https://agent.minimax.io/",
+      "status": "composer-ok",
+      "input": true,
+      "submit": false,
+      "captureContainer": true,
+      "captureContent": false,
+      "title": "MiniMax Code: Minimize Effort, Maximize Intelligence",
+      "notes": [],
+      "durationMs": 6699,
+      "foundSelectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "submit": "",
+        "container": "[class*=\"message\"]",
+        "content": ""
+      }
+    }
+  ]
+}

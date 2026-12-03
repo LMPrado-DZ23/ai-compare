@@ -1,64 +1,52 @@
-import { authorized, catalog, generate, checkRateLimit, HttpError, LIMITS } from '../server/gateway.mjs';
+/**
+ * Entrada serverless na Vercel.
+ *
+ * O rewrite do vercel.json manda `/v1/*` para cá com `?__p=/v1/...`, porque o
+ * runtime entrega a URL de destino, não a original. O gateway reconstruí o
+ * caminho real antes de chamar o app — assim o mesmo router serve local e na
+ * Vercel sem duplicar rota.
+ */
+
+import { createApp } from '../server/app.js';
+import { createKvStore } from '../server/storeKv.js';
+
+let appPromise = null;
+
+function getApp() {
+  if (!appPromise) {
+    appPromise = (async () => {
+      const store = createKvStore();
+      await store.ready();
+      return createApp({ store, version: '0.1.0' });
+    })();
+  }
+  return appPromise;
+}
 
 /**
- * Handler Vercel (Node runtime).
- *
- * GET  /api/gateway  → lista de provedores habilitados (exige token)
- * POST /api/gateway  → executa um prompt em um provedor da allowlist
+ * Recupera o caminho original quando a Vercel reescreveu a URL.
+ * @param {any} req
  */
-const ALLOWED_ORIGINS = new Set([
-  'https://dz23-ai-compare.vercel.app',
-  'chrome-extension://kklbfhnjnamfbmogigpdeglnodagnabn',
-]);
+export function originalUrl(req) {
+  const raw = String(req?.url || '/');
+  if (!raw.startsWith('/api/gateway')) return raw;
+
+  const parsed = new URL(raw, 'http://localhost');
+  const forwarded = parsed.searchParams.get('__p') || '';
+  parsed.searchParams.delete('__p');
+  const path = forwarded.startsWith('/') ? forwarded : `/${forwarded}`;
+  const query = parsed.searchParams.toString();
+  return query ? `${path}?${query}` : path;
+}
 
 export default async function handler(req, res) {
-  const requestId = crypto.randomUUID();
-  const origin = req.headers?.origin;
-  const originAllowed = typeof origin === 'string' && ALLOWED_ORIGINS.has(origin);
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Request-Id', requestId);
-  res.setHeader('Vary', 'Origin, Authorization');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  if (originAllowed) res.setHeader('Access-Control-Allow-Origin', origin);
-
-  if (req.method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-    res.setHeader('Access-Control-Max-Age', '600');
-    return res.status(204).end();
-  }
-
-  if (!authorized(req.headers?.authorization, process.env)) {
-    res.setHeader('WWW-Authenticate', 'Bearer');
-    return res.status(401).json({ error: 'Token de acesso inválido ou ausente.', requestId });
-  }
-
-  if (req.method === 'GET') {
-    return res.status(200).json({ providers: catalog(process.env), requestId });
-  }
-
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'GET, POST');
-    return res.status(405).json({ error: 'Método não permitido.', requestId });
-  }
-
-  const declared = Number(req.headers?.['content-length'] ?? 0);
-  if (Number.isFinite(declared) && declared > LIMITS.bodyBytes) {
-    return res.status(413).json({ error: 'Corpo da requisição grande demais.', requestId });
-  }
-
-  if (!checkRateLimit(`ip:${req.headers?.['x-forwarded-for'] ?? 'local'}`)) {
-    res.setHeader('Retry-After', '30');
-    return res.status(429).json({ error: 'Muitas requisições. Aguarde antes de tentar de novo.', requestId });
-  }
-
   try {
-    const result = await generate(req.body, process.env);
-    return res.status(200).json({ ...result, requestId });
+    const app = await getApp();
+    req.url = originalUrl(req);
+    await app(req, res);
   } catch (error) {
-    if (error instanceof HttpError) {
-      return res.status(error.status).json({ error: error.message, requestId });
-    }
-    return res.status(502).json({ error: 'Falha inesperada ao contatar o provedor.', requestId });
+    console.error('arena gateway error:', error?.message || error);
+    res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: { code: 'internal_error', message: 'erro interno' } }));
   }
 }

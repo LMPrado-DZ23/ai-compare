@@ -1,0 +1,121 @@
+{
+  "id": "gemini",
+  "status": "ok",
+  "candidates": [
+    {
+      "selector": "div.model-response-label-announcer",
+      "auth": "",
+      "cls": "model-response-label-announcer",
+      "len": 14,
+      "sample": "O Gemini disse"
+    },
+    {
+      "selector": "structured-content-container.model-response-text.processing-state-visible.ng-star-inserted",
+      "auth": "",
+      "cls": "model-response-text processing-state-visible ng-star-inserted",
+      "len": 14,
+      "sample": "calibragem 123"
+    },
+    {
+      "selector": "#model-response-message-contentr_9e2dc0cbe355c3e9",
+      "auth": "",
+      "cls": "markdown markdown-main-panel md-content enable-luminous-fast-follows enable-updated-hr-color",
+      "len": 14,
+      "sample": "calibragem 123"
+    },
+    {
+      "selector": "p",
+      "auth": "",
+      "cls": "",
+      "len": 14,
+      "sample": "calibragem 123"
+    },
+    {
+      "selector": "model-response.enable-lr26-response-chrome-updates.ng-star-inserted",
+      "auth": "",
+      "cls": "enable-lr26-response-chrome-updates ng-star-inserted",
+      "len": 30,
+      "sample": "O Gemini disse calibragem 123"
+    },
+    {
+      "selector": "response-container.ng-tns-c2685371154-11.reduced-bottom-padding.enable-lr26-response-chrome-updates",
+      "auth": "",
+      "cls": "ng-tns-c2685371154-11 reduced-bottom-padding enable-lr26-response-chrome-updates enable-luminous-sou",
+      "len": 30,
+      "sample": "O Gemini disse calibragem 123"
+    },
+    {
+      "selector": "div.response-container.response-container-with-gpi.ng-tns-c2685371154-11",
+      "auth": "",
+      "cls": "response-container response-container-with-gpi ng-tns-c2685371154-11 no-background response-containe",
+      "len": 30,
+      "sample": "O Gemini disse calibragem 123"
+    },
+    {
+      "selector": "div.presented-response-container.ng-tns-c2685371154-11",
+      "auth": "",
+      "cls": "presented-response-container ng-tns-c2685371154-11",
+      "len": 30,
+      "sample": "O Gemini disse calibragem 123"
+    },
+    {
+      "selector": "div.response-container-content.ng-tns-c2685371154-11",
+      "auth": "",
+      "cls": "response-container-content ng-tns-c2685371154-11",
+      "len": 30,
+      "sample": "O Gemini disse calibragem 123"
+    },
+    {
+      "selector": "div.response-content.ng-tns-c2685371154-11",
+      "auth": "",
+      "cls": "response-content ng-tns-c2685371154-11",
+      "len": 30,
+      "sample": "O Gemini disse calibragem 123"
+    },
+    {
+      "selector": "p.query-text-line.ng-star-inserted",
+      "auth": "",
+      "cls": "query-text-line ng-star-inserted",
+      "len": 31,
+      "sample": "Responda apenas: calibragem 123"
+    },
+    {
+      "selector": "p.gds-body-s.desktop-spacing.ng-star-inserted",
+      "auth": "",
+      "cls": "gds-body-s desktop-spacing ng-star-inserted",
+      "len": 39,
+      "sample": "O Gemini é uma IA e pode cometer erros."
+    },
+    {
+      "selector": "infinite-scroller.chat-history.enable-lm-fast-follows.enable-lm-fast-follows-phase-2",
+      "auth": "",
+      "cls": "chat-history enable-lm-fast-follows enable-lm-fast-follows-phase-2 enable-lr26-markdown-styling lm o",
+      "len": 107,
+      "sample": "Você disse Responda apenas: calibragem 123 Responda apenas: calibragem 123 O Gemini disse "
+    },
+    {
+      "selector": "#\\39 e2dc0cbe355c3e9",
+      "auth": "",
+      "cls": "conversation-container message-actions-hover-boundary ng-star-inserted",
+      "len": 107,
+      "sample": "Você disse Responda apenas: calibragem 123 Responda apenas: calibragem 123 O Gemini disse "
+    },
+    {
+      "selector": "chat-app.side-nav-open.enable-lr26-markdown-styling.lr26",
+      "auth": "",
+      "cls": "side-nav-open enable-lr26-markdown-styling lr26 ng-tns-c3012342329-0",
+      "len": 598,
+      "sample": "Gemini Nova conversa Biblioteca Imagens Programado Personalizar Mais Notebooks Novo notebo"
+    }
+  ],
+  "error": "",
+  "typed": {
+    "ok": true,
+    "tag": "DIV",
+    "cls": "ql-editor ql-blank textarea new-input-ui rich-query-formatting-enabled input-url"
+  },
+  "submitted": {
+    "via": "button",
+    "label": "Enviar mensagem"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "checkedAt": "2026-12-02T23:35:24.667Z",
+  "prompt": "Responda apenas: ok",
+  "total": 2,
+  "answered": 0,
+  "sentNoAnswer": 1,
+  "failed": 1,
+  "elapsedMs": 94617,
+  "results": [
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "status": "no-input",
+      "strategy": "",
+      "chars": 0,
+      "preview": "",
+      "notes": [
+        "sem input"
+      ],
+      "durationMs": 16549
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "status": "sent-no-answer",
+      "strategy": "enter",
+      "chars": 2,
+      "preview": "ok",
+      "notes": [
+        "envio aceito, mas nenhum texto apareceu nos seletores de captura"
+      ],
+      "durationMs": 94493
+    }
+  ]
+}

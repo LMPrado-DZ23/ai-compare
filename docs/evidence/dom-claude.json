@@ -1,0 +1,210 @@
+{
+  "id": "claude",
+  "url": "https://claude.ai/login?from=logout&reauth=1&returnTo=%2Fnew%3F",
+  "title": "Faça login ou crie uma conta | Claude.ai",
+  "inputs": [
+    {
+      "tag": "input",
+      "attrs": {
+        "id": "email",
+        "placeholder": "Digite seu e-mail",
+        "aria-label": "E-mail",
+        "data-testid": "email",
+        "type": "email"
+      },
+      "visible": true,
+      "rect": {
+        "x": 289,
+        "y": 511,
+        "w": 391,
+        "h": 40
+      }
+    },
+    {
+      "tag": "textarea",
+      "attrs": {
+        "id": "h-captcha-response-0cc1o55llgr7"
+      },
+      "visible": false,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "tag": "textarea",
+      "attrs": {
+        "id": "h-captcha-response-1qoxdvbu3nul"
+      },
+      "visible": false,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0
+      }
+    }
+  ],
+  "responses": [
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "text-body text-secondary"
+      },
+      "rect": {
+        "w": 0,
+        "h": 0
+      },
+      "textLen": 91,
+      "sample": "Faça login ou crie uma conta com o endereço de e-mail para o qual este convite foi enviado."
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "flex flex-col gap-[0.3em] sm:gap-[0.15em] items-center text-center text-primary font-normal text-pretty font-voice mt-4 "
+      },
+      "rect": {
+        "w": 712,
+        "h": 25
+      },
+      "textLen": 44,
+      "sample": "Seu parceiro de ideias para grandes ambições"
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "si-session-ended"
+      },
+      "rect": {
+        "w": 0,
+        "h": 0
+      },
+      "textLen": 56,
+      "sample": "Sua sessão expirou. Faça login novamente para continuar."
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {},
+      "rect": {
+        "w": 0,
+        "h": 0
+      },
+      "textLen": 87,
+      "sample": "Converse sem usar as mãos, conecte-se aos seus apps e inicie tarefas em qualquer lugar."
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "si-status",
+        "role": "status"
+      },
+      "rect": {
+        "w": 1,
+        "h": 1
+      },
+      "textLen": 0,
+      "sample": ""
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "si-or"
+      },
+      "rect": {
+        "w": 391,
+        "h": 17
+      },
+      "textLen": 2,
+      "sample": "OU"
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "id": "si-providers-heading",
+        "class": "si-providers-heading"
+      },
+      "rect": {
+        "w": 0,
+        "h": 0
+      },
+      "textLen": 34,
+      "sample": "Escolha seu provedor de identidade"
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "si-status",
+        "role": "status"
+      },
+      "rect": {
+        "w": 1,
+        "h": 1
+      },
+      "textLen": 0,
+      "sample": ""
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "text-title text-secondary"
+      },
+      "rect": {
+        "w": 0,
+        "h": 0
+      },
+      "textLen": 161,
+      "sample": "O Claude é um assistente de IA de última geração criado pela Anthropic e treinado para ser seguro, p"
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "text-body sm:text-prose text-primary mb-6"
+      },
+      "rect": {
+        "w": 393,
+        "h": 21
+      },
+      "textLen": 20,
+      "sample": "Experimente o Claude"
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "text-body sm:text-prose text-primary mb-6"
+      },
+      "rect": {
+        "w": 393,
+        "h": 21
+      },
+      "textLen": 28,
+      "sample": "Para o dia a dia de trabalho"
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "-mt-4 mb-6 text-center text-xs text-secondary"
+      },
+      "rect": {
+        "w": 393,
+        "h": 16
+      },
+      "textLen": 39,
+      "sample": "Sem compromisso · Cancele quando quiser"
+    }
+  ],
+  "error": ""
+}

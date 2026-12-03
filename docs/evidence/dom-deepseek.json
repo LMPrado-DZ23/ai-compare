@@ -1,0 +1,23 @@
+{
+  "id": "deepseek",
+  "url": "https://chat.deepseek.com/",
+  "title": "DeepSeek - Into the Unknown",
+  "inputs": [
+    {
+      "tag": "textarea",
+      "attrs": {
+        "class": "_27c9245 ds-scroll-area ds-scroll-area--show-on-focus-within ds-scroll-area--enabled d96f2d2a",
+        "placeholder": "Message DeepSeek"
+      },
+      "visible": true,
+      "rect": {
+        "x": 597,
+        "y": 390,
+        "w": 775,
+        "h": 60
+      }
+    }
+  ],
+  "responses": [],
+  "error": ""
+}

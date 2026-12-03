@@ -1,0 +1,64 @@
+{
+  "id": "chatgpt",
+  "typed": {
+    "ok": true,
+    "tag": "DIV"
+  },
+  "submitted": "button",
+  "chains": [
+    [
+      {
+        "tag": "div",
+        "cls": "max-w-full overflow-hidden",
+        "attrs": {},
+        "textLen": 268
+      },
+      {
+        "tag": "aside",
+        "cls": "app-shell-left-panel pointer-events-auto relative flex overflow-visible browser:bg-surface max-[768p",
+        "attrs": {},
+        "textLen": 268
+      },
+      {
+        "tag": "div",
+        "cls": "relative flex min-h-0 min-w-0 flex-1",
+        "attrs": {},
+        "textLen": 528
+      },
+      {
+        "tag": "div",
+        "cls": "relative flex max-h-full min-h-0 w-full flex-1 isolate",
+        "attrs": {},
+        "textLen": 528
+      }
+    ],
+    [
+      {
+        "tag": "div",
+        "cls": "select-none relative box-border flex h-full w-full isolate flex-col [contain:layout_paint] in-data-[",
+        "attrs": {
+          "id": "app-shell-sidebar"
+        },
+        "textLen": 268
+      },
+      {
+        "tag": "div",
+        "cls": "max-w-full overflow-hidden",
+        "attrs": {},
+        "textLen": 268
+      },
+      {
+        "tag": "aside",
+        "cls": "app-shell-left-panel pointer-events-auto relative flex overflow-visible browser:bg-surface max-[768p",
+        "attrs": {},
+        "textLen": 268
+      },
+      {
+        "tag": "div",
+        "cls": "relative flex min-h-0 min-w-0 flex-1",
+        "attrs": {},
+        "textLen": 528
+      }
+    ]
+  ]
+}

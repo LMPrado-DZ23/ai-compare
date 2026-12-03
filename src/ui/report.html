@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare · GEO</title>
+    <link rel="stylesheet" href="compare.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">AR</span>
+        <span class="brand-name">GEO · visibilidade da marca nas IAs</span>
+      </div>
+      <a class="ghost" href="compare.html" target="_blank" rel="noopener">Abrir comparador</a>
+    </header>
+
+    <main>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <section class="analysis" aria-labelledby="formTitle">
+        <div class="analysis-head"><h2 id="formTitle">Configurar análise</h2></div>
+        <div class="grid2">
+          <div>
+            <label for="run">Execução</label>
+            <select id="run"></select>
+          </div>
+          <div>
+            <label for="brand">Marca</label>
+            <input id="brand" type="text" placeholder="Nome da marca" />
+          </div>
+          <div>
+            <label for="aliases">Apelidos (separados por vírgula)</label>
+            <input id="aliases" type="text" placeholder="nomecurto, nome antigo" />
+          </div>
+          <div>
+            <label for="competitors">Concorrentes (separados por vírgula)</label>
+            <input id="competitors" type="text" placeholder="concorrente A, concorrente B" />
+          </div>
+        </div>
+        <div class="composer-actions" style="justify-content:flex-start;margin-top:10px">
+          <button id="analyze" type="button" class="primary">Analisar</button>
+          <button id="exportGeo" type="button" class="ghost" disabled>Exportar JSON</button>
+        </div>
+      </section>
+
+      <section id="result" class="geo-grid" hidden></section>
+
+      <section class="analysis" id="details" hidden aria-labelledby="detailsTitle">
+        <div class="analysis-head"><h2 id="detailsTitle">Por plataforma</h2></div>
+        <div id="detailsBody"></div>
+      </section>
+    </main>
+
+    <script type="module" src="report.js"></script>
+  </body>
+</html>

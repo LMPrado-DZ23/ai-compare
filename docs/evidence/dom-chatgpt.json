@@ -1,0 +1,37 @@
+{
+  "id": "chatgpt",
+  "url": "https://chatgpt.com/",
+  "title": "ChatGPT",
+  "inputs": [
+    {
+      "tag": "div",
+      "attrs": {
+        "class": "ProseMirror ProseMirror-focused",
+        "role": "textbox",
+        "aria-label": "Pergunte ao ChatGPT",
+        "contenteditable": "true"
+      },
+      "visible": true,
+      "rect": {
+        "x": 692,
+        "y": 436,
+        "w": 522,
+        "h": 26
+      }
+    }
+  ],
+  "responses": [
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {},
+      "rect": {
+        "w": 522,
+        "h": 26
+      },
+      "textLen": 19,
+      "sample": "Responda apenas: ok"
+    }
+  ],
+  "error": ""
+}

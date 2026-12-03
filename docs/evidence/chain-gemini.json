@@ -1,0 +1,64 @@
+{
+  "id": "gemini",
+  "typed": {
+    "ok": true,
+    "tag": "DIV"
+  },
+  "submitted": "button",
+  "chains": [
+    [
+      {
+        "tag": "div",
+        "cls": "content-wrapper",
+        "attrs": {},
+        "textLen": 153
+      },
+      {
+        "tag": "bard-sidenav-content",
+        "cls": "",
+        "attrs": {},
+        "textLen": 153
+      },
+      {
+        "tag": "bard-sidenav-container",
+        "cls": "",
+        "attrs": {},
+        "textLen": 350
+      },
+      {
+        "tag": "side-navigation-v2",
+        "cls": "content enable-mweb-nav-improvements lr26",
+        "attrs": {},
+        "textLen": 350
+      }
+    ],
+    [
+      {
+        "tag": "div",
+        "cls": "main-content ng-trigger ng-trigger-routeChangeAnimation",
+        "attrs": {
+          "id": "xap-skip-link-target"
+        },
+        "textLen": 153
+      },
+      {
+        "tag": "div",
+        "cls": "content-wrapper",
+        "attrs": {},
+        "textLen": 153
+      },
+      {
+        "tag": "bard-sidenav-content",
+        "cls": "",
+        "attrs": {},
+        "textLen": 153
+      },
+      {
+        "tag": "bard-sidenav-container",
+        "cls": "",
+        "attrs": {},
+        "textLen": 350
+      }
+    ]
+  ]
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare · Linha do tempo</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Navegação">
+        <img class="sidebar-logo" src="../icons/brand/dz23-48.png" alt="" aria-hidden="true" />
+        <nav class="nav" aria-label="Principal">
+          <a class="nav-item" href="home.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+            Início
+          </a>
+          <a class="nav-item" href="options.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 9h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 2Z"/></svg>
+            Configurações
+          </a>
+          <a class="nav-item" href="history.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            Histórico
+          </a>
+          <a class="nav-item" href="tasks.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            Tarefas agendadas
+          </a>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="avatar" aria-hidden="true">AR</span>
+          <span class="sidebar-user">
+            <span class="who">Anônimo</span>
+            <span class="plan">Grátis · sem conta</span>
+          </span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <h1 class="page-title" id="title">Linha do tempo</h1>
+
+        <section class="card" aria-labelledby="summaryTitle">
+          <div class="section-head">
+            <h2 class="section-title" id="summaryTitle">Execução</h2>
+            <span class="hint" id="summary"></span>
+          </div>
+          <p class="hint" id="prompt"></p>
+          <div class="actions">
+            <button id="copyMarkdown" class="btn" type="button" disabled>Copiar Markdown</button>
+            <button id="exportMarkdown" class="btn" type="button" disabled>Exportar .md</button>
+            <a id="reopen" class="btn" href="home.html" hidden>Refazer no comparador</a>
+          </div>
+        </section>
+
+        <div id="entries" class="timeline"></div>
+        <p class="hint" id="empty" hidden>Nenhuma execução salva. Rode uma comparação primeiro.</p>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="timeline.js"></script>
+  </body>
+</html>

@@ -1,0 +1,168 @@
+{
+  "id": "gemini",
+  "url": "https://gemini.google.com/app",
+  "title": "Google Gemini",
+  "inputs": [
+    {
+      "tag": "div",
+      "attrs": {
+        "class": "ql-editor ql-blank textarea new-input-ui rich-query-formatting-enabled input-url-linkification-enabled inline-chips-enab",
+        "role": "textbox",
+        "aria-label": "Insira um comando para o Gemini",
+        "contenteditable": "true"
+      },
+      "visible": true,
+      "rect": {
+        "x": 724,
+        "y": 437,
+        "w": 440,
+        "h": 24
+      }
+    },
+    {
+      "tag": "div",
+      "attrs": {
+        "class": "ql-clipboard",
+        "contenteditable": "true"
+      },
+      "visible": false,
+      "rect": {
+        "x": -99276,
+        "y": 449,
+        "w": 0,
+        "h": 1
+      }
+    }
+  ],
+  "responses": [
+    {
+      "selector": "[class*=\"markdown\"]",
+      "tag": "chat-app",
+      "attrs": {
+        "class": "side-nav-open enable-lr26-markdown-styling lr26 ng-tns-c3012342329-0 mweb-header-ogb-allowed"
+      },
+      "rect": {
+        "w": 1707,
+        "h": 898
+      },
+      "textLen": 240,
+      "sample": "Gemini\nNova conversa\nBiblioteca\nImagens\nProgramado\nPersonalizar\nMais\nNotebooks\nNovo notebook\nTodas\nC"
+    },
+    {
+      "selector": "[class*=\"markdown\"]",
+      "tag": "infinite-scroller",
+      "attrs": {
+        "class": "chat-history enable-lm-fast-follows enable-lm-fast-follows-phase-2 enable-lr26-markdown-styling hide-turns-in-zero-state"
+      },
+      "rect": {
+        "w": 1419,
+        "h": 837
+      },
+      "textLen": 19,
+      "sample": "Por onde começamos?"
+    },
+    {
+      "selector": "[class*=\"message\"]",
+      "tag": "div",
+      "attrs": {
+        "class": "blur-bg visible-primary-message"
+      },
+      "rect": {
+        "w": 1419,
+        "h": 391
+      },
+      "textLen": 0,
+      "sample": ""
+    },
+    {
+      "selector": "[class*=\"message\"]",
+      "tag": "div",
+      "attrs": {
+        "class": "top-section-container visible-primary-message lm-centered ng-star-inserted"
+      },
+      "rect": {
+        "w": 1419,
+        "h": 361
+      },
+      "textLen": 19,
+      "sample": "Por onde começamos?"
+    },
+    {
+      "selector": "[class*=\"message\"]",
+      "tag": "div",
+      "attrs": {
+        "class": "assistant-messages-primary-container visible-primary-message lm open ng-star-inserted"
+      },
+      "rect": {
+        "w": 840,
+        "h": 84
+      },
+      "textLen": 19,
+      "sample": "Por onde começamos?"
+    },
+    {
+      "selector": "[class*=\"message\"]",
+      "tag": "span",
+      "attrs": {
+        "class": "message-text"
+      },
+      "rect": {
+        "w": 370,
+        "h": 45
+      },
+      "textLen": 19,
+      "sample": "Por onde começamos?"
+    },
+    {
+      "selector": "[class*=\"message\"]",
+      "tag": "div",
+      "attrs": {
+        "class": "cdk-describedby-message-container cdk-visually-hidden"
+      },
+      "rect": {
+        "w": 1,
+        "h": 1
+      },
+      "textLen": 0,
+      "sample": ""
+    },
+    {
+      "selector": "[class*=\"response\"]",
+      "tag": "div",
+      "attrs": {
+        "class": "response-tts-container hidden ng-star-inserted"
+      },
+      "rect": {
+        "w": 0,
+        "h": 0
+      },
+      "textLen": 0,
+      "sample": ""
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {},
+      "rect": {
+        "w": 440,
+        "h": 24
+      },
+      "textLen": 0,
+      "sample": ""
+    },
+    {
+      "selector": "main p",
+      "tag": "p",
+      "attrs": {
+        "class": "gds-body-s empty-disclaimer desktop-spacing ng-star-inserted"
+      },
+      "rect": {
+        "w": 817,
+        "h": 17
+      },
+      "textLen": 0,
+      "sample": ""
+    }
+  ],
+  "error": ""
+}

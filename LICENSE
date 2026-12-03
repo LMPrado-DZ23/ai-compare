@@ -1,6 +1,6 @@
-MIT License
+﻿MIT License
 
-Copyright (c) 2026 DZ23 — Leandro Prado
+Copyright (c) 2026 DZ23
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Product names, logos and trademarks referenced in this application (ChatGPT,
-Claude, Gemini, Grok, DeepSeek, Qwen, Kimi, Mistral, Copilot, Perplexity,
-NotebookLM, Poe, HuggingChat, OpenRouter, Groq, Cerebras, Manus, Genspark,
-Lovable, v0, Replit, Bolt, Cursor, Ollama, Z.ai, MiniMax, Doubao, LMArena,
-Consensus, Elicit) belong to their respective owners. This project is an
-independent workspace that links to their official sites; it is not
-affiliated with, endorsed by, or sponsored by any of them.

@@ -1,0 +1,57 @@
+{
+  "id": "deepseek",
+  "status": "ok",
+  "candidates": [
+    {
+      "selector": "div.ds-markdown.ds-assistant-message-main-content",
+      "auth": "",
+      "cls": "ds-markdown ds-assistant-message-main-content",
+      "len": 14,
+      "sample": "calibragem 123"
+    },
+    {
+      "selector": "p.ds-markdown-paragraph",
+      "auth": "",
+      "cls": "ds-markdown-paragraph",
+      "len": 14,
+      "sample": "calibragem 123"
+    },
+    {
+      "selector": "div.d29f3d7d.ds-message._63c77b1",
+      "auth": "",
+      "cls": "d29f3d7d ds-message _63c77b1",
+      "len": 31,
+      "sample": "Responda apenas: calibragem 123"
+    },
+    {
+      "selector": "div.ds-markdown",
+      "auth": "",
+      "cls": "ds-markdown",
+      "len": 125,
+      "sample": "We need answer only \"calibragem 123\"? User says Responda apenas: calibragem 123. Likely wa"
+    },
+    {
+      "selector": "p.ds-markdown-paragraph",
+      "auth": "",
+      "cls": "ds-markdown-paragraph",
+      "len": 125,
+      "sample": "We need answer only \"calibragem 123\"? User says Responda apenas: calibragem 123. Likely wa"
+    },
+    {
+      "selector": "div.ds-message._63c77b1",
+      "auth": "",
+      "cls": "ds-message _63c77b1",
+      "len": 163,
+      "sample": "Thought for 1 second We need answer only \"calibragem 123\"? User says Responda apenas: cali"
+    }
+  ],
+  "error": "",
+  "typed": {
+    "ok": true,
+    "tag": "TEXTAREA",
+    "cls": "_27c9245 ds-scroll-area ds-scroll-area--show-on-focus-within ds-scroll-area--ena"
+  },
+  "submitted": {
+    "via": "enter"
+  }
+}

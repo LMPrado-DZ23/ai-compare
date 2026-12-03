@@ -1,362 +1,332 @@
 /**
- * E2E da extensão MV3 com Chromium real.
+ * E2E: carrega a extensao em Chromium real e exercita as paginas.
  *
- *   node e2e/extension.mjs
- *
- * Cobre: app.html com painéis embutidos, compare.html (q/sites/lote),
- * isolamento de origem no postMessage e regressão do site na Vercel.
+ * Prova que o pacote de dist/ e carregavel e que as telas principais montam.
+ * NAO prova automacao em site real: isso exige conta logada em cada plataforma
+ * (ver docs/limitacoes.md).
  */
-import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+
 import assert from 'node:assert/strict';
+import { mkdir, rm } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { createRelay } from '../relay/server.js';
+import { PROVIDERS } from '../src/core/catalog.js';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-const artifacts = fileURLToPath(new URL('./artifacts/', import.meta.url));
-await mkdir(artifacts, { recursive: true });
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..');
+const dist = join(root, 'dist');
+const profile = join(root, '.tmp', 'e2e-profile');
+const shots = join(root, 'docs', 'evidence');
 
-const build = spawn(process.execPath, ['scripts/build-extension.mjs'], { cwd: root, stdio: 'inherit' });
-await new Promise((resolve, reject) => {
-  build.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('build-extension falhou'))));
-});
-
-const extensionPath = join(root, 'dist-extension');
-const profile = await mkdtemp(join(tmpdir(), 'dz23-ext-'));
 const results = [];
-let context;
-
-async function scenario(name, fn) {
-  try {
-    await fn();
-    results.push({ name, ok: true });
-    console.log(`[ok]   ${name}`);
-  } catch (error) {
-    results.push({ name, ok: false, error });
-    console.error(`[FAIL] ${name}\n       ${String(error?.message ?? error).split('\n').slice(0, 5).join('\n       ')}`);
-  }
+function pass(name, detail = '') {
+  results.push(`PASS ${name}${detail ? ` — ${detail}` : ''}`);
+  console.log(results.at(-1));
+}
+function fail(name, error) {
+  const message = error instanceof Error ? error.message : String(error);
+  results.push(`FAIL ${name} — ${message}`);
+  console.error(results.at(-1));
 }
 
-try {
-  context = await chromium.launchPersistentContext(profile, {
+async function extensionId(context) {
+  const workers = context.serviceWorkers();
+  if (workers.length) return new URL(workers[0].url()).host;
+  const worker = await context.waitForEvent('serviceworker', { timeout: 15000 });
+  return new URL(worker.url()).host;
+}
+
+async function main() {
+  await rm(profile, { recursive: true, force: true });
+  await mkdir(profile, { recursive: true });
+  await mkdir(shots, { recursive: true });
+
+  const context = await chromium.launchPersistentContext(profile, {
     headless: false,
-    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+    args: [
+      `--disable-extensions-except=${dist}`,
+      `--load-extension=${dist}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-features=Translate'
+    ]
   });
 
-  let worker = context.serviceWorkers()[0];
-  if (!worker) {
-    try {
-      worker = await context.waitForEvent('serviceworker', { timeout: 15000 });
-    } catch {
-      throw new Error('service worker não registrou: precisa de display (xvfb-run no Linux)');
-    }
+  const relay = createRelay();
+  const relayPort = await relay.listen(0);
+  const consoleErrors = [];
+
+  try {
+    const id = await extensionId(context);
+    const worker = context.serviceWorkers()[0];
+    pass('extensao carregada', `id ${id}`);
+
+    /* ----------------------------------------------------------------- home */
+    const home = await context.newPage();
+    await home.setViewportSize({ width: 1440, height: 1000 });
+    await home.goto(`chrome-extension://${id}/ui/home.html`, { waitUntil: 'domcontentloaded' });
+    await home.waitForSelector('#models .tile', { timeout: 10000 });
+    assert.equal(await home.title(), 'Arena', 'titulo da home deveria ser Arena');
+
+    const models = await home.locator('#models .tile[data-id]').count();
+    assert.equal(models, PROVIDERS.length, `esperava ${PROVIDERS.length} modelos, veio ${models}`);
+    const agents = await home.locator('#agents .tile').count();
+    assert.equal(agents, 8, `esperava 8 agentes, veio ${agents}`);
+    const navs = await home.locator('.sidebar .nav-item').count();
+    assert.ok(navs >= 5, `navegacao incompleta: ${navs}`);
+    pass('home: modelos, agentes e navegacao', `${models} modelos, ${agents} agentes, ${navs} itens`);
+
+    const chatgptTile = home.locator('#models .tile[data-id="chatgpt"]');
+    await home.screenshot({ path: join(shots, 'home.png') });
+    pass('screenshot da home');
+
+    const pressedBefore = await chatgptTile.getAttribute('aria-pressed');
+    await chatgptTile.click();
+    await home.waitForTimeout(250);
+    const pressedAfter = await chatgptTile.getAttribute('aria-pressed');
+    assert.notEqual(pressedBefore, pressedAfter, 'clicar no modelo deveria alternar');
+    pass('tile de modelo alterna', `${pressedBefore} -> ${pressedAfter}`);
+
+    // Favoritos: semeia uma execucao e confere que a sidebar renderiza.
+    await worker.evaluate(() =>
+      chrome.storage.local.set({
+        favoriteRuns: [{ id: 'run_fav', createdAt: Date.now(), prompt: 'Favorito de teste', panels: [] }]
+      })
+    );
+    await home.reload({ waitUntil: 'domcontentloaded' });
+    await home.waitForSelector('#favoritesList:not([hidden])', { timeout: 10000 });
+    const favoriteText = String(await home.locator('#favoritesList').textContent());
+    assert.match(favoriteText, /Favorito de teste/);
+    pass('favoritos aparecem na sidebar');
+
+    await home.fill('#q', 'Qual o melhor banco digital do Brasil?');
+    const [compareFromHome] = await Promise.all([
+      context.waitForEvent('page', { timeout: 15000 }),
+      home.press('#q', 'Enter')
+    ]);
+    await compareFromHome.waitForLoadState('domcontentloaded');
+    assert.match(compareFromHome.url(), /compare\.html\?q=/, `url inesperada: ${compareFromHome.url()}`);
+    pass('envio da home abre o comparador');
+    await compareFromHome.close();
+    await home.close();
+
+    /* ---------------------------------------------------------- comparador */
+    const page = await context.newPage();
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return;
+      const url = message.location()?.url || '';
+      if (url.startsWith('chrome-extension://')) consoleErrors.push(`${url}: ${message.text()}`);
+    });
+
+    await page.goto(`chrome-extension://${id}/ui/compare.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#chips .chip', { state: 'attached', timeout: 10000 });
+
+    const chips = await page.locator('#chips .chip').count();
+    assert.equal(chips, PROVIDERS.length, `esperava ${PROVIDERS.length} chips, veio ${chips}`);
+    pass(`${PROVIDERS.length} plataformas no seletor`);
+
+    const panels = await page.locator('#panels .panel').count();
+    assert.ok(panels >= 1 && panels <= 9, `paineis fora do limite: ${panels}`);
+    pass('paineis montados', `${panels} paineis`);
+
+    const panelIds = await page
+      .locator('#panels .panel')
+      .evaluateAll((nodes) => nodes.map((node) => node.dataset.provider));
+    const catalog = new Map(PROVIDERS.map((provider) => [provider.id, provider]));
+    const expectedFrames = panelIds.filter((id) => catalog.get(id)?.embed !== false).length;
+    const frames = await page.locator('#panels iframe').count();
+    assert.equal(frames, expectedFrames, `paineis embutiveis deveriam ter iframe (${expectedFrames}), veio ${frames}`);
+    pass('iframes criados', `${frames} de ${panels} (os demais abrem em aba)`);
+
+    // Alternar uma plataforma muda o numero de paineis.
+    const before = await page.locator('#panels .panel').count();
+    await page.click('#modelsToggle');
+    await page.waitForTimeout(200);
+    await page.locator('#chips .chip').nth(5).click();
+    await page.waitForTimeout(300);
+    const after = await page.locator('#panels .panel').count();
+    assert.notEqual(before, after, 'clicar no chip deveria adicionar ou remover painel');
+    pass('chip alterna painel', `${before} -> ${after}`);
+
+    // Enviar sem prompt precisa recusar com mensagem, sem quebrar.
+    await page.locator('#run').click();
+    const status = await page.locator('#status').textContent();
+    assert.match(String(status), /pergunta/i, `status inesperado: ${status}`);
+    pass('validacao de prompt vazio');
+
+    await page.screenshot({ path: join(shots, 'compare.png'), fullPage: false });
+    pass('screenshot do comparador');
+
+    // Pipeline de job: preencher e disparar tem de sair do estado "ociosa".
+    await page.fill('#prompt', 'Qual o melhor banco digital do Brasil hoje?');
+    await page.click('#run');
+    await page.waitForTimeout(1200);
+    const runStatus = String(await page.locator('#status').textContent());
+    assert.match(runStatus, /Rodando|responderam|resposta/i, `status apos iniciar: ${runStatus}`);
+    pass('job iniciado', runStatus.slice(0, 48));
+
+    const states = await page.locator('#panels .dot').evaluateAll((nodes) => nodes.map((node) => node.dataset.state));
+    assert.ok(states.some((state) => state !== 'idle'), `nenhum painel saiu de ociosa: ${states.join(',')}`);
+    pass('painel saiu de ociosa', states.join(','));
+
+    await page.click('#analysisToggle');
+    await page.waitForTimeout(250);
+    const favorite = page.locator('#favorite');
+    assert.equal(await favorite.isDisabled(), false, 'botao Favoritar deveria habilitar depois de iniciar');
+    await favorite.click();
+    await page.waitForTimeout(400);
+    assert.match(String(await favorite.textContent()), /Favoritado|Favoritar/);
+    pass('favoritar execucao pelo comparador');
+
+    // A liberacao de enquadramento tem que existir e ser estreita.
+    // Cada aba do comparador registra seu proprio conjunto de regras; o
+    // numero absoluto depende de quantas abas ficaram abertas.
+    await page.waitForTimeout(400);
+    const rules = await worker.evaluate(async () => chrome.declarativeNetRequest.getSessionRules());
+    assert.ok(rules.length >= 24, `regras DNR inesperadas: ${rules.length}`);
+    const bad = rules.filter((rule) => (rule.condition?.resourceTypes || []).some((type) => type !== 'sub_frame'));
+    assert.deepEqual(bad, [], 'DNR nao pode atingir main_frame');
+    const scoped = rules.every((rule) => Array.isArray(rule.condition?.tabIds) && rule.condition.tabIds.length === 1);
+    assert.ok(scoped, 'toda regra DNR deve estar presa a uma aba');
+    const removed = rules.every((rule) => {
+      const response = rule.action?.responseHeaders || [];
+      const request = rule.action?.requestHeaders || [];
+      return response.every((header) => header.operation === 'remove') && request.every((header) => header.operation === 'set');
+    });
+    assert.ok(removed, 'DNR deveria apenas remover headers');
+    pass('DNR restrita a sub_frame', `${rules.length} regras, por aba, apenas remocao`);
+
+    /* -------------------------------------------------------------- opcoes */
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${id}/ui/options.html`, { waitUntil: 'domcontentloaded' });
+    await options.waitForSelector('#providers .provider', { timeout: 10000 });
+    const providers = await options.locator('#providers .provider').count();
+    assert.equal(providers, PROVIDERS.length, `esperava ${PROVIDERS.length} checkboxes, veio ${providers}`);
+    assert.ok(await options.locator('.sidebar').isVisible(), 'opcoes sem sidebar');
+    assert.match(String(await options.locator('.page-title').textContent()), /Configura/);
+    pass(`${PROVIDERS.length} plataformas nas opcoes`);
+
+    const presets = await options.locator('#apiPreset option').count();
+    assert.ok(presets >= 6, `presets insuficientes: ${presets}`);
+    pass('presets de API', `${presets - 1} disponiveis`);
+
+    await options.screenshot({ path: join(shots, 'options.png') });
+    pass('screenshot das opcoes');
+
+    /* --------------------------------------------------------------- tarefas */
+    const tasks = await context.newPage();
+    await tasks.goto(`chrome-extension://${id}/ui/tasks.html`, { waitUntil: 'domcontentloaded' });
+    await tasks.waitForSelector('#taskProviders .provider', { timeout: 10000 });
+    const providerBoxes = await tasks.locator('#taskProviders .provider').count();
+    assert.equal(providerBoxes, PROVIDERS.length, `esperava ${PROVIDERS.length} modelos na tarefa, veio ${providerBoxes}`);
+
+    await tasks.fill('#taskPrompt', 'Qual o melhor banco digital para PJ hoje?');
+    await tasks.fill('#taskEmail', 'dono@exemplo.com');
+    await tasks.locator('#taskProviders .provider input').nth(0).check();
+    await tasks.locator('#taskProviders .provider input').nth(1).check();
+    await tasks.click('#createTask');
+    await tasks.waitForSelector('#tasks .row', { timeout: 5000 });
+    const taskRows = await tasks.locator('#tasks .row').count();
+    assert.equal(taskRows, 1, `esperava 1 tarefa, veio ${taskRows}`);
+    pass('tarefa agendada pela UI');
+
+    await tasks.screenshot({ path: join(shots, 'tasks.png') });
+    pass('screenshot das tarefas');
+    await tasks.close();
+
+    const alarm = await worker.evaluate(async () => chrome.alarms.get('arena-tasks'));
+    assert.ok(alarm, 'alarme de tarefas não foi criado');
+    pass('alarme de tarefas registrado', alarm ? `a cada ${alarm.periodInMinutes} min` : '');
+
+    /* ------------------------------------------------------------- timeline */
+    const seed = await context.newPage();
+    await seed.goto(`chrome-extension://${id}/ui/history.html`, { waitUntil: 'domcontentloaded' });
+    await seed.evaluate(async () => {
+      const store = await import('/core/store.js');
+      await store.saveRun({
+        id: 'run_e2e_timeline',
+        createdAt: Date.now(),
+        prompt: 'Timeline de teste',
+        panels: [
+          {
+            providerId: 'chatgpt',
+            name: 'ChatGPT',
+            status: 'done',
+            text: 'Resposta sintética longa o suficiente para o teste da timeline.',
+            shareUrl: 'https://chatgpt.com/share/e2e'
+          }
+        ],
+        analysis: 'Análise sintética'
+      });
+    });
+    await seed.close();
+
+    const timeline = await context.newPage();
+    await timeline.goto(`chrome-extension://${id}/ui/timeline.html`, { waitUntil: 'domcontentloaded' });
+    await timeline.waitForSelector('.entry', { timeout: 10000 });
+    const entries = await timeline.locator('.entry').count();
+    assert.equal(entries, 1, `esperava 1 entrada, veio ${entries}`);
+    assert.match(String(await timeline.locator('.entry-text').textContent()), /Resposta sintética/);
+    assert.equal(await timeline.locator('#exportMarkdown').isDisabled(), false, 'export deveria habilitar');
+    pass('timeline renderiza e habilita export');
+    await timeline.screenshot({ path: join(shots, 'timeline.png') });
+    pass('screenshot da timeline');
+    await timeline.close();
+
+    /* --------------------------------------------------------------- remote */
+    const remote = await context.newPage();
+    await remote.goto(`chrome-extension://${id}/ui/remote.html`, { waitUntil: 'domcontentloaded' });
+    await remote.waitForFunction(() => {
+      const node = document.querySelector('#fingerprint');
+      return node && node.textContent && node.textContent !== '…';
+    }, { timeout: 10000 });
+    const fingerprint = String(await remote.locator('#fingerprint').textContent());
+    assert.equal(fingerprint.length, 32, `fingerprint inesperado: ${fingerprint}`);
+
+    await remote.fill('#relayUrl', `http://127.0.0.1:${relayPort}`);
+    await remote.click('#connect');
+    await remote.waitForFunction(() => document.querySelector('#relayStatus')?.textContent === 'conectado', { timeout: 15000 });
+    pass('remote conectado ao relay local');
+
+    await remote.click('#makeTicket');
+    await remote.waitForSelector('#ticketBox:not([hidden])', { timeout: 10000 });
+    const ticketCode = String(await remote.locator('#ticketCode').textContent());
+    assert.match(ticketCode, /^t_/, `ticket inesperado: ${ticketCode}`);
+    pass('ticket de pareamento gerado', ticketCode.slice(0, 12));
+    await remote.screenshot({ path: join(shots, 'remote.png') });
+    pass('screenshot do remote');
+    await remote.close();
+
+    /* ----------------------------------------------------------------- geo */
+    const geo = await context.newPage();
+    await geo.goto(`chrome-extension://${id}/ui/report.html`, { waitUntil: 'domcontentloaded' });
+    await geo.waitForSelector('#status', { timeout: 10000 });
+    await geo.waitForTimeout(500);
+    const geoStatus = String(await geo.locator('#status').textContent());
+    assert.match(geoStatus, /execu|compara/i, `status do GEO inesperado: ${geoStatus}`);
+    pass('pagina GEO responde', geoStatus.slice(0, 60));
+
+    await geo.screenshot({ path: join(shots, 'geo.png') });
+    pass('screenshot do GEO');
+
+    /* -------------------------------------------------------------- console */
+    assert.deepEqual(consoleErrors, [], `erros de console na extensao:\n${consoleErrors.join('\n')}`);
+    pass('sem erro de console na extensao');
+
+    console.log(`\nE2E: ${results.filter((line) => line.startsWith('PASS')).length} PASS, 0 FAIL`);
+  } catch (error) {
+    fail('e2e', error);
+    console.log(`\nE2E: ${results.filter((line) => line.startsWith('PASS')).length} PASS, 1 FAIL`);
+    process.exitCode = 1;
+  } finally {
+    await context.close();
+    await relay.close().catch(() => {});
   }
-  const extensionId = new URL(worker.url()).host;
-  assert.match(extensionId, /^[a-p]{32}$/);
-  console.log(`       extensão ${extensionId}`);
-
-  const page = await context.newPage();
-  const errors = [];
-  const origin = `chrome-extension://${extensionId}`;
-  page.on('pageerror', (error) => {
-    // Erros de desafio/anti-bot dentro dos iframes de terceiros não são do app.
-    const stack = String(error.stack ?? '');
-    if (!stack.includes(origin)) return;
-    errors.push(error.message);
-  });
-  page.on('requestfailed', (request) => {
-    if (request.url().startsWith(origin)) errors.push(`request failed: ${request.url()}`);
-  });
-
-  await page.goto(`chrome-extension://${extensionId}/app.html`);
-  await page.waitForSelector('#main .view');
-
-  await scenario('padrão embute os chats reais; abas orquestradas ficam opcionais', async () => {
-    assert.equal(await page.locator('article.panel').count(), 4);
-    assert.equal(await page.locator('iframe[data-frame]').count(), 3, 'chatgpt, claude e deepseek são painéis; Gemini usa aba');
-    assert.equal(await page.locator('#execution-mode').inputValue(), 'embeds');
-    const frames = await page.evaluate(() =>
-      [...document.querySelectorAll('iframe[data-frame]')].map((frame) => ({
-        provider: frame.dataset.frame,
-        src: frame.getAttribute('src'),
-      })),
-    );
-    const byProvider = Object.fromEntries(frames.map((frame) => [frame.provider, frame.src]));
-    assert.match(byProvider.chatgpt, /^https:\/\/chatgpt\.com\//);
-    assert.match(byProvider.claude, /^https:\/\/claude\.ai\//);
-    assert.match(byProvider.deepseek, /^https:\/\/chat\.deepseek\.com\//);
-    assert.ok((await page.locator('[data-action="connect-provider"]').count()) >= 3, 'cada painel precisa de Conectar');
-    assert.equal(await page.locator('#debate-mode option').count(), 10, 'faltam os 10 modos de debate');
-    assert.equal(await page.locator('[data-action="start-debate"]').count(), 1);
-    await page.screenshot({ path: `${artifacts}09-app-extension.png`, fullPage: true });
-
-    await page.selectOption('#execution-mode', 'tabs');
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator('iframe[data-frame]').count(), 0, 'aba orquestrada não carrega iframe');
-    assert.equal(await page.locator('article.panel[data-mode="tabs"]').count(), 4);
-    await page.selectOption('#execution-mode', 'embeds');
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator('iframe[data-frame]').count(), 3);
-  });
-
-  await scenario('aba orquestrada real abre e devolve falha tipada quando não há sessão', async () => {
-    const reply = await page.evaluate(async () => {
-      const opened = await chrome.runtime.sendMessage({
-        type: 'DZ23_OPEN_TAB',
-        missionId: 'e2e-mission',
-        providerId: 'chatgpt',
-        url: 'https://chatgpt.com/',
-      });
-      if (!opened?.ok) return { opened };
-      const asked = await chrome.runtime.sendMessage({
-        type: 'DZ23_TAB_ASK',
-        missionId: 'e2e-mission',
-        providerId: 'chatgpt',
-        text: 'teste de fumaça (não deve enviar sem sessão)',
-      });
-      return { opened, asked };
-    });
-    assert.equal(reply.opened.ok, true, `aba não abriu: ${JSON.stringify(reply.opened)}`);
-    assert.equal(typeof reply.opened.tabId, 'number');
-    assert.equal(reply.asked.ok, false, 'sem sessão a resposta tem de ser falha tipada');
-    assert.match(String(reply.asked.reason ?? ''), /login|aba não|tempo|sem resposta|campo|recus/i);
-    await page.evaluate(() =>
-      chrome.runtime.sendMessage({ type: 'DZ23_CLOSE_TABS', missionId: 'e2e-mission' }),
-    );
-  });
-
-  await scenario('Minhas conexões verifica sessão real por provedor', async () => {
-    await page.click('[data-nav="directory"]');
-    await page.waitForSelector('#connections .connection-row');
-    assert.equal(await page.locator('#connections .connection-row').count(), 37, 'catálogo precisa seguir com 37 plataformas');
-    assert.equal(await page.locator('#connections [data-action="check-connections"]').count(), 1);
-    await page.click('#connections [data-action="check-connections"]');
-    await page.waitForFunction(
-      () => {
-        const row = document.querySelector('#connections [data-connection="chatgpt"]');
-        return Boolean(row && row.dataset.state && row.dataset.state !== 'checking');
-      },
-      null,
-      { timeout: 90000 },
-    );
-    await page.waitForTimeout(2000);
-    const chatgpt = await page.getAttribute('#connections [data-connection="chatgpt"]', 'data-state');
-    assert.ok(
-      ['login', 'expired', 'connected', 'unavailable', 'untested'].includes(chatgpt),
-      `estado inesperado para chatgpt: ${chatgpt}`,
-    );
-    const states = await page.$$eval('#connections .connection-row', (rows) => rows.map((row) => row.dataset.state));
-    assert.ok(states.includes('untested'), 'provedores não verificados devem aparecer como não testados');
-    await page.screenshot({ path: `${artifacts}14-minhas-conexoes.png`, fullPage: true });
-    await page.click('[data-nav="workspace"]');
-    await page.waitForSelector('#main .view');
-  });
-
-  await scenario('layouts 1–9, expandir com Esc e screenshots em três larguras', async () => {
-    await page.goto(`chrome-extension://${extensionId}/app.html#/workspace`);
-    await page.waitForSelector('#execution-mode', { timeout: 20000 });
-    if ((await page.locator('iframe[data-frame]').count()) === 0) {
-      await page.selectOption('#execution-mode', 'embeds');
-      await page.waitForTimeout(600);
-    }
-    await page.waitForSelector('article.panel-frame', { timeout: 20000 });
-    assert.equal(await page.locator('.layout-btn').count(), 6, 'faltam os botões de layout');
-    await page.click('[data-action="set-layout"][data-layout="4"]');
-    assert.match(await page.locator('.panel-grid').getAttribute('data-layout'), /^4$/);
-    assert.ok((await page.locator('.panel-grid').getAttribute('class')).includes('layout-4'));
-
-    const firstPanel = page.locator('article.panel-frame').first();
-    const provider = await firstPanel.getAttribute('data-provider');
-    await page.click(`article.panel-frame[data-provider="${provider}"] [data-action="expand-frame"]`);
-    assert.equal(await firstPanel.evaluate((node) => node.classList.contains('is-expanded')), true);
-    assert.equal(await page.evaluate(() => document.body.classList.contains('has-expanded')), true);
-    await page.keyboard.press('Escape');
-    assert.equal(await firstPanel.evaluate((node) => node.classList.contains('is-expanded')), false);
-
-    for (const [width, height, name] of [
-      [1366, 900, '11-workspace-1366.png'],
-      [1920, 1080, '12-workspace-1920.png'],
-      [2560, 1440, '13-workspace-2560.png'],
-    ]) {
-      await page.setViewportSize({ width, height });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: `${artifacts}${name}`, fullPage: false });
-    }
-    await page.setViewportSize({ width: 1280, height: 800 });
-  });
-
-  await scenario('content script responde pronto em ao menos um iframe real', async () => {
-    const loaded = await page
-      .waitForFunction(
-        () =>
-          [...document.querySelectorAll('[data-frame-status]')].some((node) =>
-            /pronto|carregado|prompt/i.test(node.textContent ?? ''),
-          ),
-        null,
-        { timeout: 30000 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    const frames = page.frames().map((frame) => frame.url());
-    const providerFrames = frames.filter((url) => /^https:\/\/(chatgpt\.com|claude\.ai|chat\.deepseek\.com)/.test(url));
-    console.log(`       frames de provedor carregados: ${providerFrames.length} (${providerFrames.join(', ') || 'nenhum'})`);
-    if (!loaded && providerFrames.length === 0) {
-      console.log('       NOT_TESTED: nenhum provedor carregou neste ambiente (rede/anti-bot)');
-      return;
-    }
-    assert.ok(providerFrames.length >= 1, 'nenhum iframe de provedor carregou');
-  });
-
-  await scenario('postMessage de origem não permitida é ignorado', async () => {
-    const before = await page.evaluate(() => document.querySelectorAll('.toast').length);
-    const changed = await page.evaluate(() => {
-      const frame = document.querySelector('iframe[data-frame]');
-      if (!frame || !frame.contentWindow) return 'sem-frame';
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: 'https://evil.example',
-          source: frame.contentWindow,
-          data: { source: 'dz23-content', type: 'DZ23_ANSWER', id: 'forged-1234', text: 'RESPOSTA FORJADA' },
-        }),
-      );
-      return 'enviado';
-    });
-    if (changed === 'sem-frame') {
-      console.log('       NOT_TESTED: sem iframe para forjar origem');
-      return;
-    }
-    await page.waitForTimeout(600);
-    const after = await page.evaluate(() => ({
-      toasts: [...document.querySelectorAll('.toast')].map((node) => node.textContent ?? ''),
-      captured: document.body.innerText.includes('RESPOSTA FORJADA'),
-    }));
-    assert.equal(after.captured, false, 'resposta forjada foi aceita');
-    assert.ok(after.toasts.length <= before + 1, 'toast inesperado após mensagem forjada');
-  });
-
-  await scenario('compare.html respeita q/sites/columns e abre lote', async () => {
-    const compare = await context.newPage();
-    await compare.goto(
-      `chrome-extension://${extensionId}/compare.html?q=Teste%20de%20painel&sites=chatgpt,claude,deepseek&columns=3`,
-    );
-    await compare.waitForSelector('#grid .panel');
-    assert.equal(await compare.locator('#grid .panel').count(), 3);
-    assert.equal(await compare.locator('#grid iframe').count(), 3);
-    assert.equal(await compare.inputValue('#prompt'), 'Teste de painel');
-    assert.equal(await compare.inputValue('#columns'), '3');
-    await compare.click('#send');
-    await compare.waitForFunction(() => /Enviando|responderam/i.test(document.querySelector('#status')?.textContent ?? ''));
-    await compare.click('#batch-toggle');
-    assert.equal(await compare.locator('#batch').isVisible(), true);
-    await compare.fill('#queue', 'Primeira pergunta\nSegunda pergunta');
-    await compare.screenshot({ path: `${artifacts}10-compare-extension.png`, fullPage: true });
-    await compare.close();
-  });
-
-  await scenario('página externa não embute nem comanda provedores', async () => {
-    const malicious = await context.newPage();
-    await malicious.setContent(
-      '<!doctype html><title>maliciosa</title><iframe id="probe" src="https://chatgpt.com/" width="800" height="600"></iframe>',
-    );
-    await malicious.waitForTimeout(4000);
-    const loaded = malicious.frames().some((frame) => frame.url().startsWith('https://chatgpt.com'));
-    assert.equal(loaded, false, 'página externa conseguiu embutir o provedor');
-    await malicious.evaluate(() => {
-      const frame = document.getElementById('probe');
-      frame?.contentWindow?.postMessage(
-        { source: 'dz23-app', type: 'DZ23_ASK', id: 'attack-1234', provider: 'chatgpt', text: 'invasão', submit: true },
-        'https://chatgpt.com',
-      );
-    });
-    await malicious.waitForTimeout(800);
-    assert.equal(await malicious.evaluate(() => document.getElementById('probe')?.contentWindow?.length ?? 0), 0);
-    await malicious.close();
-  });
-
-  await scenario('popup salva o rascunho no storage', async () => {
-    const popup = await context.newPage();
-    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await popup.fill('#prompt', 'objetivo salvo no popup');
-    await popup.click('#save');
-    await popup.waitForFunction(() => document.querySelector('#save')?.textContent?.includes('Salvo'));
-    const draft = await popup.evaluate(async () => {
-      const stored = await chrome.storage.local.get(['dz23Draft']);
-      return stored.dz23Draft ?? null;
-    });
-    assert.equal(draft, 'objetivo salvo no popup');
-    await popup.close();
-  });
-
-  await scenario('site na Vercel continua abrindo em aba sem erro', async () => {
-    const site = await context.newPage();
-    const siteErrors = [];
-    site.on('pageerror', (error) => siteErrors.push(error.message));
-    await site.goto('https://dz23-ai-compare.vercel.app/', { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await site.waitForSelector('#main .view', { timeout: 20000 });
-    assert.match(await site.title(), /Workspace/);
-    assert.equal(await site.locator('iframe[data-frame]').count(), 0, 'site não deve embutir iframes');
-    assert.equal(siteErrors.length, 0, siteErrors.join(' | '));
-    await site.close();
-  });
-
-  await scenario('cabeçalhos anti-enquadramento seguem no topo do site', async () => {
-    const response = await page.request.get('https://chatgpt.com/', { failOnStatusCode: false });
-    const headers = response.headers();
-    const hasXfo = Boolean(headers['x-frame-options']);
-    const hasCsp = Boolean(headers['content-security-policy']);
-    console.log(`       chatgpt.com: x-frame-options=${hasXfo} csp=${hasCsp} status=${response.status()}`);
-    if (response.status() >= 500 || response.status() === 0) {
-      console.log('       NOT_TESTED: rede indisponível para o teste negativo');
-      return;
-    }
-    assert.ok(hasXfo || hasCsp, 'headers de proteção desapareceram do site');
-  });
-
-  await scenario('compositor do orquestrador inicia o debate dos paineis', async () => {
-    await page.goto(`chrome-extension://${extensionId}/app.html#/consensus`);
-    await page.waitForSelector('#orchestrator-input');
-    await page.fill('#orchestrator-input', 'Comparar arquitetura de checkout');
-    await page.click('[data-action="ask-orchestrator"]');
-    await page.waitForSelector('.view-workspace');
-    // Sem sessão real, a pré-checagem recusa iniciar e explica o motivo; com sessão, mostra o debate.
-    const started = await page
-      .waitForSelector('#debate-panel:not([hidden])', { timeout: 30000 })
-      .then(() => true)
-      .catch(() => false);
-    if (started) {
-      const summary = await page.locator('#debate-summary').innerText();
-      assert.match(summary, /Modo|rodada|etapa/i);
-      await page.click('[data-action="cancel-run"]').catch(() => {});
-    } else {
-      const toasts = await page.locator('.toast').allInnerTexts();
-      console.log(
-        `       NOT_TESTED: sem sessão o debate não inicia; toasts: ${toasts.join(' | ') || 'nenhum (pré-checagem veio antes do toast ficar visível)'}`,
-      );
-    }
-  });
-
-  await scenario('painel de debate tem substituicao e requisitos inertes sem missao', async () => {
-    await page.goto(`chrome-extension://${extensionId}/app.html#/workspace`);
-    await page.waitForSelector('#substitute-agent', { state: 'attached' });
-    assert.equal(await page.locator('#substitute-agent').isDisabled(), true);
-    assert.equal(await page.locator('#substitute-with').isDisabled(), true);
-    assert.equal(await page.locator('#debate-requirement').count(), 1);
-    assert.equal(await page.locator('[data-action="copy-master"]').count(), 1);
-    assert.equal(await page.locator('#ask-agent').isDisabled(), true);
-    assert.equal(await page.locator('#ask-text').isDisabled(), true);
-  });
-
-  assert.equal(errors.length, 0, `erros de página: ${errors.join(' | ')}`);
-  await page.close();
-} catch (error) {
-  console.error('Falha fatal no runner da extensão:', error);
-  results.push({ name: 'runner', ok: false, error });
-} finally {
-  await context?.close();
 }
 
-const failed = results.filter((item) => !item.ok);
-console.log(`\n${results.length - failed.length}/${results.length} cenários da extensão passaram.`);
-if (failed.length) process.exit(1);
+main().catch((error) => {
+  console.error(`e2e quebrou: ${error?.message || error}`);
+  process.exitCode = 1;
+});

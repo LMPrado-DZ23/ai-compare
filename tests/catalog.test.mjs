@@ -1,58 +1,79 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  CATALOG_VERSION,
-  normalizeCatalogUrl,
-  serializeCustomProviders,
-  parseCatalog,
-  mergeCatalog,
-} from '../src/core/catalog.js';
 
-const PROVIDERS = [
-  { name: 'Minha IA', url: 'https://minha.example.com/chat', company: 'Eu', color: '#123456', initial: 'M' },
-  { name: 'Outra', url: 'https://outra.example.com/' },
-];
+import { PROVIDERS, getProvider, matchProviderByUrl, uniqueOrigins, validateCatalog } from '../src/core/catalog.js';
+import { describePlan, validateProvider } from '../src/core/handlers.js';
 
-test('serializa com versão e só campos visuais', () => {
-  const payload = serializeCustomProviders([...PROVIDERS, { name: 'X', url: 'https://x.example.com/', script: 'alert(1)' }], { now: 1 });
-  assert.equal(payload.version, CATALOG_VERSION);
-  assert.equal(payload.providers.length, 3);
-  assert.equal(payload.providers[0].name, 'Minha IA');
-  assert.ok(!('script' in payload.providers[2]), 'campo desconhecido não pode vazar');
-  assert.equal(payload.exportedAt, new Date(1).toISOString());
+test('catalogo tem 24 plataformas e passa na validacao', () => {
+  assert.ok(PROVIDERS.length >= 24, `esperado ao menos 24, veio ${PROVIDERS.length}`);
+  assert.deepEqual(validateCatalog(), []);
 });
 
-test('normaliza URL para deduplicar', () => {
-  assert.equal(normalizeCatalogUrl('https://WWW.Example.com/chat/?x=1#y'), 'https://www.example.com/chat');
-  assert.equal(normalizeCatalogUrl('http://example.com'), null);
-  assert.equal(normalizeCatalogUrl('javascript:alert(1)'), null);
+test('ids e origens sao unicos', () => {
+  const ids = new Set(PROVIDERS.map((provider) => provider.id));
+  assert.equal(ids.size, PROVIDERS.length);
+  assert.equal(uniqueOrigins().length, PROVIDERS.length);
 });
 
-test('parse aceita JSON string e rejeita versão/entrada inválida', () => {
-  const parsed = parseCatalog(JSON.stringify({ version: 1, providers: PROVIDERS }));
-  assert.equal(parsed.providers.length, 2);
-  assert.throws(() => parseCatalog('{'), /JSON/);
-  assert.throws(() => parseCatalog({ version: 2, providers: [] }), /Versão/);
-  assert.throws(() => parseCatalog({ version: 1, providers: [{ name: 'x', url: 'http://inseguro' }] }), /HTTPS/);
-  assert.throws(() => parseCatalog({ version: 1, providers: [{ name: '', url: 'https://x.com' }] }), /nome/);
+test('getProvider devolve o registro e null para desconhecido', () => {
+  assert.equal(getProvider('chatgpt').name, 'ChatGPT');
+  assert.equal(getProvider('nao-existe'), null);
+  assert.equal(getProvider(''), null);
 });
 
-test('parse remove duplicatas internas', () => {
-  const parsed = parseCatalog({
-    version: 1,
-    providers: [PROVIDERS[0], { ...PROVIDERS[0], name: 'Cópia' }, { name: 'caixa', url: 'https://MINHA.example.com/chat/' }],
-  });
-  assert.equal(parsed.providers.length, 1);
+test('matchProviderByUrl casa por origem exata', () => {
+  assert.equal(matchProviderByUrl('https://chatgpt.com/c/abc')?.id, 'chatgpt');
+  assert.equal(matchProviderByUrl('https://gemini.google.com/app/123')?.id, 'gemini');
+  assert.equal(matchProviderByUrl('https://chatgpt.com.evil.example/'), null);
+  assert.equal(matchProviderByUrl('about:blank'), null);
+  assert.equal(matchProviderByUrl(''), null);
 });
 
-test('merge adiciona só o que não existe e conta ignorados', () => {
-  const current = [{ id: 'custom-1', ...PROVIDERS[0] }];
-  const merged = mergeCatalog(current, [
-    { ...PROVIDERS[0], name: 'Duplicada' },
-    { name: 'Nova', url: 'https://nova.example.com/' },
-  ]);
-  assert.equal(merged.added, 1);
-  assert.equal(merged.skipped, 1);
-  assert.equal(merged.providers.length, 2);
-  assert.match(merged.providers[1].id, /^custom-/);
+test('toda plataforma tem plano executavel: setValue, submit e captura', () => {
+  for (const provider of PROVIDERS) {
+    const actions = provider.steps.map((step) => step.action);
+    assert.ok(actions.includes('setValue'), `${provider.id}: sem setValue`);
+    assert.ok(actions.includes('submit'), `${provider.id}: sem submit`);
+    assert.ok(provider.capture.container.length > 0, `${provider.id}: sem container`);
+    assert.ok(provider.capture.content.length > 0, `${provider.id}: sem content`);
+    assert.ok(describePlan(provider).length === provider.steps.length);
+  }
+});
+
+test('plataformas com share declaram urlPattern e trigger', () => {
+  const withShare = PROVIDERS.filter((provider) => provider.share);
+  assert.ok(withShare.length >= 5, `esperava varias plataformas com share, veio ${withShare.length}`);
+  for (const provider of withShare) {
+    assert.ok(provider.share.trigger.length > 0, `${provider.id}: share sem trigger`);
+    assert.doesNotThrow(() => new RegExp(provider.share.urlPattern), `${provider.id}: urlPattern invalido`);
+  }
+});
+
+test('validateCatalog detecta problemas injetados', () => {
+  const broken = [
+    {
+      id: 'x',
+      name: 'X',
+      url: 'http://inseguro.example/',
+      origin: 'http://inseguro.example',
+      type: 'assistant',
+      supportUrlQuery: false,
+      steps: [],
+      capture: { container: [], content: [] },
+      verified: false
+    }
+  ];
+  const issues = validateCatalog(broken);
+  assert.ok(issues.some((issue) => issue.includes('24 provedores')));
+  assert.ok(issues.some((issue) => issue.includes('https')));
+  assert.ok(issues.some((issue) => issue.includes('id invalido')));
+  assert.ok(issues.some((issue) => issue.includes('passos')));
+  assert.ok(issues.some((issue) => issue.includes('capture.container')));
+});
+
+test('validateProvider exige submit e captura', () => {
+  const issues = validateProvider({ id: 'y', steps: [{ action: 'focus', selectors: ['a'] }], capture: { container: [], content: [] } });
+  assert.ok(issues.some((issue) => issue.includes('setValue')));
+  assert.ok(issues.some((issue) => issue.includes('submit')));
+  assert.ok(issues.some((issue) => issue.includes('capture.content')));
 });

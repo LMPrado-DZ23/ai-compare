@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare · Configurações</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Navegação">
+        <img class="sidebar-logo" src="../icons/brand/dz23-48.png" alt="" aria-hidden="true" />
+        <nav class="nav" aria-label="Principal">
+          <a class="nav-item" href="home.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+            Início
+          </a>
+          <a class="nav-item" href="options.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 9h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 2Z"/></svg>
+            Configurações
+          </a>
+          <a class="nav-item" href="history.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            Histórico
+          </a>
+          <a class="nav-item" href="report.html" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            GEO
+          </a>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="avatar" aria-hidden="true">AR</span>
+          <span class="sidebar-user">
+            <span class="who">Anônimo</span>
+            <span class="plan">Grátis · sem conta</span>
+          </span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <h1 class="page-title">Configurações</h1>
+        <div id="status" class="toast-inline" role="status" aria-live="polite"></div>
+
+        <section class="card" aria-labelledby="accountTitle">
+          <div class="section-head">
+            <h2 class="section-title" id="accountTitle">Conta DZ23</h2>
+            <span class="hint" id="accountWho">sem conta</span>
+          </div>
+          <p class="hint">
+            Opcional para uso pessoal: a comparação, a sua chave e o histórico funcionam sem
+            conta. A conta serve para sincronizar favoritos e, mais adiante, usar os créditos
+            da DZ23.
+          </p>
+          <div class="fields">
+            <div class="field">
+              <label for="accountEmail">E-mail</label>
+              <input class="input" id="accountEmail" type="email" autocomplete="email" placeholder="voce@exemplo.com" />
+            </div>
+            <div class="field">
+              <label for="accountPassword">Senha</label>
+              <input class="input" id="accountPassword" type="password" autocomplete="current-password" placeholder="mínimo 8 caracteres" />
+            </div>
+          </div>
+          <div class="actions">
+            <button id="accountGoogle" class="btn" type="button">Entrar com Google</button>
+            <button id="accountLogin" class="btn primary" type="button">Entrar</button>
+            <button id="accountRegister" class="btn" type="button">Criar conta</button>
+            <button id="accountSync" class="btn" type="button" hidden>Sincronizar favoritos</button>
+            <button id="accountUpgrade" class="btn primary" type="button" hidden>Assinar Pro</button>
+            <button id="accountPortal" class="btn" type="button" hidden>Gerenciar assinatura</button>
+            <button id="accountLogout" class="btn danger" type="button" hidden>Sair</button>
+            <span id="accountStatus" class="hint" role="status" aria-live="polite"></span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="apiTitle">
+          <h2 class="section-title" id="apiTitle">Modelo de análise</h2>
+          <p class="hint">A chave fica só neste navegador, em chave de armazenamento separada, e nunca entra no export.</p>
+
+          <div class="fields">
+            <div class="field">
+              <label for="apiBase">URL base</label>
+              <input class="input" id="apiBase" type="url" placeholder="https://api.openai.com/v1" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="apiModel">Modelo</label>
+              <input class="input" id="apiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="apiKey">Chave</label>
+              <input class="input" id="apiKey" type="password" placeholder="sk-…" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="apiPreset">Preencher com preset</label>
+              <select class="select" id="apiPreset"></select>
+            </div>
+            <div class="field span-2">
+              <label for="apiSystem">Instrução de sistema (opcional)</label>
+              <textarea class="textarea" id="apiSystem" rows="2" placeholder="Ex.: responda em português, com objetividade."></textarea>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="testApi" class="btn" type="button">Testar conexão</button>
+            <span id="protocol" class="hint"></span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="runTitle">
+          <h2 class="section-title" id="runTitle">Comparação</h2>
+          <div class="fields">
+            <div class="field">
+              <label for="maxPanels">Máximo de painéis (1–9)</label>
+              <input class="input" id="maxPanels" type="number" min="1" max="9" step="1" />
+            </div>
+            <div class="field">
+              <label for="maxHistory">Execuções no histórico (10–1000)</label>
+              <input class="input" id="maxHistory" type="number" min="10" max="1000" step="10" />
+            </div>
+            <div class="field check">
+              <input id="iframeMode" type="checkbox" />
+              <label for="iframeMode">Embutir as plataformas (iframe)</label>
+            </div>
+            <div class="field check">
+              <input id="recordHistory" type="checkbox" />
+              <label for="recordHistory">Salvar histórico local</label>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="sitesTitle">
+          <div class="section-head">
+            <h2 class="section-title" id="sitesTitle">Plataformas</h2>
+            <span class="hint">24 disponíveis; marque as que você usa.</span>
+          </div>
+          <div id="providers" class="providers"></div>
+        </section>
+
+        <section class="card" aria-labelledby="serverTitle">
+          <h2 class="section-title" id="serverTitle">Servidor</h2>
+          <p class="hint">Backend da conta e do sync. Em produção: arena.dz23.com.br.</p>
+          <div class="fields">
+            <div class="field span-2">
+              <label for="backendBase">URL do backend</label>
+              <input class="input" id="backendBase" type="url" placeholder="https://arena.dz23.com.br" autocomplete="off" />
+            </div>
+          </div>
+          <div class="actions">
+            <button id="testServer" class="btn" type="button">Testar servidor</button>
+            <span id="serverStatus" class="hint" role="status" aria-live="polite"></span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="dataTitle">
+          <h2 class="section-title" id="dataTitle">Dados</h2>
+          <div class="actions">
+            <button id="exportData" class="btn" type="button">Exportar JSON</button>
+            <button id="importData" class="btn" type="button">Importar JSON</button>
+            <input id="importFile" type="file" accept="application/json" hidden />
+            <button id="clearData" class="btn danger" type="button">Apagar histórico</button>
+          </div>
+          <p class="hint">O export não inclui a chave de API.</p>
+        </section>
+
+        <div class="actions end">
+          <button id="save" class="btn primary" type="button">Salvar</button>
+        </div>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

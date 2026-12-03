@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DZ23 AI Compare">
-  <rect width="64" height="64" rx="16" fill="#0b0c0e"/>
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#2a2e35" stroke-width="2"/>
-  <path d="M20 17h10c8.3 0 14 6.1 14 15s-5.7 15-14 15H20V17Zm7 6v18h3c4.9 0 7.6-3.3 7.6-9S34.9 23 30 23h-3Z" fill="#c8f14e"/>
-  <circle cx="46" cy="46" r="3.2" fill="#c8f14e"/>
-</svg>

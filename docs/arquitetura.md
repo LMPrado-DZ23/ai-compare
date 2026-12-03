@@ -1,107 +1,67 @@
 # Arquitetura
 
-## Visão em uma frase
+## Fluxo de uma comparação
 
-Aplicativo estático (ESM nativo) que organiza comparações entre IAs, com um
-gateway serverless opcional para executar o mesmo prompt em vários modelos.
-
-```text
-┌────────────────────────── navegador ──────────────────────────┐
-│  index.html → src/main.js → src/app.js (shell + rotas)        │
-│                                  │                            │
-│    ┌──────────────┬──────────────┼──────────────┐             │
-│    ▼              ▼              ▼              ▼             │
-│  views/        state/store    core/schema    core/consensus    │
-│  (HTML puro)   (observável)   (validação)    (máquina de estado)│
-│                                  │                            │
-│                         core/storage (IDB → localStorage)     │
-│                                  │                            │
-│                         core/gateway-client ─────┐            │
-└──────────────────────────────────────────────────┼────────────┘
-                                                   │ POST /api/gateway
-                                        ┌──────────▼──────────┐
-                                        │ server/gateway.mjs  │
-                                        │ allowlist + token   │
-                                        │ cost gate + timeout │
-                                        └──────────┬──────────┘
-                                                   │
-                                     OpenRouter / Gemini / Groq /
-                                     Mistral / Cerebras / DeepSeek /
-                                     OpenAI / Anthropic / Ollama / HF
 ```
+[UI comparador] --RUN_ALL--> [service worker]
+                                 |  cria job (chrome.storage.session)
+                                 |  prepara DNR da aba (XFO/CSP só em sub_frame)
+                                 v
+                        tabs.sendMessage (todos os frames)
+                                 |
+                 [content script em cada iframe]
+                  acha input -> escreve -> envia -> observa
+                                 |
+                    CS_PROGRESS / CS_DONE
+                                 v
+                     [service worker] --JOB_UPDATE--> [UI]
+                                 |
+                        grava no IndexedDB ao terminar
+```
+
+Plano B: `RUN_ALL` com `mode: "tabs"` abre cada plataforma em aba própria. O content
+script pergunta ao worker (mensagem `CS_HELLO`) se há job pendente para a origem dele,
+executa e devolve o resultado pelo mesmo caminho.
 
 ## Decisões
 
-| Decisão | Motivo | Consequência |
-|---|---|---|
-| Sem framework e sem bundler | Build reprodutível, zero dependência de runtime, deploy trivial | ES modules direto no navegador; imports precisam de caminho relativo |
-| Estado imutável em um store | Previsibilidade e testes sem DOM | Toda ação cria um novo objeto de estado |
-| Persistência em IndexedDB com fallback | Cota de localStorage estoura com histórico real | Precisa de migração de versão do banco |
-| Gateway com allowlist, não proxy aberto | Elimina SSRF e vazamento de chave | Novo provedor exige alterar `server/gateway.mjs` |
-| Custo bloqueado por padrão | Evita cobrança acidental em conta com billing | Provedor pago só aparece com `<ID>_ALLOW_COST=true` |
-| Texto de interface em pt-BR | Público inicial | i18n fica para a próxima versão |
-| `html` escapando por padrão | Elimina XSS por esquecimento | Markup dinâmico precisa de `raw()` explícito |
+1. **Config no bundle, não remota.** O catálogo entra no pacote e no `dist`. Atualizar
+   seletor exige novo build — mais lento que config remota, mas elimina a superfície
+   "quem tem push muda o comportamento de todos".
+2. **DNR com escopo mínimo.** Só `sub_frame`, só na aba do comparador (`tabIds`), só
+   domínios do catálogo, e só `x-frame-options`/`content-security-policy`. Nada de
+   `main_frame`, nada de `<all_urls>` (ver `docs/threat-model.md`).
+3. **Content script só nos 24 domínios.** `matches` enumerado, não `<all_urls>`.
+4. **BYOK.** A chave nunca sai do `chrome.storage.local`, em chave separada
+   (`apiSecret`), e não entra no export. Não existe backend nosso.
+5. **Protocolo inferido da URL.** O usuário cola a URL; `detectProtocol` decide entre
+   OpenAI-compat, Anthropic e Gemini.
+6. **Serviço de worker sem estado em memória.** Jobs vivem em `storage.session`, porque
+   o service worker do MV3 é derrubado a qualquer momento.
+7. **Classificação da resposta na UI, não no content script.** O content script devolve
+   texto bruto; limpeza, estabilidade e escolha ficam em `core/extract.js` (puro,
+   testável em Node).
 
-## Fluxo de dados
+## Modelo de dados
 
-1. `boot()` inicializa o storage, lê o estado, normaliza (`normalizeState`) e
-   migra dados legados (`dz23-ai-hub-v1`) se existirem.
-2. `store` guarda o estado. Toda mutação passa por `store.update`, que notifica
-   assinantes e agenda persistência (debounce de 450 ms).
-3. `renderView()` redesenha apenas a vista ativa; a shell (rail, topbar) é criada
-   uma vez.
-4. Eventos são delegados no `document.body`: `data-action` → `handleAction`,
-   `data-nav` → rota. Nenhuma vista registra listener próprio, exceto formulários
-   dentro de modais.
-5. Missões do Consensus ficam em chave separada (`mission:<workspaceId>`) para não
-   inflar o estado principal.
-
-## Consensus Engine
-
-Estados por rodada: `proposal → review → fusion → vote`.
-
-- **proposal**: cada participante responde sem ver os outros.
-- **review**: recebe as propostas anonimizadas (`P1`, `P2`…) e critica por critério.
-- **fusion**: só o orquestrador (primeiro da equipe) consolida.
-- **vote**: cada participante devolve JSON `{approve, blocking[], reason}`.
-
-O avanço exige todas as respostas da etapa. Na votação:
-
-```text
-approvals = votos com approve=true e blocking vazio
-agreement = round(approvals / votos * 100)
-consenso  = agreement >= meta E nenhuma objeção bloqueante
-senão     = nova rodada (se houver) ou PARTIAL
+```js
+Run = {
+  id, createdAt, prompt, templateId,
+  panels: [{ providerId, name, status, text, error }],
+  analysis: "texto final"
+}
 ```
 
-O motor é puro: recebe missão, devolve missão nova. Relógio e gerador de id são
-injetáveis, o que torna os testes determinísticos.
+`status ∈ idle | pending | running | capturing | done | error`.
 
-## Segurança
+## Limites de projeto
 
-Detalhada em [SECURITY.md](../SECURITY.md). Resumo: allowlist fixa, token com
-comparação em tempo constante, corpo restrito a `provider` + `prompt`, CSP sem
-inline, nenhum segredo no cliente.
+- `maxPanels` 1–9; `maxHistory` 10–1000.
+- Captura com teto de 150 s e 2 rodadas estáveis.
+- Análise com teto de 90 s e `AbortController`.
 
-## Extensão
+## Por que não framework
 
-A extensão é um produto separado que compartilha o catálogo:
-
-```text
-src/data/providers.js  ──build-extension.mjs──▶  extension/catalog.json
-                                                          │
-                                            extension/popup.js (fetch local)
-```
-
-- Permissão única: `storage`.
-- Sem `host_permissions`, `content_scripts`, `tabs` ou `scripting`.
-- O popup não injeta nada nas páginas: apenas cria abas com as URLs oficiais.
-- `scripts/lint.mjs` falha se o catálogo da extensão divergir do site.
-
-## Limites conhecidos
-
-- Sem streaming (a resposta chega completa).
-- Sem sincronização entre dispositivos.
-- Token do operador é único (não há multiusuário).
-- Rate limit por instância, não distribuído.
-- Sem i18n; textos em pt-BR.
+Sem bundler, sem dependência de UI. O build é cópia de arquivos — reproduzível e
+auditável em minutos. O custo é não ter hot reload; o ganho é não ter cadeia de
+suprimentos.

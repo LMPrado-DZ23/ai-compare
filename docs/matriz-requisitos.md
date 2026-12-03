@@ -1,155 +1,62 @@
-# Matriz de requisitos — DZ23 AI Compare (v4.23.0)
+# Matriz de requisitos e evidências
 
-Status: **PASS** (verificado com comando/saída), **PARTIAL** (implementado com
-limite declarado), **NOT_TESTED** (não exercitado), **BLOCKED** (dependência
-externa), **N/A**.
+Data: 2026-12-02 · alvo: `dist/` gerado por `npm run build` (digest no fim).
 
-## Fase 0 — auditoria e base
+| REQ | Descrição | Critério de aceitação | Evidência | Estado | Artefato |
+|---|---|---|---|---|---|
+| R01 | Catálogo de 24 plataformas | 24 ids únicos, URL https, `origin` coerente | `npm test` �?' catalog 5/5; build imprime `provedores: 24` | PASS | `src/core/catalog.js` |
+| R02 | Schema de automação válido | `validateCatalog()` vazio; build falha se inválido | build aborta com issues; teste injeta catálogo quebrado e detecta | PASS | `scripts/build.mjs` |
+| R03 | Motor de automação na página | escrever, enviar e capturar em site real | não executado (exige login nas 24) | NOT_TESTED | `src/content/inject.js` |
+| R04 | Captura: limpeza, escolha, estabilidade | testes de `stripUiNoise`, `pickBestAnswer`, `isStable` | `npm test` �?' extract 9/9 | PASS | `src/core/extract.js` |
+| R05 | Comparador multipainel | 24 chips, painéis = seleção, chip alterna painel, validação de prompt vazio | E2E 4 PASS | PASS | `src/ui/compare.*` |
+| R06 | Plano B em abas | abre aba e devolve resposta | implementado; não exercitado ponta a ponta | NOT_TESTED | `background.js` (`mode: tabs`, `CS_HELLO`) |
+| R07 | DNR com escopo mínimo | 24 regras, somente `sub_frame`, somente remoção de header | E2E inspeciona `getSessionRules()` via service worker | PASS | `background.js#prepareTab` |
+| R08 | Cliente BYOK nos 3 protocolos | URL, headers e corpo corretos; SSE e corpo único parseados | `npm test` �?' analyze 11/11 | PASS | `src/core/analyze.js` |
+| R09 | Chamada real ao provedor | 1 requisição com chave do usuário | não executado (sem chave nesta sessão) | NOT_TESTED | �?" |
+| R10 | Modelos de análise | 4 templates, `{input}` obrigatório, id inválido cai no default | `npm test` �?' prompts 5/5 | PASS | `src/core/prompts.js` |
+| R11 | Métricas GEO | menção com limite de palavra, tom com negação, Wilson, citações | `npm test` �?' geo 8/8 | PASS | `src/core/geo.js` |
+| R12 | Tela GEO | estado vazio e tabela por plataforma | E2E cobre estado vazio; tabela com dados não exercitada | PARTIAL | `src/ui/report.*` |
+| R13 | Histórico e export sem segredo | merge por id, export sem chave, import validado | `npm test` �?' store 6/6 | PASS | `src/core/store.js` |
+| R14 | Persistência em IndexedDB | gravar e reler execução no navegador | não exercitado no E2E | NOT_TESTED | `src/core/store.js` |
+| R15 | Build determinístico | dois builds �?' mesmo digest | duas execuções �?' `06d10a8e�?�` igual; confirmado antes do E2E | PASS | `scripts/build.mjs` |
+| R16 | Portão de segurança | sem `eval`, `new Function`, `innerHTML`, `http://`; manifest MV3 | `npm run lint` �?' `lint ok: 17 arquivos` | PASS | `scripts/lint.mjs` |
+| R17 | E2E em Chromium real | extensão carrega, telas montam, console limpo | `node e2e/extension.mjs` �?' 14 PASS, 0 FAIL | PASS | `e2e/extension.mjs` |
+| R18 | Acessibilidade | labels, foco visível, `aria-live`, contraste | inspeção manual das telas; sem axe | PARTIAL | `src/ui/*.css` |
+| R19 | Documentação | arquitetura, threat model, limitações | arquivos presentes | PASS | `docs/` |
+| R20 | Backend local sobe e responde | `npm run server` + `/healthz` 200 | smoke HTTP: `healthz ok`, `register`, `me`, `sync`, `plans` | PASS | `server/index.js` |
+| R21 | Conta por e-mail | registro, login, logout, `/v1/me`; senha scrypt e sessão bearer | 10 testes de servidor + 6 de cliente | PASS | `server/auth.js`, `src/core/account.js` |
+| R22 | Sync isolado por usuário | A grava, B não lê | teste `sync grava, le e isola usuarios` | PASS | `server/app.js` |
+| R23 | Cota com 429 | 21ª chamada recusa sem tocar no provedor | teste `quota esgotada` + `analysis` com cota | PASS | `server/app.js` |
+| R24 | Proxy de análise em streaming | repassa SSE e consome 1 crédito no sucesso | teste com upstream stub (`"content":"oi"`) | PASS | `server/app.js` |
+| R25 | Deploy Vercel (gateway + KV) | `/v1/*` e `/healthz` na Vercel; KV persiste entre instâncias | `https://arena.dz23.com.br/healthz` 200 com HTTPS; `/v1/plans` e `/v1/auth/register` 200; KV ainda ausente (`storage: memory`) | PARTIAL | `api/`, `vercel.json` |
+| R26 | Assinatura Pro no Stripe | checkout/portal criam sessão; webhook assinado eleva e derruba plano | 8 testes: HMAC válido/inválido/expirado, upgrade/downgrade via webhook, 503 sem chave, URL de checkout | PASS | `server/billing.js` |
+| R27 | Cobrança no painel da extensão | botão Assinar Pro / Gerenciar assinatura conforme plano | botões ligados ao backend; clique não exercitado no E2E | PARTIAL | `src/ui/options.js` |
+| R28 | Agendador com e-mail | tarefa agendada roda e envia e-mail | UI + alarme de 5 min no E2E; envio por e-mail testado só com provedor mock | PARTIAL | `src/core/scheduler.js`, `server/mailer.js` |
+| R29 | Remote Search | parear celular, receber busca cifrada, responder | relay + ECDH/AES-GCM + cliente testados (10 testes); E2E conecta a UI ao relay e gera ticket; execução de busca pelo celular não exercitada ponta a ponta | PARTIAL | `relay/`, `src/core/remote*.js`, `ui/remote.*` |
+| R30 | Verificação das plataformas | saber quais sites realmente têm composer | sonda real: 15/24 composer-ok, 6 login, 2 captcha, 1 domínio morto; flags `verified` atualizadas por evidência | PASS | `e2e/verify-sites.mjs`, `docs/evidence/site-verification.json` |
 
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 0.1 | Baseline registrado | `docs/fase-0-baseline.md`; `npm run check` verde | PASS |
-| 0.2 | HEAD remoto × local 3.1.0 | rebase preservou intenção dos commits remotos; docs/fase-0 | PASS |
-| 0.3 | ADR 0004 + threat model | `docs/adr/0004-extensao-orquestradora.md`, `docs/threat-model.md` | PASS |
-| F1 | DNR sem escopo global e sem COOP/COEP | regra de sessão `tabIds`; teste de ataque E2E | PASS |
-| F2 | Content script valida origem e fonte | `content.ts` + teste de origem forjada | PASS |
-| F3 | Inerte fora de iframe | guarda `window.top === window.self` | PASS |
-| F4 | Host normalizado (kimi/minimax/perplexity) | `adapters.json` + testes de resolução | PASS |
-| F5 | Estratégia muda o prompt | `MODE_RULES` + teste dos 10 modos | PASS |
-| F6 | Contexto limitado | teto 12k com truncamento e aviso | PASS |
-| F7 | Autor da síntese não vota; notas agregadas | `tally` + `scoreProposals`; teste 3 participantes | PASS (JSON de missão legado: PARTIAL) |
-| F8 | URL do NotebookLM | `https://notebooklm.google.com/` + teste | PASS |
+## Níveis de maturidade (§19)
 
-## Fase 1 — arquitetura e permissões
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 1.1 | app.html + background + content + popup | `docs/fase-1.md`; E2E popup | PASS |
-| 1.2 | Permissões mínimas | `storage`, `unlimitedStorage`, `declarativeNetRequest`, `sidePanel`; sem scripting/cookies/tabs/history/identity | PASS |
-| 1.2b | hosts opcionais API/Ollama/gateway | `optional_host_permissions` + teste | PASS |
-| 1.2c | DNR opcional | mantido fixo pelo modo padrão de painéis | PARTIAL (desvio) |
-| 1.2d | Domínio personalizado em runtime | pedido existe; Chrome exige origem declarada | PARTIAL |
-| 1.3 | CSP sem inline/eval | manifesto + lint + testes | PASS |
-
-## Fase 2 — segurança do modo embutido
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 2.1 | Origem/fonte validadas | `protocol.ts` + `content.ts`; testes | PASS |
-| 2.2 | Inerte fora de missão | guarda de iframe | PASS |
-| 2.3 | Regra por aba (`tabIds`) | `background.ts`; frames reais carregam | PASS |
-| 2.4 | Adaptadores como dados + schema | `adapters.json` + zod no build | PASS |
-| 2.5 | Ataque externo | E2E: página externa não embute nem comanda | PASS |
-| 2.5b | Provedor simulado com XFO | fixture local + build de teste | NOT_TESTED |
-
-## Fase 3 — catálogo e modalidades
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 3.1 | 30 plataformas, classificação individual | `compatibility.js`, `docs/catalogo.md` | PASS |
-| 3.2 | Adicionar pela interface | Diretório → Provedor personalizado | PASS |
-| 3.3 | Remover/exportar/importar | `catalog.js` + 5 testes + UI | PASS (file picker: NOT_TESTED) |
-| 3.4 | Ferramentas especializadas como atalho | `toolOnly` | PASS |
-| 3.5 | Resposta com modalidade/latência | `record` guarda agente/etapa/horário | PARTIAL |
-
-## Fase 4 — participantes Web
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 4.1 | Preencher/enviar/ler | `content.ts`; frames reais carregam; preenchimento não exercitado com conta | PARTIAL |
-| 4.2 | Estados por participante | workspace/E2E status real | PASS |
-| 4.3 | Login/limite detectados | `loginMarker`/`limitMarker` no adapter | PASS (real: NOT_TESTED) |
-| 4.4 | Sessão normal do navegador | iframes usam perfil do Chromium no E2E | PASS |
-| 4.5 | Debate com 3 contas reais | exige o dono | NOT_TESTED |
-| 4.6 | Abas orquestradas como padrão | modo embutido virou padrão por adendo visual | PARTIAL (desvio declarado) |
-
-## Fase 5 — API local e Zero Cost Lock
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 5.1 | Adaptadores HTTP por provedor | não implementados | NOT_TESTED |
-| 5.3 | Chaves cifradas AES-GCM/PBKDF2 | não implementado | NOT_TESTED |
-| 5.4 | Reserva/UNKNOWN/vencido/pago | `budget.js` + 5 testes | PASS (integração na execução: NOT_TESTED) |
-
-## Fase 6 — consensus com réplica
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 6.1 | 5 etapas com crítica/réplica/síntese/voto | `debate.js` + testes de consenso/DEADLOCK | PASS |
-| 6.2 | JSON com uma correção | `orchestrator.js` + teste | PASS |
-| 6.3 | Verificação de fatos com fonte | não implementada | NOT_TESTED |
-| 6.4 | Qualidade do consenso | auto-voto sinalizado, objeções abertas; resto pendente | PARTIAL |
-| 6.5 | 10 modos com prompts distintos | teste compara os 10 | PASS |
-| 6.6 | Time até 64 + concorrência 1–12 | `createDebate` + teste | PASS |
-| 6.7 | Placar ponderado | `scoreProposals` + teste | PASS |
-| 6.8 | Contexto enxuto | `truncateAll` + teste 8k×3 | PASS |
-| 6.9 | CONSENSUS/PARTIAL/DEADLOCK/ABORTED | testes | PASS |
-| 6.12 | Orquestrador integrado ao workspace | botão Iniciar debate + transporte por painel | PASS (contas reais: NOT_TESTED) |
-
-## Fase 7 — persistência e retomada
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 7.1 | Checkpoint por passo | `checkpoint.js` + 6 testes | PASS |
-| 7.2 | IndexedDB + boot | grava a cada etapa; lê no boot | PASS |
-| 7.3 | Retomar continua | `runDebate` com estado existente + 2 testes | PASS |
-| 7.4 | Conflito com decisão | diálogo Capturar/Reenviar/Pular | PASS (E2E: NOT_TESTED) |
-| 7.6 | Export/import e cota | export/import existentes; 20 MB não testado | PARTIAL |
-
-## Fase 8 — interface
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 8.1 | Layouts 1–9 e 6/9 ≥1920 | CSS + E2E screenshots 1366/1920/2560 | PASS (6/9 com 6+ IAs: NOT_TESTED) |
-| 8.2 | Expandir, reordenar, remover | E2E expandir/Esc; drag implementado | PASS (drag sem E2E) |
-| 8.3 | Redimensionar por divisores | não implementado | NOT_TESTED |
-| 8.4 | Barra flutuante + Ctrl+Enter | workspace + E2E | PASS |
-| 8.5 | Tela de debate (etapa/objeções/síntese) | painel de debate | PASS (placar/votos na tela: PARTIAL) |
-| 8.6 | Tema/teclado/WCAG | dark/light + foco; axe não rodado | PARTIAL |
-
-## Fase 9 — API Cloud
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 9.1 | Gateway com chaves no backend | `server/gateway.mjs` + `/api/health` unconfigured | BLOCKED_BY_EXTERNAL_DEPENDENCY (sem chaves na Vercel) |
-| 9.2 | Token cifrado no cliente | não implementado | NOT_TESTED |
-
-## Fase 10 — qualidade e entrega
-
-| ID | Critério | Evidência | Estado |
-|---|---|---|---|
-| 10.1 | Lint/tsc/unidade | `npm run check` verde | PASS |
-| 10.2 | Integração do orquestrador | 7 testes de orchestrator | PASS |
-| 10.3 | E2E extensão real | 11/11 (Chromium + extensão) | PASS |
-| 10.4 | Testes de ataque | 1 ataque externo + headers negativos | PASS |
-| 10.5 | Persistência/duplicata | testes de checkpoint/retomada | PASS |
-| 10.6 | Axe/WCAG | não executado | NOT_TESTED |
-| 10.7 | Contas reais | depende do dono | BLOCKED_BY_EXTERNAL_DEPENDENCY |
-| 10.8 | Release ZIP + docs + handoff | este pacote | PASS |
-
-## Bloqueios externos reais
-
-1. **Contas Web logadas** do dono para provar preenchimento/envio/leitura e o
-   debate completo com 3 IAs.
-2. **Chaves de API** (OpenRouter/Gemini/etc.) para validar a modalidade API Local
-   e o Zero Cost Lock integrado.
-3. **Vercel env** (`DZ23_ACCESS_TOKEN` + chave) para `/api/health` = configured.
-4. **Chrome Web Store** (conta paga + revisão) — publicação fora do escopo.
-
-## Módulos entregues entre 4.12 e 4.18
-
-| Módulo | Evidência | Estado |
+| Nível | Resultado | Evidência |
 |---|---|---|
-| Cofre de chaves AES-GCM/PBKDF2 310k + sessão em memória | `src/core/keys.js`, 6 testes | PASS |
-| Adaptador HTTP (Ollama/OpenRouter/Groq/Cerebras/Mistral/DeepSeek/OpenAI/Anthropic) com fetch injetável | `src/core/api-local.js`, 8 testes | PASS (mock) / BLOCKED (real) |
-| Retry exponencial + circuit breaker + concorrência | `src/core/resilience.js`, `src/core/limiter.js`, 8 testes | PASS (unitário) |
-| Retry/circuito integrados ao caller orçado (re-reserva por tentativa) | `createBudgetedCaller`, 2 testes | PASS (mock) |
-| Latência por resposta no debate | `elapsedMs` no registro + painel, 1 teste | PASS |
-| Catálogo exportável/importável | `src/core/catalog.js`, 5 testes | PASS |
+| Código implementado | **sim** | 58 arquivos em `dist/`, 266,6 KB |
+| Build aprovado | **sim** | `npm run build` �?' `dist pronto` + `build-report.json` |
+| Testes aprovados | **sim** | 128 unidade + 30 E2E, 0 falhas |
+| Homologação concluída | **não** | automação em site real e provedor real não exercitados; sem revisão independente |
+| Produção verificada | **não** | sem deploy; distribuição por pasta/zip |
 
-### Ainda em aberto
+## Status de entrega
 
-- UI de Ajustes para chaves (desbloquear/bloquear/apagar) e custo por chamada.
-- Chamadas reais de API e contas Web reais (NOT_TESTED/BLOCKED).
-- Integração do limitador no laço do orquestrador.
-- Axe/WCAG, divisores, 6/9 painéis com 6+ IAs.
+**PARTIAL** �?" o núcleo é verificável e está verde; o que depende de conta/sessão do
+dono permanece `NOT_TESTED`, declarado em `docs/limitacoes.md`.
+
+## Reproduzir
+
+```powershell
+npm ci
+npm run lint
+npm test
+npm run build
+npm run e2e        # precisa de Chromium do Playwright
+cat dist/build-report.json
+```

@@ -1,0 +1,51 @@
+{
+  "id": "chatgpt",
+  "status": "ok",
+  "candidates": [
+    {
+      "selector": "p.kDAqPLZc.dOmvsSM7",
+      "auth": "",
+      "cls": "kDAqPLZc dOmvsSM7",
+      "len": 14,
+      "sample": "calibragem 123"
+    },
+    {
+      "selector": "button.acrobat-chatgpt-response-convert-btn",
+      "auth": "",
+      "cls": "acrobat-chatgpt-response-convert-btn",
+      "len": 16,
+      "sample": "Converter em PDF"
+    },
+    {
+      "selector": "div.group\\/user-message.flex.flex-col",
+      "auth": "",
+      "cls": "group/user-message flex flex-col items-end gap-2",
+      "len": 31,
+      "sample": "Responda apenas: calibragem 123"
+    },
+    {
+      "selector": "div.group\\/user-message.flex.w-full",
+      "auth": "",
+      "cls": "group/user-message flex w-full flex-col gap-1 print:group-data-[print-formatting]/conversation-print",
+      "len": 31,
+      "sample": "Responda apenas: calibragem 123"
+    },
+    {
+      "selector": "div.bg-user-message.text-user-message.min-w-0",
+      "auth": "",
+      "cls": "bg-user-message text-user-message min-w-0 max-w-(--user-chat-width) overflow-hidden break-words px-(",
+      "len": 31,
+      "sample": "Responda apenas: calibragem 123"
+    }
+  ],
+  "error": "",
+  "typed": {
+    "ok": true,
+    "tag": "DIV",
+    "cls": "ProseMirror ProseMirror-focused"
+  },
+  "submitted": {
+    "via": "button",
+    "label": "Enviar"
+  }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare · Catálogo</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body class="page-catalog">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-mark" src="../icons/brand/dz23-48.png" alt="" aria-hidden="true" />
+        <span class="brand-name">DZ23 AI Compare</span>
+      </div>
+      <div class="topbar-actions">
+        <a class="ghost" href="home.html">Início</a>
+        <a class="ghost" href="options.html">Configurações</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h1>Catálogo e estado real</h1>
+        <p class="hint" id="catalogSummary"></p>
+        <p class="hint">
+          “Funciona” só aparece com medição registrada. O que não foi testado está marcado como
+          <strong>não testado</strong> — inclusive as plataformas novas.
+        </p>
+        <div class="catalog-filters" id="catalogFilters"></div>
+      </section>
+
+      <section id="catalogList" class="catalog-list" aria-live="polite"></section>
+    </main>
+
+    <script type="module" src="catalog.js"></script>
+  </body>
+</html>

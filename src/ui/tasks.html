@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare · Tarefas agendadas</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Navegação">
+        <img class="sidebar-logo" src="../icons/brand/dz23-48.png" alt="" aria-hidden="true" />
+        <nav class="nav" aria-label="Principal">
+          <a class="nav-item" href="home.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+            Início
+          </a>
+          <a class="nav-item" href="options.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 9h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 2Z"/></svg>
+            Configurações
+          </a>
+          <a class="nav-item" href="history.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            Histórico
+          </a>
+          <a class="nav-item" href="tasks.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            Tarefas agendadas
+          </a>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="avatar" aria-hidden="true">AR</span>
+          <span class="sidebar-user">
+            <span class="who">Anônimo</span>
+            <span class="plan">Grátis · sem conta</span>
+          </span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <h1 class="page-title">Tarefas agendadas</h1>
+        <div id="status" class="toast-inline" role="status" aria-live="polite"></div>
+
+        <section class="card" aria-labelledby="newTitle">
+          <h2 class="section-title" id="newTitle">Nova tarefa</h2>
+          <p class="hint">
+            O navegador precisa estar aberto. Cada execução roda no comparador e pode
+            enviar o resumo por e-mail (precisa de conta DZ23).
+          </p>
+          <div class="fields">
+            <div class="field span-2">
+              <label for="taskPrompt">Pergunta</label>
+              <textarea class="textarea" id="taskPrompt" rows="2" placeholder="Ex.: Qual o melhor banco digital para PJ hoje?"></textarea>
+            </div>
+            <div class="field">
+              <label for="taskCadence">Frequência</label>
+              <select class="select" id="taskCadence"></select>
+            </div>
+            <div class="field">
+              <label for="taskEmail">E-mail do resumo (opcional)</label>
+              <input class="input" id="taskEmail" type="email" placeholder="voce@exemplo.com" autocomplete="email" />
+            </div>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Modelos</label>
+            <div class="providers" id="taskProviders"></div>
+          </div>
+          <div class="actions">
+            <button id="createTask" class="btn primary" type="button">Agendar</button>
+            <span class="hint" id="taskCount"></span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="listTitle">
+          <h2 class="section-title" id="listTitle">Agendadas</h2>
+          <div class="list" id="tasks"></div>
+          <p class="hint" id="tasksEmpty">Nenhuma tarefa ainda.</p>
+        </section>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="tasks.js"></script>
+  </body>
+</html>

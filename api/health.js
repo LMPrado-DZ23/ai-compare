@@ -1,20 +1,15 @@
-import { catalog } from '../server/gateway.mjs';
+/** Health check da Arena na Vercel. */
 
-/**
- * Health check público e sem detalhes sensíveis.
- * Serve para monitoramento e para o front saber se há gateway configurado.
- */
 export default function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.setHeader('Allow', 'GET, HEAD');
-    return res.status(405).json({ error: 'Método não permitido.' });
-  }
-  const enabled = catalog(process.env).length;
-  return res.status(200).json({
-    ok: true,
-    gateway: enabled > 0 ? 'configured' : 'unconfigured',
-    providers: enabled,
-    ts: new Date().toISOString(),
-  });
+  const storage = process.env.ARENA_KV_URL || process.env.KV_REST_API_URL ? 'kv' : 'memory';
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(
+    JSON.stringify({
+      ok: true,
+      service: 'arena',
+      version: '0.1.0',
+      storage,
+      time: new Date().toISOString()
+    })
+  );
 }

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare</title>
+    <link rel="stylesheet" href="compare.css" />
+  </head>
+  <body class="app-compare">
+    <main>
+      <button id="layoutToggle" class="edge-btn edge-left" type="button" title="Layout (1 a 4 colunas)" aria-label="Layout">▦</button>
+      <button id="expandToggle" class="edge-btn edge-right" type="button" title="Expandir/recolher modelos" aria-label="Expandir">⇥</button>
+      <section id="panels" class="panels" aria-label="Painéis das plataformas"></section>
+
+      <div id="modelsPanel" class="models-panel" hidden>
+        <div class="models-head">
+          <strong>Modelos</strong>
+          <button id="runTabs" type="button" class="ghost">Abrir em abas</button>
+          <button id="openOptions" type="button" class="ghost">Configurações</button>
+          <button id="openHistory" type="button" class="ghost">Histórico</button>
+          <a id="openGeo" class="ghost" href="report.html" target="_blank" rel="noopener">GEO</a>
+        </div>
+        <div id="chips" class="chips" role="group" aria-label="Plataformas"></div>
+      </div>
+
+      <div id="status" class="float-status" role="status" aria-live="polite">Pronto.</div>
+
+      <form id="composer" class="float-bar" autocomplete="off">
+        <span class="bar-handle" aria-hidden="true">⠿</span>
+        <button id="modelsToggle" type="button" class="bar-icon" title="Modelos" aria-label="Escolher modelos">▦</button>
+        <label class="sr-only" for="prompt">Pergunta</label>
+        <input id="prompt" type="text" placeholder="Digite sua pergunta…" />
+        <button id="refreshPanels" type="button" class="bar-icon" title="Recarregar plataformas" aria-label="Recarregar">⟳</button>
+        <button id="analysisToggle" type="button" class="bar-icon" title="Análise" aria-label="Abrir análise">∑</button>
+        <button id="accountButton" type="button" class="bar-avatar" title="Conta" aria-label="Conta">AR</button>
+        <button id="run" type="submit" class="bar-run">Comparar</button>
+      </form>
+
+      <details class="analysis drawer" id="analysisDrawer">
+        <summary class="analysis-head">
+          <h2 id="analysisTitle">Análise</h2>
+          <div class="analysis-controls">
+            <label for="template" class="sr-only">Modelo de análise</label>
+            <select id="template"></select>
+            <button id="favorite" type="button" class="ghost" disabled>Favoritar</button>
+            <button id="analyze" type="button" class="primary" disabled>Analisar</button>
+            <button id="copyAnalysis" type="button" class="ghost" disabled>Copiar</button>
+          </div>
+        </summary>
+        <p id="analysisHint" class="hint">
+          Configure a chave do modelo em Configurações. Sem chave, a comparação funciona e a análise fica desligada.
+        </p>
+        <pre id="analysisOutput" class="output" tabindex="0" aria-live="polite"></pre>
+      </details>
+    </main>
+
+    <dialog id="historyDialog" aria-labelledby="historyTitle">
+      <div class="dialog-head">
+        <h2 id="historyTitle">Histórico</h2>
+        <button id="closeHistory" type="button" class="ghost">Fechar</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+      <div class="dialog-foot">
+        <button id="exportHistory" type="button" class="ghost">Exportar JSON</button>
+        <button id="clearHistory" type="button" class="danger">Limpar</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="compare.js"></script>
+  </body>
+</html>

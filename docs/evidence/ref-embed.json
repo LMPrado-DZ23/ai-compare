@@ -1,0 +1,30 @@
+[
+  {
+    "id": "deepseek",
+    "url": "https://chat.deepseek.com/",
+    "title": "",
+    "bodyLen": 0,
+    "error": ""
+  },
+  {
+    "id": "arena",
+    "url": "https://arena.ai/text/side-by-side",
+    "title": "Arena AI: Compare Models Side by Side",
+    "bodyLen": 522,
+    "error": ""
+  },
+  {
+    "id": "qwen",
+    "url": "https://chat.qwen.ai/",
+    "title": "Qwen",
+    "bodyLen": 141,
+    "error": ""
+  },
+  {
+    "id": "metaso",
+    "url": "https://metaso.cn/",
+    "title": "秘塔AI搜索",
+    "bodyLen": 178,
+    "error": ""
+  }
+]

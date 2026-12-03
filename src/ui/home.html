@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Navegação">
+        <img class="sidebar-logo" src="../icons/brand/dz23-48.png" alt="" aria-hidden="true" />
+
+        <nav class="nav" aria-label="Principal">
+          <a class="nav-item" href="options.html" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 9h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 2Z"/></svg>
+            Configurações
+          </a>
+          <a class="nav-item" href="history.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            Histórico
+          </a>
+          <a class="nav-item" href="tasks.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            Tarefas agendadas
+          </a>
+          <a class="nav-item" href="remote.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            Busca remota
+          </a>
+          <a class="nav-item" href="mailto:contato@dz23.com.br?subject=Recomendar%20o%20DZ23%20AI%20Compare">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            Recomendar
+          </a>
+          <button class="nav-item" type="button" data-soon="avaliar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3Z"/><path d="M7 11l4-7a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"/></svg>
+            Avalie-nos
+          </button>
+        </nav>
+
+        <div class="sidebar-section">
+          <h2>Favoritos</h2>
+          <p class="sidebar-empty" id="favoritesEmpty">Nenhum favorito ainda</p>
+          <div class="list" id="favoritesList" hidden></div>
+        </div>
+
+        <div class="sidebar-foot">
+          <span class="avatar" aria-hidden="true" id="userAvatar">AR</span>
+          <span class="sidebar-user">
+            <span class="who" id="userName">Anônimo</span>
+            <span class="plan" id="userPlan">Grátis</span>
+          </span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <h1 class="page-title">DZ23 AI Compare</h1>
+
+        <section class="card" aria-labelledby="modelsTitle">
+          <h2 class="section-title" id="modelsTitle">Modelos</h2>
+          <div class="grid" id="models" role="group" aria-label="Modelos de IA"></div>
+
+          <h2 class="section-title" id="agentsTitle">Agentes de IA</h2>
+          <div class="grid agents" id="agents" role="group" aria-label="Agentes de IA"></div>
+        </section>
+      </main>
+    </div>
+
+    <div class="composer-wrap">
+      <form class="composer" id="composer" role="search">
+        <span class="lead" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8"/></svg>
+        </span>
+        <label class="sr-only" for="q">Pergunta</label>
+        <input id="q" type="text" placeholder="Digite sua pergunta…" autocomplete="off" />
+        <button class="icon-btn" type="button" id="attach" title="Anexos chegam na fase P2" aria-label="Anexar arquivo">
+          <svg viewBox="0 0 24 24"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/></svg>
+        </button>
+        <button class="icon-btn" type="button" id="tune" title="Ajustes da comparação" aria-label="Ajustes">
+          <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        </button>
+        <button class="send" type="submit" id="send" aria-label="Comparar">AR</button>
+      </form>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="home.js"></script>
+  </body>
+</html>
