@@ -21,7 +21,7 @@ test('extrai JSON de captura no formato do ChatGPT (rótulo + Copiar código)', 
 
 test('extrai JSON de bloco cercado por crases', () => {
   const captured = 'Segue:\n```json\n{"responses": []}\n```';
-  assert.equal(extractJsonBlock(captured), '{"responses": []}');
+  assert.deepEqual(JSON.parse(extractJsonBlock(captured)), { responses: [] });
 });
 
 test('sem JSON válido devolve o texto para o motor pedir correção', () => {
@@ -186,4 +186,55 @@ test('relatório de debate interrompido mostra o motivo e a trilha parcial', () 
   assert.match(md, /\*\*Resultado:\*\* Interrompido/);
   assert.match(md, /\*\*Interrompido:\*\* gemini: resposta inválida em critique/);
   assert.match(md, /Proposta capturada antes da falha\./);
+});
+
+test('eco do modelo do prompt não vira voto (consenso falso)', () => {
+  const echo = 'Formato pedido: {"approve":true,"blocking":[],"reason":"..."}\nMeu voto: {"approve":false,"blocking":["sem backup"],"reason":"falta plano de backup"}';
+  assert.deepEqual(JSON.parse(extractJsonBlock(echo)), { approve: false, blocking: ['sem backup'], reason: 'falta plano de backup' });
+  const onlyEcho = '{"approve":true,"blocking":[],"reason":"..."}';
+  assert.equal(extractJsonBlock(onlyEcho), onlyEcho, 'só o eco: devolve o texto para o motor recusar');
+});
+
+test('dois objetos diferentes: não escolhe, devolve o texto para correção', () => {
+  const two = '{"approve":true,"blocking":[],"reason":"a"} e também {"approve":false,"blocking":[],"reason":"b"}';
+  assert.equal(extractJsonBlock(two), two);
+  const same = '```json\n{"approve":true,"blocking":[],"reason":"ok"}\n```';
+  assert.equal(JSON.parse(extractJsonBlock(same)).reason, 'ok', 'o mesmo objeto no bloco e nas chaves conta uma vez');
+});
+
+test('justificativa com barra vertical não é confundida com eco', () => {
+  const vote = '{"approve":true,"blocking":[],"reason":"PostgreSQL | SQLite: os dois servem"}';
+  assert.equal(JSON.parse(extractJsonBlock(vote)).reason, 'PostgreSQL | SQLite: os dois servem');
+});
+
+import { createJobWaiters } from '../src/core/debate-web.js';
+
+test('resultado que chega antes da espera não se perde (corrida RUN_ALL × JOB_UPDATE)', async () => {
+  const waiters = createJobWaiters();
+  // O JOB_UPDATE final chega primeiro...
+  assert.equal(waiters.update({ jobId: 'j1', state: 'done', text: 'resposta' }, { acceptUnknown: true }), true);
+  // ...e só depois a espera é registrada: entrega na hora, sem esperar timeout.
+  assert.equal(await waiters.wait('j1', 'Gemini', 1000), 'resposta');
+  assert.equal(waiters.pending, 0);
+});
+
+test('mensagem de job alheio não é capturada pelo debate', () => {
+  const waiters = createJobWaiters();
+  assert.equal(waiters.update({ jobId: 'outro', state: 'done', text: 'x' }), false);
+  assert.equal(waiters.update({ jobId: 'parcial', state: 'capturing', text: 'x' }, { acceptUnknown: true }), false);
+});
+
+test('parar cancela todas as esperas pendentes', async () => {
+  const waiters = createJobWaiters();
+  const pending = waiters.wait('j2', 'Claude', 60000);
+  waiters.cancelAll('interrompido por você');
+  await assert.rejects(pending, /interrompido por você/);
+  assert.equal(waiters.pending, 0);
+});
+
+test('captura com erro rejeita com o nome do painel', async () => {
+  const waiters = createJobWaiters();
+  const pending = waiters.wait('j3', 'ChatGPT', 60000);
+  waiters.update({ jobId: 'j3', state: 'error', error: 'campo de texto não encontrado' });
+  await assert.rejects(pending, /ChatGPT: campo de texto não encontrado/);
 });

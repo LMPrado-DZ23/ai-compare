@@ -353,6 +353,45 @@ async function main() {
     await geo.screenshot({ path: join(shots, 'geo.png') });
     pass('screenshot do GEO');
 
+    /* ------------------------------------------------------- batalha cega */
+    const battle = await context.newPage();
+    battle.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(`battle: ${message.text()}`);
+    });
+    await battle.goto(`chrome-extension://${id}/ui/battle.html`, { waitUntil: 'domcontentloaded' });
+    const filler = ' Explicação com detalhes suficientes para contar como resposta útil.'.repeat(4);
+    await battle.evaluate(async (extra) => {
+      const store = await import('/core/store.js');
+      await store.saveRun({
+        id: 'run_battle_e2e',
+        createdAt: Date.now(),
+        prompt: 'Qual banco de dados usar num SaaS pequeno?',
+        panels: [
+          { providerId: 'chatgpt', name: 'ChatGPT', status: 'done', text: `PostgreSQL.${extra}`, error: '' },
+          { providerId: 'claude', name: 'Claude', status: 'done', text: `SQLite no começo.${extra}`, error: '' }
+        ]
+      });
+    }, filler);
+    await battle.reload({ waitUntil: 'domcontentloaded' });
+    await battle.waitForSelector('#duel:not([hidden])', { timeout: 10000 });
+    const labelsBefore = `${await battle.locator('#labelA').textContent()} ${await battle.locator('#labelB').textContent()}`;
+    assert.doesNotMatch(labelsBefore, /ChatGPT|Claude/, 'nomes nao podem aparecer antes do voto');
+    await battle.click('#voteA');
+    await battle.waitForSelector('#next:not([hidden])', { timeout: 5000 });
+    const labelsAfter = `${await battle.locator('#labelA').textContent()} ${await battle.locator('#labelB').textContent()}`;
+    assert.match(labelsAfter, /ChatGPT/);
+    assert.match(labelsAfter, /Claude/);
+    assert.equal(await battle.locator('#voteB').isDisabled(), true, 'voto duplo deveria estar bloqueado');
+    const rankingRows = await battle.locator('#ranking tr').count();
+    assert.equal(rankingRows, 2, `ranking deveria ter 2 linhas, veio ${rankingRows}`);
+    const saved = await worker.evaluate(async () => (await chrome.storage.local.get('eloLadder')).eloLadder);
+    assert.equal(saved.players.reduce((sum, player) => sum + player.games, 0), 2, 'uma partida = um jogo para cada lado');
+    await battle.reload({ waitUntil: 'domcontentloaded' });
+    await battle.waitForSelector('#ranking tr', { timeout: 5000 });
+    pass('batalha cega: anonima ate o voto, Elo salvo e recarregado');
+    await battle.screenshot({ path: join(shots, 'battle.png') });
+    await battle.close();
+
     /* -------------------------------------------------------------- console */
     assert.deepEqual(consoleErrors, [], `erros de console na extensao:\n${consoleErrors.join('\n')}`);
     pass('sem erro de console na extensao');

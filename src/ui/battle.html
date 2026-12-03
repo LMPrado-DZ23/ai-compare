@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DZ23 AI Compare · Batalha cega</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Navegação">
+        <img class="sidebar-logo" src="../icons/brand/dz23-48.png" alt="" aria-hidden="true" />
+        <nav class="nav" aria-label="Principal">
+          <a class="nav-item" href="home.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+            Início
+          </a>
+          <a class="nav-item" href="history.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            Histórico
+          </a>
+          <a class="nav-item" href="battle.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></svg>
+            Batalha cega
+          </a>
+        </nav>
+      </aside>
+
+      <main class="main">
+        <h1 class="page-title">Batalha cega</h1>
+
+        <section class="card" aria-labelledby="duelTitle">
+          <h2 class="section-title" id="duelTitle">Qual resposta é melhor?</h2>
+          <p class="hint" id="duelHint">
+            Duas respostas para a mesma pergunta, sem dizer de quem são. Você vota; só depois aparece quem é quem.
+          </p>
+          <p class="hint" id="empty" hidden>
+            Ainda não há execução com duas respostas capturadas. Rode uma comparação com 2 ou mais IAs e volte aqui.
+          </p>
+          <div id="duel" hidden>
+            <p class="battle-question" id="question"></p>
+            <div class="battle-grid">
+              <article class="battle-answer" aria-labelledby="labelA">
+                <h3 id="labelA">Resposta A</h3>
+                <pre id="answerA" tabindex="0"></pre>
+              </article>
+              <article class="battle-answer" aria-labelledby="labelB">
+                <h3 id="labelB">Resposta B</h3>
+                <pre id="answerB" tabindex="0"></pre>
+              </article>
+            </div>
+            <div class="battle-actions" role="group" aria-label="Seu voto">
+              <button class="btn primary" type="button" id="voteA">A é melhor</button>
+              <button class="btn" type="button" id="voteDraw">Empate</button>
+              <button class="btn primary" type="button" id="voteB">B é melhor</button>
+              <button class="btn" type="button" id="next" hidden>Próxima batalha</button>
+            </div>
+            <p class="battle-reveal" id="reveal" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="rankTitle">
+          <h2 class="section-title" id="rankTitle">Ranking Elo</h2>
+          <table class="battle-table">
+            <caption class="sr-only">Ranking das IAs pelas suas batalhas</caption>
+            <thead>
+              <tr><th scope="col">#</th><th scope="col">IA</th><th scope="col">Elo</th><th scope="col">V</th><th scope="col">D</th><th scope="col">E</th><th scope="col">Jogos</th></tr>
+            </thead>
+            <tbody id="ranking"></tbody>
+          </table>
+          <p class="hint" id="rankEmpty">Sem batalhas ainda.</p>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px">
+            <button class="btn danger" type="button" id="resetRanking">Zerar ranking</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="battle.js"></script>
+  </body>
+</html>

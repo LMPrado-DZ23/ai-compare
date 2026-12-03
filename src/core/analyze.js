@@ -251,8 +251,16 @@ export async function readSse(body, protocol, onDelta) {
  * @param {number} status
  * @param {string} [detail]
  */
+/** Provedor às vezes ecoa a chave no corpo do erro: nunca deixa ela chegar a log ou histórico. */
+export function redactSecrets(text) {
+  return String(text || '')
+    .replace(/(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, '$1-[oculto]')
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, 'AIza[oculto]')
+    .replace(/(bearers+)[A-Za-z0-9._-]{12,}/gi, '$1[oculto]');
+}
+
 export function describeError(status, detail = '') {
-  const suffix = detail ? ` (${String(detail).slice(0, 200)})` : '';
+  const suffix = detail ? ` (${redactSecrets(detail).slice(0, 200)})` : '';
   if (status === 401 || status === 403) return `Chave recusada pelo provedor${suffix}`;
   if (status === 404) return `Endpoint ou modelo nao existe${suffix}`;
   if (status === 429) return `Limite de uso do provedor atingido${suffix}`;

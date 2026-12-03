@@ -442,3 +442,13 @@ html, body {
 .page-catalog .brand { align-items: center; gap: 8px; }
 .page-catalog .brand-mark { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
 .page-catalog .topbar-actions { display: flex; gap: 6px; }
+/* ------------------------------------------------------------ batalha cega */
+.battle-question { font-weight: 600; margin: 4px 0 12px; }
+.battle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.battle-answer { border: 1px solid var(--line, #e6e6e3); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.battle-answer h3 { margin: 0 0 6px; font-size: 13px; }
+.battle-answer pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.55 inherit; max-height: 360px; overflow: auto; }
+.battle-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.battle-reveal { margin: 10px 0 0; font-size: 13px; }
+.battle-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.battle-table th, .battle-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #eee); }

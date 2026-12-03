@@ -62,9 +62,17 @@ function fill(debate) {
   return state;
 }
 
+/** Voto só de quem a etapa exige: o autor da síntese não vota (regra v5). */
 function vote(state, map) {
   let next = state;
-  for (const [agent, value] of Object.entries(map)) next = record(next, agent, JSON.stringify(value), { now: NOW });
+  const voters = requiredAgents(state);
+  for (const [agent, value] of Object.entries(map)) {
+    if (!voters.includes(agent)) {
+      assert.throws(() => record(next, agent, JSON.stringify(value), { now: NOW }), /não pertence à etapa/);
+      continue;
+    }
+    next = record(next, agent, JSON.stringify(value), { now: NOW });
+  }
   return next;
 }
 
@@ -184,7 +192,9 @@ test('brainstorm encerra na síntese com ranking, sem votação', () => {
   }
   state = fill(state);
   state = advance(state, { now: NOW });
-  assert.equal(state.status, DEBATE_STATUS.CONSENSUS);
+  // Sem votação não há consenso a declarar: o motor encerra como COMPLETED.
+  assert.equal(state.status, DEBATE_STATUS.COMPLETED);
+  assert.equal(state.agreement, null);
   assert.ok(Array.isArray(state.ranking));
 });
 

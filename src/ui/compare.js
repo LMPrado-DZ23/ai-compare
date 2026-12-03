@@ -10,6 +10,7 @@ import {
   roleOptions,
   defaultRoles,
   createWebTransport,
+  createJobWaiters,
   createApiTransport,
   createRoutedTransport,
   parseOllamaModels,
@@ -55,8 +56,11 @@ const state = {
   ready: new Set(),
   tabMode: new Set(),
   remote: null,
-  debate: { running: false, signal: { aborted: false }, waiters: new Map(), roles: new Map(), result: null, ollamaModels: [] }
+  debate: { running: false, signal: { aborted: false }, roles: new Map(), result: null, ollamaModels: [] }
 };
+
+/** Esperas dos jobs de painel do debate (inclui resultado que chega antes da espera). */
+const jobWaiters = createJobWaiters();
 
 
 function tabFallback(provider) {
@@ -295,6 +299,10 @@ async function toggleRunFavorite() {
 /* ------------------------------------------------------------- comparison */
 
 async function runComparison(mode = 'iframe') {
+  if (state.debate.running) {
+    setStatus('Há um debate em andamento usando os painéis. Pare o debate antes de comparar.', 'error');
+    return;
+  }
   const prompt = $('prompt').value.trim();
   if (!prompt) {
     setStatus('Escreva a pergunta antes de comparar.', 'error');
@@ -741,26 +749,16 @@ async function sendToPanel(providerId, prompt) {
 
 /** Espera a captura do painel; rejeita em erro ou tempo esgotado. */
 function waitForPanel(jobId, providerId, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      state.debate.waiters.delete(jobId);
-      reject(new Error(`${panelName(providerId)}: sem resposta em ${Math.round(timeoutMs / 1000)} s`));
-    }, timeoutMs);
-    state.debate.waiters.set(jobId, { providerId, resolve, reject, timer });
-  });
+  return jobWaiters.wait(jobId, panelName(providerId), timeoutMs);
 }
 
 function onDebateJobUpdate(message) {
-  const waiter = state.debate.waiters.get(message.jobId);
-  if (!waiter) return false;
-  renderPanel(message.providerId, { status: message.state, text: message.text || '', error: message.error || '' });
-  if (message.state === 'done' || message.state === 'error') {
-    clearTimeout(waiter.timer);
-    state.debate.waiters.delete(message.jobId);
-    if (message.state === 'done' && String(message.text || '').trim()) waiter.resolve(message.text);
-    else waiter.reject(new Error(`${panelName(waiter.providerId)}: ${message.error || 'captura vazia'}`));
-  }
-  return true;
+  const known = jobWaiters.update(message, {
+    // Resultado de job do debate que chegou antes da espera: guarda e entrega depois.
+    acceptUnknown: state.debate.running && message.jobId !== state.jobId
+  });
+  if (known) renderPanel(message.providerId, { status: message.state, text: message.text || '', error: message.error || '' });
+  return known;
 }
 
 function setDebateRunning(running) {
@@ -781,11 +779,7 @@ function setDebateRunning(running) {
 function stopDebate() {
   state.debate.signal.aborted = true;
   state.debate.onStop?.();
-  for (const [jobId, waiter] of state.debate.waiters) {
-    clearTimeout(waiter.timer);
-    waiter.reject(new Error('interrompido por você'));
-    state.debate.waiters.delete(jobId);
-  }
+  jobWaiters.cancelAll('interrompido por você');
   debateLog('Parando…', 'error');
 }
 
@@ -813,6 +807,16 @@ async function startDebate() {
     $('debateReuse').checked && state.run && state.run.prompt === goal
       ? state.run.panels.filter((panel) => panel.status === 'done' && isUsefulAnswer(panel.text))
       : [];
+
+  let apiKey = '';
+  if (team.some((member) => member.id === EXTRA_PARTICIPANTS.API)) {
+    try {
+      apiKey = await getApiKey();
+    } catch (error) {
+      setStatus(`Não consegui ler a chave da API: ${String(error?.message || error)}`, 'error');
+      return;
+    }
+  }
 
   let prepared;
   try {
@@ -847,7 +851,6 @@ async function startDebate() {
   const routes = {};
   if (team.some((member) => member.id === EXTRA_PARTICIPANTS.API)) {
     const api = state.settings.api;
-    const apiKey = await getApiKey();
     const call = createApiTransport((prompt) =>
       callModel({ protocol: api.protocol, baseUrl: api.baseUrl, model: api.model, apiKey, prompt, timeoutMs: 180000, signal: controller.signal })
     );
@@ -871,7 +874,7 @@ async function startDebate() {
     waitFor: waitForPanel,
     onSend: logSend
   });
-  const transport = createRoutedTransport(routes, webTransport);
+  const transport = createRoutedTransport(routes, (request) => Promise.race([webTransport(request), stopped]));
 
   let result = null;
   let latest = prepared.debate;
@@ -904,7 +907,7 @@ async function startDebate() {
   const markdown = debateToMarkdown(result, names);
   $('debateOutput').textContent = markdown;
   $('debateCopy').disabled = false;
-  const good = result.status === 'CONSENSUS';
+  const good = result.status === 'CONSENSUS' || result.status === 'COMPLETED';
   debateLog(
     `Resultado: ${STATUS_LABELS[result.status] || result.status}${Number.isFinite(result.agreement) ? ` · ${result.agreement}% de concordância` : ''}`,
     good ? 'ok' : result.status === 'ABORTED' ? 'error' : ''
@@ -1071,7 +1074,10 @@ async function init() {
   });
   $('debateStart').addEventListener('click', (event) => {
     event.preventDefault();
-    startDebate();
+    startDebate().catch((error) => {
+      setDebateRunning(false);
+      setStatus(`Debate interrompido por erro inesperado: ${String(error?.message || error)}`, 'error');
+    });
   });
   $('debateStop').addEventListener('click', (event) => {
     event.preventDefault();

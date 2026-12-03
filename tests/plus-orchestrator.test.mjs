@@ -101,8 +101,8 @@ test('retoma de um estado existente sem reenviar passos já respondidos', async 
   assert.equal(resumed.status, DEBATE_STATUS.CONSENSUS);
   assert.equal(sent[0], 'b', 'deve começar pelos pendentes');
   assert.equal(sent[1], 'c');
-  // Sem objeções ninguém replica (regra v5): a volta só em crítica, síntese e voto.
-  assert.equal(sent.filter((id) => id === 'a').length, 3, 'a só volta nas etapas seguintes');
+  // Regra v5: sem objeções ninguém replica, e quem sintetiza não vota. a volta só em crítica e síntese.
+  assert.equal(sent.filter((id) => id === 'a').length, 2, 'a só volta nas etapas seguintes');
   assert.ok(!sent.some((id, i) => id === 'a' && i < 2), 'a não reenvia a proposta já registrada');
 });
 

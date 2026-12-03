@@ -82,6 +82,13 @@ export const PROMPT_PACKS = [
 
 export const TEMPLATES = [
   {
+    id: 't-prompt',
+    title: 'Gerar prompt completo',
+    group: 'Prompts',
+    prompt:
+      'Escreva um prompt completo e pronto para colar em um agente de IA que vai executar o pedido abaixo. O prompt precisa ter: (1) objetivo em uma frase; (2) contexto e onde estão os arquivos ou dados; (3) regras de trabalho e o que é proibido; (4) etapas em ordem, cada uma com critério de aceite verificável; (5) como provar que terminou (comandos, testes, evidências); (6) o que fica fora do escopo; (7) formato da entrega final. Escreva em português, direto, sem enfeite, e não invente fatos que não estão no pedido: marque como [PREENCHER] o que faltar. Pedido:',
+  },
+  {
     id: 't-code-review',
     title: 'Revisão profunda de código',
     group: 'Engenharia',

@@ -40,7 +40,7 @@ async function render() {
     sub.className = 'sub';
     const answers = (run.panels || []).filter((panel) => panel.status === 'done').length;
     const when = new Date(run.createdAt).toLocaleString('pt-BR');
-    const debateLabels = { CONSENSUS: 'consenso', PARTIAL: 'consenso parcial', DEADLOCK: 'impasse', ABORTED: 'debate interrompido', BUDGET_EXCEEDED: 'orçamento esgotado' };
+    const debateLabels = { CONSENSUS: 'consenso', PARTIAL: 'consenso parcial', DEADLOCK: 'impasse', ABORTED: 'debate interrompido', BUDGET_EXCEEDED: 'orçamento esgotado', COMPLETED: 'concluído sem votação' };
     const debate = run.debate
       ? ` · debate: ${debateLabels[run.debate.status] || run.debate.status}${Number.isFinite(run.debate.agreement) ? ` (${run.debate.agreement}%)` : ''}`
       : '';

@@ -28,7 +28,8 @@ export const STATUS_LABELS = Object.freeze({
   PARTIAL: 'Consenso parcial',
   DEADLOCK: 'Impasse',
   BUDGET_EXCEEDED: 'Orçamento esgotado',
-  ABORTED: 'Interrompido'
+  ABORTED: 'Interrompido',
+  COMPLETED: 'Concluído (sem votação)'
 });
 
 export const STAGE_LABELS = Object.freeze({
@@ -65,50 +66,60 @@ export function defaultRoles(providerIds) {
   return providerIds.map((id, index) => ({ id, role: DEFAULT_ROLE_ORDER[index % DEFAULT_ROLE_ORDER.length] }));
 }
 
+/** Todos os objetos JSON de topo do texto (blocos cercados e chaves balanceadas). */
+function jsonCandidates(raw) {
+  const found = [];
+  for (const match of raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) found.push(match[1].trim());
+  let depth = 0;
+  let begin = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"' && depth > 0) inString = true;
+    else if (ch === '{') {
+      if (depth === 0) begin = i;
+      depth += 1;
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0) found.push(raw.slice(begin, i + 1).trim());
+    }
+  }
+  return found;
+}
+
 /**
- * As IAs web devolvem o JSON pedido dentro de bloco de código, com rótulo
- * ("json", "Copiar código") em volta. Devolve o primeiro objeto JSON válido do
- * texto; se nenhum for válido, devolve o texto original para o motor rejeitar
- * e pedir correção.
+ * O exemplo de formato do prompt (valores "...", "0-100", "concede|defend") é
+ * JSON válido. Se a IA o repetir, ele não pode virar voto nem crítica.
+ */
+export function isTemplateEcho(json) {
+  return /"\.\.\."|"concede\|defend|"blocking\|major|"fato\|l|<id exato/.test(json);
+}
+
+/**
+ * As IAs web devolvem o JSON dentro de bloco de código, com rótulo ("json",
+ * "Copiar código") em volta. Devolve o objeto JSON da resposta, ignorando eco
+ * do modelo do prompt. Com mais de um objeto diferente, não escolhe por conta
+ * própria: devolve o texto para o motor recusar e pedir correção.
  */
 export function extractJsonBlock(text) {
   const raw = String(text || '');
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidates = [];
-  if (fenced) candidates.push(fenced[1]);
-  const start = raw.indexOf('{');
-  if (start >= 0) {
-    let depth = 0;
-    let inString = false;
-    let escaped = false;
-    for (let i = start; i < raw.length; i += 1) {
-      const ch = raw[i];
-      if (inString) {
-        if (escaped) escaped = false;
-        else if (ch === '\\') escaped = true;
-        else if (ch === '"') inString = false;
-        continue;
-      }
-      if (ch === '"') inString = true;
-      else if (ch === '{') depth += 1;
-      else if (ch === '}') {
-        depth -= 1;
-        if (depth === 0) {
-          candidates.push(raw.slice(start, i + 1));
-          break;
-        }
-      }
-    }
-  }
-  for (const candidate of candidates) {
+  const valid = [];
+  for (const candidate of jsonCandidates(raw)) {
     try {
-      JSON.parse(candidate.trim());
-      return candidate.trim();
+      const normalized = JSON.stringify(JSON.parse(candidate));
+      if (!isTemplateEcho(normalized) && !valid.includes(normalized)) valid.push(normalized);
     } catch {
-      /* tenta o próximo */
+      /* não é JSON */
     }
   }
-  return raw;
+  return valid.length === 1 ? valid[0] : raw;
 }
 
 /** Ajusta o texto capturado ao que o motor aceita. */
@@ -133,6 +144,66 @@ export function createWebTransport({ send, waitFor, timeoutMs = WEB_DEBATE_TIMEO
     const answer = normalizeAnswer(request.stage, text);
     if (!answer) throw new Error(`${request.agentId}: resposta vazia`);
     return answer;
+  };
+}
+
+/**
+ * Espera do resultado de cada job de painel. O resultado final pode chegar
+ * ANTES de a espera ser registrada (o JOB_UPDATE corre com a resposta do
+ * RUN_ALL): ele fica guardado e é entregue na hora em que a espera nasce.
+ */
+export function createJobWaiters({ setTimer = setTimeout, clearTimer = clearTimeout, maxEarly = 50 } = {}) {
+  const waiters = new Map();
+  const early = new Map();
+  const settle = (entry, message) => {
+    if (message.state === 'done' && String(message.text || '').trim()) entry.resolve(message.text);
+    else entry.reject(new Error(`${entry.label}: ${message.error || 'captura vazia'}`));
+  };
+  return {
+    wait(jobId, label, timeoutMs) {
+      return new Promise((resolve, reject) => {
+        const entry = { label, resolve, reject, timer: null };
+        if (early.has(jobId)) {
+          const message = early.get(jobId);
+          early.delete(jobId);
+          settle(entry, message);
+          return;
+        }
+        entry.timer = setTimer(() => {
+          waiters.delete(jobId);
+          reject(new Error(`${label}: sem resposta em ${Math.round(timeoutMs / 1000)} s`));
+        }, timeoutMs);
+        waiters.set(jobId, entry);
+      });
+    },
+    /** Devolve true quando a mensagem é de um job do debate. */
+    update(message, { acceptUnknown = false } = {}) {
+      const final = message.state === 'done' || message.state === 'error';
+      const entry = waiters.get(message.jobId);
+      if (!entry) {
+        if (!acceptUnknown || !final) return false;
+        early.set(message.jobId, message);
+        if (early.size > maxEarly) early.delete(early.keys().next().value);
+        return true;
+      }
+      if (final) {
+        clearTimer(entry.timer);
+        waiters.delete(message.jobId);
+        settle(entry, message);
+      }
+      return true;
+    },
+    cancelAll(reason = 'interrompido por você') {
+      for (const [jobId, entry] of waiters) {
+        clearTimer(entry.timer);
+        entry.reject(new Error(reason));
+        waiters.delete(jobId);
+      }
+      early.clear();
+    },
+    get pending() {
+      return waiters.size;
+    }
   };
 }
 
@@ -213,6 +284,15 @@ export function debateToMarkdown(debate, names = {}) {
     ''
   ];
   if (debate.failure) out.push(`> **Interrompido:** ${line(debate.failure)}`, '');
+  if (debate.vetoes?.length) {
+    out.push(`> **Veto:** ${debate.vetoes.map(who).join(', ')} votou com bloqueio; não há consenso enquanto o bloqueio existir.`, '');
+  }
+  if (debate.superWithoutReviewers) {
+    out.push('> **Super Consenso exige revisores independentes:** com 2 participantes, quem escreveu a síntese teria de aprovar o próprio texto.', '');
+  }
+  if (debate.status === 'COMPLETED' && debate.openBlocking) {
+    out.push(`> Modo sem votação: ${debate.openBlocking} objeção(ões) bloqueante(s) seguem abertas.`, '');
+  }
   if (debate.selfReviewDiscarded) {
     out.push(`> ${debate.selfReviewDiscarded} nota(s)/objeção(ões) sobre a própria proposta foram descartadas (revisão cega).`, '');
   }

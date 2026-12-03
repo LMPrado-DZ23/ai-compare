@@ -100,6 +100,6 @@ try {
 
 await writeFile(join(evidence, 'debate-local.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify({ result: report?.result, elapsedMs: report?.elapsedMs, lastLog: report?.log?.slice(-4) }, null, 2));
-// Concluído = chegou a um veredito do motor. Interrompido não é sucesso.
-const finished = ['CONSENSUS', 'PARTIAL', 'DEADLOCK'].includes(report?.result?.status);
-process.exit(finished ? 0 : 1);
+// Esta prova só passa com consenso real; qualquer outro desfecho fica registrado e falha.
+const ok = report?.result?.status === 'CONSENSUS' && report.result.agreement === 100;
+process.exit(ok ? 0 : 1);

@@ -29,6 +29,8 @@ export const DEBATE_STATUS = Object.freeze({
   DEADLOCK: 'DEADLOCK',
   BUDGET_EXCEEDED: 'BUDGET_EXCEEDED',
   ABORTED: 'ABORTED',
+  // Modos sem votação (best, brainstorm): terminam na síntese. Não é consenso.
+  COMPLETED: 'COMPLETED',
 });
 
 export const DEBATE_LIMITS = Object.freeze({
@@ -155,8 +157,14 @@ export function createDebate(goal, participants, options = {}) {
 }
 
 /** Etapas que exigem resposta de todos (crítica/rebuttal) ou de um (síntese). */
+/** Votantes: todos menos quem escreveu a síntese (ninguém aprova o próprio texto). */
+export function voterIds(debate) {
+  return debate.team.filter((member) => member.id !== debate.synthesizerId).map((member) => member.id);
+}
+
 export function requiredAgents(debate) {
   if (debate.stage === 'synthesis') return [debate.synthesizerId];
+  if (debate.stage === 'vote') return voterIds(debate);
   if (debate.stage === 'rebuttal') {
     // Só replica quem tem objeção aberta contra si: exigir JSON de quem não tem
     // nada a rebater só cria falha de formato (visto com modelos reais).
@@ -177,6 +185,36 @@ function labelOf(debate, agentId) {
 }
 
 /** Crítica: notas por proposta anônima + objeções com alvo e severidade. */
+const SEVERITY_SYNONYMS = Object.freeze({
+  blocking: 'blocking',
+  blocker: 'blocking',
+  bloqueante: 'blocking',
+  bloqueadora: 'blocking',
+  bloqueio: 'blocking',
+  impeditiva: 'blocking',
+  major: 'major',
+  grave: 'major',
+  alta: 'major',
+  maior: 'major',
+  importante: 'major',
+  minor: 'minor',
+  menor: 'minor',
+  leve: 'minor',
+  baixa: 'minor',
+});
+
+/**
+ * Ausente vira major (precisa de resposta, mas não trava sozinha). Valor que
+ * não reconhecemos vira blocking: rebaixar em silêncio uma objeção grave para
+ * menor poderia gerar consenso falso; o contrário só atrasa o debate.
+ */
+export function normalizeSeverity(value) {
+  if (value === undefined || value === null || value === '') return 'major';
+  if (typeof value !== 'string') return 'blocking';
+  const key = value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return SEVERITY_SYNONYMS[key] ?? 'blocking';
+}
+
 export function parseCritique(raw) {
   const value = parseJson(raw);
   if (!isRecord(value)) fail('Crítica inválida.');
@@ -197,7 +235,7 @@ export function parseCritique(raw) {
     for (const item of value.objections.slice(0, 40)) {
       if (!isRecord(item)) continue;
       if (!/^P\d+$/.test(String(item.target))) continue;
-      const severity = SEVERITIES.includes(item.severity) ? item.severity : 'minor';
+      const severity = normalizeSeverity(item.severity);
       const type = OBJECTION_TYPES.includes(item.type) ? item.type : 'outro';
       const claim = typeof item.claim === 'string' ? item.claim.trim().slice(0, 600) : '';
       if (!claim) continue;
@@ -399,8 +437,8 @@ function objectionSignature(debate) {
 
 /** Avalia a votação e decide o estado final da rodada. */
 function tally(debate) {
-  const voters = debate.team.filter((member) => member.id !== debate.synthesizerId);
-  const useVoters = voters.length >= 2 ? voters : debate.team;
+  const voterSet = new Set(voterIds(debate));
+  const useVoters = debate.team.filter((member) => voterSet.has(member.id));
   const selfVote = useVoters.length === debate.team.length;
   const votes = useVoters.map((member) => ({
     agent: member.id,
@@ -417,9 +455,15 @@ function tally(debate) {
   const openMajor = open.filter((item) => item.severity === 'major');
   const rule = MODE_RULES[debate.mode];
   const target = debate.mode === 'super' ? 100 : debate.target;
+  // Um voto com bloqueio é veto: maioria não atropela objeção bloqueante.
+  const vetoes = votes.filter((vote) => vote.blocking.length > 0);
+  // Super Consensus exige ao menos 2 revisores que não escreveram a síntese.
+  const superWithoutReviewers = debate.mode === 'super' && useVoters.length < 2;
   const consensus =
     agreement >= target &&
     openBlocking.length === 0 &&
+    vetoes.length === 0 &&
+    !superWithoutReviewers &&
     (debate.mode !== 'super' || openMajor.length === 0);
 
   return {
@@ -429,6 +473,8 @@ function tally(debate) {
     open,
     openBlocking,
     openMajor,
+    vetoes,
+    superWithoutReviewers,
     consensus,
     voteRequired: rule.vote,
     target,
@@ -491,7 +537,8 @@ export function advance(debate, options = {}) {
           delete scores[label];
           discarded += 1;
         }
-        const kept = parsed.objections.filter((objection) => objection.target !== label);
+        const labels = new Set(Object.values(debate.labels));
+        const kept = parsed.objections.filter((objection) => objection.target !== label && labels.has(objection.target));
         discarded += parsed.objections.length - kept.length;
         return { agent: item.agent, label, scores, objections: kept };
       });
@@ -559,8 +606,9 @@ export function advance(debate, options = {}) {
         ...next,
         synthesis: synthesis.text,
         ranking,
-        status: DEBATE_STATUS.CONSENSUS,
-        agreement: 100,
+        status: DEBATE_STATUS.COMPLETED,
+        agreement: null,
+        openBlocking: debate.objections.filter((item) => item.status === 'open' && item.severity === 'blocking').length,
         updatedAt: now,
       };
     }
@@ -569,7 +617,14 @@ export function advance(debate, options = {}) {
 
   // vote
   const result = tally(debate);
-  const base = { ...next, agreement: result.agreement, votes: result.votes, selfVote: result.selfVote };
+  const base = {
+    ...next,
+    agreement: result.agreement,
+    votes: result.votes,
+    selfVote: result.selfVote,
+    vetoes: result.vetoes.map((vote) => vote.agent),
+    superWithoutReviewers: result.superWithoutReviewers,
+  };
   if (result.consensus) return { ...base, status: DEBATE_STATUS.CONSENSUS, updatedAt: now };
 
   const signature = objectionSignature(debate);
@@ -590,10 +645,19 @@ export function advance(debate, options = {}) {
     if (worst) team = team.filter((member) => labelOf(debate, member.id) !== worst);
   }
 
+  const labels = Object.fromEntries(team.map((member, index) => [member.id, `P${index + 1}`]));
+  const relabel = new Map(team.map((member) => [debate.labels[member.id], labels[member.id]]));
+  const objections = debate.objections.map((item) =>
+    relabel.has(item.target)
+      ? { ...item, target: relabel.get(item.target) }
+      : { ...item, status: item.status === 'open' ? 'withdrawn' : item.status }
+  );
+
   return {
     ...base,
     team,
-    labels: Object.fromEntries(team.map((member, index) => [member.id, `P${index + 1}`])),
+    objections,
+    labels,
     synthesizerId: team.some((member) => member.id === debate.synthesizerId) ? debate.synthesizerId : team[0].id,
     round: debate.round + 1,
     stage: 'proposal',
