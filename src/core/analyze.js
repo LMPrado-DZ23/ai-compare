@@ -257,7 +257,7 @@ export function redactSecrets(text, knownSecrets = []) {
   // 1) A chave exata usada na chamada (e a forma codificada em URL), qualquer que seja o formato.
   for (const secret of knownSecrets) {
     const value = String(secret || '');
-    if (value.length < 6) continue;
+    if (value.length < 4) continue;
     for (const form of new Set([value, encodeURIComponent(value)])) out = out.split(form).join('[oculto]');
   }
   // 2) Padrões conhecidos de chave (OpenAI/Anthropic sk-, Groq gsk_, xAI xai-, Hugging Face hf_, Google AIza).

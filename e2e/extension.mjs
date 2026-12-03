@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { mkdir, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -330,6 +331,43 @@ async function main() {
     const keptKey = await worker.evaluate(async () => (await chrome.storage.local.get('apiSecret')).apiSecret);
     assert.equal(keptKey, 'sk-SEGREDO_ANALISE_987654', 'salvar com o campo vazio mantém a chave');
     pass('configuracoes: perfis listados, chaves fora do DOM, campo vazio mantem a chave');
+
+    // Provedor que ECOA a chave (no erro e na resposta): a tela nunca pode mostrá-la.
+    const echoServer = createServer((req, res) => {
+      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, cors);
+        res.end();
+        return;
+      }
+      const auth = String(req.headers.authorization || '');
+      if (req.url.startsWith('/bad/')) {
+        res.writeHead(401, { ...cors, 'Content-Type': 'text/plain' });
+        res.end(`invalid key: ${auth}`);
+        return;
+      }
+      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: `eco ${auth}` } }] }));
+    });
+    await new Promise((resolve) => echoServer.listen(0, '127.0.0.1', resolve));
+    const echoPort = echoServer.address().port;
+    const echoKey = 'sk-ECOADA-1234567890abcdef';
+    try {
+      for (const [base, expected] of [[`http://127.0.0.1:${echoPort}/v1`, /Conexão ok/], [`http://127.0.0.1:${echoPort}/bad/v1`, /Chave recusada/]]) {
+        await options.fill('#apiBase', base);
+        await options.fill('#apiModel', 'eco');
+        await options.fill('#apiKey', echoKey);
+        await options.click('#testApi');
+        await options.waitForFunction((re) => new RegExp(re).test(document.getElementById('status').textContent), expected.source, { timeout: 15000 });
+        const shown = String(await options.locator('#status').textContent());
+        assert.doesNotMatch(shown, /ECOADA|1234567890abcdef/, `chave apareceu na tela: ${shown}`);
+        assert.match(shown, /oculto/);
+      }
+    } finally {
+      echoServer.close();
+      await options.fill('#apiKey', '');
+    }
+    pass('analise no service worker oculta a chave ecoada pelo provedor (resposta e erro)');
 
     const presets = await options.locator('#apiPreset option').count();
     assert.ok(presets >= 6, `presets insuficientes: ${presets}`);

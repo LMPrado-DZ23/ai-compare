@@ -14,7 +14,7 @@
 import { PROVIDERS, getProvider } from './core/catalog.js';
 import { getTasks, isDue, markTaskRun } from './core/scheduler.js';
 // Import estatico de proposito: o Chrome proibe import dinamico em service worker.
-import { buildRequest, readSse, extractFullText, describeError } from './core/analyze.js';
+import { buildRequest, readSse, extractFullText, describeError, redactSecrets } from './core/analyze.js';
 
 const JOB_TTL_MS = 15 * 60 * 1000;
 const SESSION = chrome.storage.session;
@@ -254,26 +254,34 @@ async function runAnalysis(port, request) {
   // Padrão 90 s; o debate com modelo local pede mais (até 5 min).
   const timeoutMs = Math.min(Math.max(Number(request.timeoutMs) || 90000, 10000), 300000);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // Provedor que ecoa a chave (no erro ou na resposta) não a leva para a tela.
+  const secrets = [request.apiKey];
+  const redact = (value) => redactSecrets(value, secrets);
   try {
     const response = await fetch(built.url, { ...built.init, signal: controller.signal });
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      port.postMessage({ type: 'error', message: describeError(response.status, detail) });
+      port.postMessage({ type: 'error', message: describeError(response.status, detail, secrets) });
       return;
     }
     if (request.stream === false || !response.body) {
       const data = await response.json();
-      port.postMessage({ type: 'done', text: extractFullText(request.protocol, data) });
+      port.postMessage({ type: 'done', text: redact(extractFullText(request.protocol, data)) });
       return;
     }
-    const text = await readSse(response.body, request.protocol, (chunk, full) => {
-      port.postMessage({ type: 'delta', chunk, text: full });
+    // O texto acumulado é ocultado inteiro a cada pedaço: a chave pode vir partida entre pedaços.
+    let shown = '';
+    const text = await readSse(response.body, request.protocol, (_chunk, full) => {
+      const safe = redact(full);
+      const chunk = safe.startsWith(shown) ? safe.slice(shown.length) : safe;
+      shown = safe;
+      port.postMessage({ type: 'delta', chunk, text: safe });
     });
-    port.postMessage({ type: 'done', text });
+    port.postMessage({ type: 'done', text: redact(text) });
   } catch (error) {
     port.postMessage({
       type: 'error',
-      message: error?.name === 'AbortError' ? `Chamada excedeu ${Math.round(timeoutMs / 1000)}s` : String(error?.message || error)
+      message: error?.name === 'AbortError' ? `Chamada excedeu ${Math.round(timeoutMs / 1000)}s` : redact(String(error?.message || error))
     });
   } finally {
     clearTimeout(timer);

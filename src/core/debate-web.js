@@ -255,6 +255,8 @@ function validDebateShape(debate) {
   if (!ids.every((id) => typeof debate.labels[id] === 'string' && /^P\d+$/.test(debate.labels[id]))) return false;
   if (!ids.includes(debate.synthesizerId)) return false;
   if (debate.records.length > DEBATE_LIMITS.records) return false;
+  // Eliminado legítimo: tem proposta na rodada 1 (estava no time original).
+  const original = new Set(debate.records.filter((item) => item && item.round === 1 && item.stage === 'proposal').map((item) => item.agent));
   return debate.records.every(
     (item) =>
       item &&
@@ -262,7 +264,8 @@ function validDebateShape(debate) {
       typeof item.agent === 'string' &&
       item.agent &&
       // Eliminado na competição mantém os registros antigos; na rodada atual só quem está no time.
-      (ids.includes(item.agent) || (debate.mode === 'competition' && Number.isInteger(item.round) && item.round < debate.round)) &&
+      (ids.includes(item.agent) ||
+        (debate.mode === 'competition' && original.has(item.agent) && Number.isInteger(item.round) && item.round < debate.round)) &&
       DEBATE_STAGES.includes(item.stage) &&
       isInt(item.round, 1, debate.maxRounds) &&
       typeof item.text === 'string' &&
