@@ -48,12 +48,14 @@ async function main() {
 
   const context = await chromium.launchPersistentContext(profile, {
     headless: false,
+    // E2E_CHANNEL=msedge roda no Microsoft Edge instalado (padrão: Chromium do Playwright).
+    channel: process.env.E2E_CHANNEL || undefined,
     args: [
       `--disable-extensions-except=${dist}`,
       `--load-extension=${dist}`,
       '--no-first-run',
       '--no-default-browser-check',
-      '--disable-features=Translate'
+      '--disable-features=Translate,DisableLoadExtensionCommandLineSwitch'
     ]
   });
 
@@ -65,6 +67,10 @@ async function main() {
     const id = await extensionId(context);
     const worker = context.serviceWorkers()[0];
     pass('extensao carregada', `id ${id}`);
+    const userAgent = await worker.evaluate(() => navigator.userAgent);
+    const browserName = /Edg\//.test(userAgent) ? 'Microsoft Edge' : /Chrome\//.test(userAgent) ? 'Chromium/Chrome' : 'desconhecido';
+    if (process.env.E2E_CHANNEL === 'msedge') assert.equal(browserName, 'Microsoft Edge', `pedido Edge, rodou ${userAgent}`);
+    pass('navegador', `${browserName} — ${userAgent.match(/(Edg|Chrome)\/[\d.]+/)?.[0] || userAgent}`);
 
     /* ----------------------------------------------------------------- home */
     const home = await context.newPage();
@@ -221,6 +227,24 @@ async function main() {
     assert.match(String(await page.locator('#debateLog').textContent()), /interrompido|Parando/i);
     assert.equal(await page.locator('#run').isDisabled(), false, 'Comparar deveria destravar ao parar');
     pass('parar debate devolve o controle sem inventar resultado');
+
+    // Side panel / janela estreita: a gaveta não pode virar uma fita de 160 px.
+    for (const width of [400, 768]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.waitForTimeout(250);
+      const box = await page.locator('#debateDrawer').boundingBox();
+      assert.ok(box && box.width >= width - 40, `gaveta em ${width}px ficou com ${box?.width}px`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 1, `rolagem horizontal em ${width}px: ${overflow}px`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    pass('gaveta de debate usa a largura util em 400 e 768 px');
+    await page.focus('#prompt');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+    assert.notEqual(outline, 'none', 'campo da pergunta sem foco visível');
+    pass('foco de teclado visivel no campo da pergunta');
 
     // A liberacao de enquadramento tem que existir e ser estreita.
     // Cada aba do comparador registra seu proprio conjunto de regras; o

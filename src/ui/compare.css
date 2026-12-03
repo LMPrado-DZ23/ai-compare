@@ -344,7 +344,7 @@ body.app-compare #composer input {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
   font: inherit; font-size: 14px; color: var(--text); padding: 6px 4px;
 }
-body.app-compare #composer input::placeholder { color: #74746d; }
+body.app-compare #composer input::placeholder { color: #66665f; }
 body.app-compare .bar-icon {
   width: 34px; height: 34px; border-radius: 50%; border: 0;
   background: transparent; color: #6b6b67; font-size: 15px; cursor: pointer;
@@ -472,4 +472,17 @@ body.app-compare #composer input {
   border: 1px solid #e6e6e6;
   border-radius: 14px;
   padding: 11px 14px;
+}
+
+/* Foco de teclado visível no campo da pergunta (o outline padrão foi removido). */
+body.app-compare #composer input:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+/* Tabela do autoteste rola na horizontal em vez de estourar a tela. */
+.selftest-dialog { overflow: auto; }
+.selftest-table { min-width: 560px; }
+/* Side panel / janela estreita: gavetas ocupam a largura útil. */
+@media (max-width: 900px) {
+  body.app-compare .analysis.drawer,
+  body.app-compare #debateDrawer,
+  body.app-compare #libraryDrawer { left: 10px; right: 10px; width: auto; }
+  .debate-team { grid-template-columns: 1fr; }
 }

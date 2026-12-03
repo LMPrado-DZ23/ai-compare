@@ -6,7 +6,10 @@
  * pedido. Painel carregado, campo achado ou botão clicado não bastam.
  */
 export const SELFTEST_PROMPT = 'Responda apenas com a palavra: ok';
-export const SELFTEST_EXPECTED = /\bok\b/i;
+/** A resposta, sem pontuação/aspas/espaços nas pontas, precisa ser exatamente "ok". */
+export function isExpectedAnswer(text) {
+  return String(text || '').trim().toLowerCase().replace(/^[\s"'“”«»*_.!:-]+|[\s"'“”«»*_.!:-]+$/g, '') === 'ok';
+}
 
 export const VERDICTS = Object.freeze({
   APPROVED: 'APROVADO',
@@ -33,7 +36,7 @@ export const VERDICT_HINTS = Object.freeze({
 export function verdictFor(probe) {
   const text = String(probe?.text || '').trim();
   if (!probe?.frameLoaded || !probe?.ready) return VERDICTS.NOT_EMBEDDED;
-  if (probe.status === 'done' && text) return SELFTEST_EXPECTED.test(text) && text.length <= 400 ? VERDICTS.APPROVED : VERDICTS.WRONG_ANSWER;
+  if (probe.status === 'done' && text) return isExpectedAnswer(text) ? VERDICTS.APPROVED : VERDICTS.WRONG_ANSWER;
   if (!probe.ready.hasComposer) return VERDICTS.NO_COMPOSER;
   if (probe.status === 'error') {
     return /campo|input|composer|texto não encontrado/i.test(String(probe.error || '')) ? VERDICTS.NO_COMPOSER : VERDICTS.ERROR;

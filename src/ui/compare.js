@@ -1045,12 +1045,12 @@ async function runSelfTest(providerIds = null) {
   const previous = new Set(state.selected);
   const previousPrompt = $('prompt').value;
   const results = [];
-  state.selftest = true;
-  state.forceFrame = true;
-  $('selftestDialog').showModal();
-  renderSelfTest(results, false);
   const batches = chunk(targets, SELFTEST_BATCH);
   try {
+    state.selftest = true;
+    state.forceFrame = true;
+    $('selftestDialog').showModal();
+    renderSelfTest(results, false);
     for (const [index, batch] of batches.entries()) {
       setStatus(`Autoteste: lote ${index + 1} de ${batches.length} — ${batch.map((provider) => provider.name).join(', ')}`);
       state.selected = new Set(batch.map((provider) => provider.id));

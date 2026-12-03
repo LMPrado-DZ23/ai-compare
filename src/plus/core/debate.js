@@ -659,7 +659,11 @@ export function advance(debate, options = {}) {
   const objections = debate.objections.map((item) =>
     relabel.has(item.target)
       ? { ...item, target: relabel.get(item.target) }
-      : { ...item, target: `eliminado:${item.target}`, status: item.status === 'open' ? 'withdrawn' : item.status }
+      : {
+          ...item,
+          target: String(item.target).startsWith('eliminado:') ? item.target : `eliminado:${item.target}`,
+          status: item.status === 'open' ? 'withdrawn' : item.status
+        }
   );
 
   return {
@@ -670,7 +674,8 @@ export function advance(debate, options = {}) {
     synthesizerId: team.some((member) => member.id === debate.synthesizerId) ? debate.synthesizerId : team[0].id,
     round: debate.round + 1,
     stage: 'proposal',
-    lastBlockingSignature: signature,
+    // Assinatura com os rótulos já renumerados: senão o impasse da próxima rodada não é reconhecido.
+    lastBlockingSignature: objectionSignature({ ...debate, objections }),
     openObjections: objections.filter((item) => item.status === 'open'),
     updatedAt: now,
   };

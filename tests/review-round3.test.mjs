@@ -1,0 +1,31 @@
+/**
+ * Regressões da 3ª rodada de revisão (Codex REPROVADO, DeepSeek com ressalva).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { verdictFor, isExpectedAnswer, VERDICTS } from '../src/core/selftest.js';
+import { redactSecrets } from '../src/core/analyze.js';
+import { extractJsonBlock, TEMPLATE_ECHO_MARKER } from '../src/core/debate-web.js';
+
+const loaded = { frameLoaded: true, ready: { hasComposer: true }, status: 'done' };
+
+test('autoteste: "not ok" ou frase com ok não aprova; só a resposta pedida', () => {
+  assert.equal(verdictFor({ ...loaded, text: 'not ok' }), VERDICTS.WRONG_ANSWER);
+  assert.equal(verdictFor({ ...loaded, text: 'Tudo ok por aqui, posso ajudar?' }), VERDICTS.WRONG_ANSWER);
+  for (const answer of ['ok', 'OK', 'Ok.', '"ok"', '**ok**', ' ok! ']) {
+    assert.equal(isExpectedAnswer(answer), true, answer);
+    assert.equal(verdictFor({ ...loaded, text: answer }), VERDICTS.APPROVED, answer);
+  }
+});
+
+test('Bearer com alfabeto base64 (+ / =) some inteiro', () => {
+  const out = redactSecrets('Authorization: Bearer abcdefghijkl+/secret=rest e depois');
+  assert.equal(out, 'Authorization: Bearer [oculto] e depois');
+  assert.doesNotMatch(redactSecrets('bearer abc+def/ghi=jklmnopqrst'), /ghi|jkl|=/);
+});
+
+test('eco com reticências Unicode também não vira voto', () => {
+  assert.equal(extractJsonBlock('{"approve":true,"blocking":[],"reason":"…"}'), TEMPLATE_ECHO_MARKER);
+  assert.equal(JSON.parse(extractJsonBlock('{"approve":true,"blocking":[],"reason":"Bom…"}')).reason, 'Bom…');
+});

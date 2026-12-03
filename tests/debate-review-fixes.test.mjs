@@ -174,3 +174,32 @@ test('objeção contra quem foi eliminado não passa a apontar para outro partic
   assert.ok(!Object.values(state.labels).includes(against.target));
   assert.ok(state.openObjections.every((item) => Object.values(state.labels).includes(item.target)));
 });
+
+test('segunda eliminação não acumula prefixo e o impasse usa os rótulos novos', () => {
+  const team = [...TEAM3, { id: 'd', role: 'Tech Lead' }, { id: 'e', role: 'QA Engineer' }];
+  let state = createDebate('X', team, { mode: 'competition', maxRounds: 4, idFactory: () => 'v10' });
+  const playRound = (worstLabel) => {
+    for (const member of state.team) state = record(state, member.id, 'Proposta ' + member.id + '.');
+    state = advance(state);
+    const labels = Object.values(state.labels);
+    for (const member of state.team) {
+      const own = state.labels[member.id];
+      const scores = Object.fromEntries(labels.filter((l) => l !== own).map((l) => [l, { precisao: l === worstLabel ? 5 : 90 }]));
+      const objections = own === labels[0] && worstLabel !== labels[0] ? [{ id: 'k', target: worstLabel, claim: 'Fraca.', severity: 'major' }] : [];
+      state = record(state, member.id, JSON.stringify({ scores, objections }));
+    }
+    state = advance(state);
+    for (const id of requiredAgents(state)) state = record(state, id, JSON.stringify({ responses: [] }));
+    state = advance(state);
+    state = record(state, state.synthesizerId, 'Síntese.');
+    state = advance(state);
+    const [first, ...rest] = requiredAgents(state);
+    state = record(state, first, JSON.stringify({ approve: false, blocking: ['ainda não'], reason: 'veto' }));
+    for (const id of rest) state = record(state, id, JSON.stringify({ approve: true, blocking: [], reason: 'ok' }));
+    state = advance(state);
+  };
+  playRound('P5');
+  playRound('P4');
+  assert.equal(state.round, 3);
+  assert.ok(state.objections.every((item) => !String(item.target).startsWith('eliminado:eliminado:')));
+});

@@ -108,9 +108,10 @@ export function isTemplateEcho(json) {
     return false;
   }
   if (!value || typeof value !== 'object') return false;
-  if ('approve' in value && String(value.reason ?? '').trim() === '...') return true;
-  if (Array.isArray(value.objections) && value.objections.some((item) => String(item?.claim ?? '').trim() === '...')) return true;
-  if (Array.isArray(value.responses) && value.responses.some((item) => String(item?.argument ?? '').trim() === '...')) return true;
+  const placeholder = (text) => ['...', '…'].includes(String(text ?? '').trim());
+  if ('approve' in value && placeholder(value.reason)) return true;
+  if (Array.isArray(value.objections) && value.objections.some((item) => placeholder(item?.claim))) return true;
+  if (Array.isArray(value.responses) && value.responses.some((item) => placeholder(item?.argument))) return true;
   return false;
 }
 
