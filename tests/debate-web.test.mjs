@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  extractJsonBlock,
+  normalizeAnswer,
+  createWebTransport,
+  prepareDebate,
+  debateToMarkdown,
+  defaultRoles,
+  modeOptions,
+  MODE_LABELS
+} from '../src/core/debate-web.js';
+import { runDebate } from '../src/plus/core/orchestrator.js';
+import { DEBATE_MODES } from '../src/plus/core/debate.js';
+
+test('extrai JSON de captura no formato do ChatGPT (rótulo + Copiar código)', () => {
+  const captured = 'Claro! Aqui está:\njson\nCopiar código\n{"approve": true, "blocking": [], "reason": "ok {com chave}"}\nEspero ter ajudado.';
+  assert.deepEqual(JSON.parse(extractJsonBlock(captured)), { approve: true, blocking: [], reason: 'ok {com chave}' });
+});
+
+test('extrai JSON de bloco cercado por crases', () => {
+  const captured = 'Segue:\n```json\n{"responses": []}\n```';
+  assert.equal(extractJsonBlock(captured), '{"responses": []}');
+});
+
+test('sem JSON válido devolve o texto para o motor pedir correção', () => {
+  assert.equal(extractJsonBlock('não sei {quebrado'), 'não sei {quebrado');
+});
+
+test('proposta não passa pela extração de JSON e respeita o limite', () => {
+  assert.equal(normalizeAnswer('proposal', '  texto {"a":1}  '), 'texto {"a":1}');
+  assert.equal(normalizeAnswer('proposal', 'x'.repeat(40000)).length, 30000);
+});
+
+test('transporte web envia ao painel e devolve a captura normalizada', async () => {
+  const sent = [];
+  const transport = createWebTransport({
+    send: async (providerId, prompt) => {
+      sent.push({ providerId, prompt });
+      return `job-${sent.length}`;
+    },
+    waitFor: async (jobId) => `json\nCopiar código\n{"approve":true,"blocking":[],"reason":"${jobId}"}`
+  });
+  const answer = await transport({ agentId: 'chatgpt', prompt: 'P', stage: 'vote', round: 1 });
+  assert.equal(JSON.parse(answer).reason, 'job-1');
+  assert.deepEqual(sent, [{ providerId: 'chatgpt', prompt: 'P' }]);
+});
+
+test('transporte propaga falha do painel (timeout ou erro de captura)', async () => {
+  const transport = createWebTransport({
+    send: async () => 'job',
+    waitFor: async () => {
+      throw new Error('tempo esgotado');
+    }
+  });
+  await assert.rejects(transport({ agentId: 'gemini', prompt: 'P', stage: 'proposal' }), /tempo esgotado/);
+});
+
+test('reaproveita respostas capturadas como propostas da rodada 1', () => {
+  const team = defaultRoles(['chatgpt', 'gemini', 'claude']);
+  const { debate, reused } = prepareDebate({
+    goal: 'Qual banco usar?',
+    team,
+    mode: 'consensus',
+    maxRounds: 2,
+    captured: [
+      { providerId: 'chatgpt', text: 'PostgreSQL pela consistência e ecossistema maduro.' },
+      { providerId: 'gemini', text: 'curto' },
+      { providerId: 'grok', text: 'Fora da equipe, não deve entrar no debate.' }
+    ]
+  });
+  assert.equal(reused, 1);
+  assert.equal(debate.records.length, 1);
+  assert.equal(debate.records[0].agent, 'chatgpt');
+});
+
+test('debate completo com painéis web simulados chega a CONSENSUS e não fabrica voto', async () => {
+  const team = defaultRoles(['chatgpt', 'gemini', 'claude']);
+  const asked = [];
+  const panel = async (providerId, prompt) => {
+    asked.push({ providerId, prompt });
+    if (prompt.includes('etapa proposal')) return `Proposta de ${providerId}: usar PostgreSQL com migrações versionadas.`;
+    if (prompt.includes('etapa critique')) {
+      const other = prompt.match(/\n(P\d+): /)[1];
+      return `json\nCopiar código\n{"scores":{"${other}":{"precisao":90,"clareza":85}},"objections":[{"id":"o1","target":"${other}","claim":"Faltou plano de backup.","severity":"minor","type":"completude"}]}`;
+    }
+    if (prompt.includes('etapa rebuttal')) return '```json\n{"responses":[]}\n```';
+    if (prompt.includes('etapa synthesis')) return 'Síntese: PostgreSQL, migrações versionadas, backups diários.';
+    return '{"approve":true,"blocking":[],"reason":"atende ao objetivo"}';
+  };
+  let job = 0;
+  const pending = new Map();
+  const transport = createWebTransport({
+    send: async (providerId, prompt) => {
+      job += 1;
+      pending.set(`j${job}`, panel(providerId, prompt));
+      return `j${job}`;
+    },
+    waitFor: (jobId) => pending.get(jobId)
+  });
+  const { debate: initial } = prepareDebate({ goal: 'Qual banco usar?', team, mode: 'consensus', maxRounds: 2 });
+  const result = await runDebate({ goal: 'Qual banco usar?', team, transport, debate: initial });
+  assert.equal(result.status, 'CONSENSUS');
+  assert.equal(result.agreement, 100);
+  assert.equal(result.votes.length, 2, 'quem sintetizou não vota');
+  assert.ok(!result.votes.some((vote) => vote.agent === result.synthesizerId));
+  assert.ok(asked.every((item) => team.some((member) => member.id === item.providerId)));
+
+  const md = debateToMarkdown(result, { chatgpt: 'ChatGPT', gemini: 'Gemini', claude: 'Claude' });
+  assert.match(md, /\*\*Resultado:\*\* Consenso · concordância 100%/);
+  assert.match(md, /## Síntese/);
+  assert.match(md, /Gemini: aprova — atende ao objetivo/);
+});
+
+test('painel que não responde interrompe o debate em vez de inventar resposta', async () => {
+  const team = defaultRoles(['chatgpt', 'gemini']);
+  const transport = createWebTransport({
+    send: async () => 'job',
+    waitFor: async (_job, providerId) => {
+      if (providerId === 'gemini') throw new Error('captura vazia');
+      return 'Proposta longa o suficiente para contar.';
+    }
+  });
+  const result = await runDebate({ goal: 'Teste', team, transport });
+  assert.equal(result.status, 'ABORTED');
+  assert.ok(!result.records.some((item) => item.agent === 'gemini'));
+});
+
+test('todo modo do motor tem rótulo na tela', () => {
+  assert.equal(modeOptions().length, DEBATE_MODES.length);
+  for (const mode of DEBATE_MODES) assert.ok(MODE_LABELS[mode], mode);
+});

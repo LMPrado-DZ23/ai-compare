@@ -6,6 +6,19 @@ import { buildTaskEmail, getTask } from '../core/scheduler.js';
 import { plural } from '../core/ptbr.js';
 import { getSession, requestJson } from '../core/account.js';
 import {
+  modeOptions,
+  roleOptions,
+  defaultRoles,
+  createWebTransport,
+  prepareDebate,
+  debateToMarkdown,
+  STAGE_LABELS,
+  STATUS_LABELS,
+  MODE_LABELS
+} from '../core/debate-web.js';
+import { runDebate } from '../plus/core/orchestrator.js';
+import { PROMPT_PACKS, TEMPLATES as PROMPT_LIBRARY } from '../plus/data/templates.js';
+import {
   SETTINGS_DEFAULTS,
   getSettings,
   saveSettings,
@@ -35,7 +48,8 @@ const state = {
   autoRan: false,
   ready: new Set(),
   tabMode: new Set(),
-  remote: null
+  remote: null,
+  debate: { running: false, signal: { aborted: false }, waiters: new Map(), roles: new Map(), result: null }
 };
 
 
@@ -89,6 +103,7 @@ function buildChips() {
       }
       button.setAttribute('aria-pressed', String(state.selected.has(provider.id)));
       buildPanels();
+      if (!state.debate.running) buildDebateTeam();
     });
     host.append(button);
   }
@@ -582,6 +597,288 @@ function fillTemplates() {
   });
 }
 
+/* ----------------------------------------------------- debate e consenso */
+
+function toggleDrawer(id) {
+  for (const other of ['analysisDrawer', 'debateDrawer', 'libraryDrawer']) {
+    if (other !== id) $(other).classList.remove('visible');
+  }
+  const drawer = $(id);
+  drawer.classList.toggle('visible');
+  if (drawer.classList.contains('visible')) drawer.open = true;
+}
+
+function fillDebateModes() {
+  const select = $('debateMode');
+  select.replaceChildren();
+  for (const mode of modeOptions()) {
+    const option = document.createElement('option');
+    option.value = mode.id;
+    option.textContent = mode.label;
+    select.append(option);
+  }
+}
+
+function buildDebateTeam() {
+  const host = $('debateTeam');
+  host.replaceChildren();
+  const providers = selectedProviders();
+  const defaults = new Map(defaultRoles(providers.map((provider) => provider.id)).map((item) => [item.id, item.role]));
+  for (const provider of providers) {
+    const row = document.createElement('label');
+    row.className = 'debate-member';
+    const name = document.createElement('span');
+    name.textContent = displayName(provider);
+    name.title = displayName(provider);
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', `Papel de ${displayName(provider)}`);
+    for (const role of roleOptions()) {
+      const option = document.createElement('option');
+      option.value = role;
+      option.textContent = role;
+      select.append(option);
+    }
+    select.value = state.debate.roles.get(provider.id) || defaults.get(provider.id);
+    select.addEventListener('change', () => state.debate.roles.set(provider.id, select.value));
+    select.disabled = state.debate.running;
+    row.append(name, select);
+    host.append(row);
+  }
+  if (providers.length < 2) {
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = 'Selecione pelo menos 2 plataformas em Modelos para debater.';
+    host.append(hint);
+  }
+}
+
+function debateLog(text, tone = '') {
+  const item = document.createElement('li');
+  item.textContent = text;
+  if (tone) item.dataset.tone = tone;
+  $('debateLog').append(item);
+  item.scrollIntoView({ block: 'nearest' });
+}
+
+/** Manda um prompt para um único painel e devolve o id do job. */
+async function sendToPanel(providerId, prompt) {
+  renderPanel(providerId, { status: 'pending', text: '', error: '' });
+  const response = await chrome.runtime.sendMessage({
+    type: 'RUN_ALL',
+    prompt,
+    providerIds: [providerId],
+    tabProviderIds: state.tabMode.has(providerId) ? [providerId] : [],
+    mode: 'iframe'
+  });
+  if (!response?.ok) throw new Error(`${panelName(providerId)}: ${response?.error || 'falha ao enviar'}`);
+  return response.jobId;
+}
+
+/** Espera a captura do painel; rejeita em erro ou tempo esgotado. */
+function waitForPanel(jobId, providerId, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      state.debate.waiters.delete(jobId);
+      reject(new Error(`${panelName(providerId)}: sem resposta em ${Math.round(timeoutMs / 1000)} s`));
+    }, timeoutMs);
+    state.debate.waiters.set(jobId, { providerId, resolve, reject, timer });
+  });
+}
+
+function onDebateJobUpdate(message) {
+  const waiter = state.debate.waiters.get(message.jobId);
+  if (!waiter) return false;
+  renderPanel(message.providerId, { status: message.state, text: message.text || '', error: message.error || '' });
+  if (message.state === 'done' || message.state === 'error') {
+    clearTimeout(waiter.timer);
+    state.debate.waiters.delete(message.jobId);
+    if (message.state === 'done' && String(message.text || '').trim()) waiter.resolve(message.text);
+    else waiter.reject(new Error(`${panelName(waiter.providerId)}: ${message.error || 'captura vazia'}`));
+  }
+  return true;
+}
+
+function setDebateRunning(running) {
+  state.debate.running = running;
+  $('debateStart').hidden = running;
+  $('debateStop').hidden = !running;
+  $('debateMode').disabled = running;
+  $('debateRounds').disabled = running;
+  $('debateReuse').disabled = running;
+  $('run').disabled = running;
+  for (const select of $('debateTeam').querySelectorAll('select')) select.disabled = running;
+}
+
+function stopDebate() {
+  state.debate.signal.aborted = true;
+  for (const [jobId, waiter] of state.debate.waiters) {
+    clearTimeout(waiter.timer);
+    waiter.reject(new Error('interrompido por você'));
+    state.debate.waiters.delete(jobId);
+  }
+  debateLog('Parando…', 'error');
+}
+
+async function startDebate() {
+  if (state.debate.running) return;
+  const goal = $('prompt').value.trim();
+  if (!goal) {
+    setStatus('Escreva a pergunta (o objetivo do debate) no campo de baixo.', 'error');
+    $('prompt').focus();
+    return;
+  }
+  const providers = selectedProviders();
+  if (providers.length < 2) {
+    setStatus('O debate precisa de pelo menos 2 plataformas.', 'error');
+    return;
+  }
+  const team = providers.map((provider) => ({
+    id: provider.id,
+    role: state.debate.roles.get(provider.id) || defaultRoles([provider.id])[0].role,
+    modality: 'web'
+  }));
+  const mode = $('debateMode').value;
+  const maxRounds = Number($('debateRounds').value) || 2;
+  const captured =
+    $('debateReuse').checked && state.run && state.run.prompt === goal
+      ? state.run.panels.filter((panel) => panel.status === 'done' && isUsefulAnswer(panel.text))
+      : [];
+
+  let prepared;
+  try {
+    prepared = prepareDebate({ goal, team, mode, maxRounds, captured });
+  } catch (error) {
+    setStatus(`Debate não iniciou: ${String(error?.message || error)}`, 'error');
+    return;
+  }
+
+  $('debateLog').replaceChildren();
+  $('debateOutput').textContent = '';
+  $('debateCopy').disabled = true;
+  state.debate.signal = { aborted: false };
+  state.debate.result = null;
+  setDebateRunning(true);
+  debateLog(`${MODE_LABELS[mode]} · ${plural(team.length, 'participante', 'participantes')} · até ${plural(maxRounds, 'rodada', 'rodadas')}.`);
+  if (prepared.reused) debateLog(`${plural(prepared.reused, 'resposta capturada reaproveitada', 'respostas capturadas reaproveitadas')} como proposta.`);
+  setStatus('Debate em andamento. Os painéis recebem cada etapa em sequência.');
+
+  const names = Object.fromEntries(providers.map((provider) => [provider.id, displayName(provider)]));
+  const transport = createWebTransport({
+    send: sendToPanel,
+    waitFor: waitForPanel,
+    onSend: (request) =>
+      debateLog(`R${request.round} · ${STAGE_LABELS[request.stage] || request.stage} → ${names[request.agentId]}${request.correction ? ' (pedido de correção do JSON)' : ''}`)
+  });
+
+  let result = null;
+  try {
+    result = await runDebate({
+      goal,
+      team,
+      mode,
+      maxRounds,
+      transport,
+      debate: prepared.debate,
+      signal: state.debate.signal,
+      onEvent: (event) => {
+        if (event.type === 'transport-error') debateLog(`Falha em ${names[event.agentId] || event.agentId}: ${event.message}`, 'error');
+        if (event.type === 'invalid') debateLog(`${names[event.agentId] || event.agentId} respondeu fora do formato: ${event.message}`, 'error');
+        if (event.type === 'stage' && event.status === 'RUNNING') {
+          debateLog(`Etapa: ${STAGE_LABELS[event.stage] || event.stage} (rodada ${event.round})`);
+        }
+      }
+    });
+  } catch (error) {
+    debateLog(`Debate interrompido: ${String(error?.message || error)}`, 'error');
+  }
+
+  setDebateRunning(false);
+  if (!result) {
+    setStatus('Debate interrompido. Veja o registro.', 'error');
+    return;
+  }
+  state.debate.result = result;
+  const markdown = debateToMarkdown(result, names);
+  $('debateOutput').textContent = markdown;
+  $('debateCopy').disabled = false;
+  const good = result.status === 'CONSENSUS';
+  debateLog(
+    `Resultado: ${STATUS_LABELS[result.status] || result.status}${Number.isFinite(result.agreement) ? ` · ${result.agreement}% de concordância` : ''}`,
+    good ? 'ok' : result.status === 'ABORTED' ? 'error' : ''
+  );
+  setStatus(`Debate encerrado: ${STATUS_LABELS[result.status] || result.status}.`, good ? 'ok' : '');
+  await persistDebate(goal, result, markdown);
+}
+
+async function persistDebate(goal, result, markdown) {
+  if (!state.settings.recordHistory) return;
+  const summary = {
+    mode: result.mode,
+    status: result.status,
+    agreement: Number.isFinite(result.agreement) ? result.agreement : null,
+    rounds: result.round,
+    team: result.team,
+    synthesis: result.synthesis || '',
+    markdown
+  };
+  if (state.run && state.run.prompt === goal) {
+    state.run.debate = summary;
+  } else {
+    state.run = {
+      id: `debate_${Date.now()}`,
+      createdAt: Date.now(),
+      prompt: goal,
+      templateId: $('template').value,
+      agentIds: [],
+      panels: result.team.map((member) => ({ providerId: member.id, name: panelName(member.id), status: 'done', text: '', error: '' })),
+      analysis: '',
+      debate: summary
+    };
+  }
+  await persistRun();
+}
+
+/* --------------------------------------------------- biblioteca de prompts */
+
+function buildLibrary() {
+  const host = $('libraryList');
+  host.replaceChildren();
+  const sections = [
+    { title: 'Modos de raciocínio', items: PROMPT_PACKS },
+    { title: 'Modelos prontos', items: PROMPT_LIBRARY }
+  ];
+  for (const section of sections) {
+    const group = document.createElement('section');
+    group.className = 'library-group';
+    const heading = document.createElement('h3');
+    heading.textContent = section.title;
+    group.append(heading);
+    for (const item of section.items) {
+      const row = document.createElement('div');
+      row.className = 'library-item';
+      const text = document.createElement('p');
+      text.textContent = item.title;
+      const small = document.createElement('small');
+      small.textContent = item.summary || item.group || '';
+      text.append(small);
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'ghost';
+      use.textContent = 'Usar';
+      use.addEventListener('click', () => {
+        const current = $('prompt').value.trim();
+        // O campo da pergunta é de uma linha: o modo entra antes da pergunta, separado por espaço.
+        $('prompt').value = `${item.prompt} ${current}`.trim();
+        $('prompt').focus();
+        setStatus(`"${item.title}" aplicado à pergunta.`, 'ok');
+      });
+      row.append(text, use);
+      group.append(row);
+    }
+    host.append(group);
+  }
+}
+
 async function init() {
   state.settings = await getSettings();
   state.selected = new Set(state.settings.enabledProviders.slice(0, state.settings.maxPanels));
@@ -613,6 +910,9 @@ async function init() {
 
   buildChips();
   buildPanels();
+  fillDebateModes();
+  buildDebateTeam();
+  buildLibrary();
 
   const presetPrompt = params.get('q');
   if (presetPrompt) {
@@ -624,7 +924,7 @@ async function init() {
       if (message.hasComposer || Number(message.contentLen) > 80) state.ready.add(message.providerId);
       return false;
     }
-    if (message?.type === 'JOB_UPDATE') onJobUpdate(message);
+    if (message?.type === 'JOB_UPDATE' && !onDebateJobUpdate(message)) onJobUpdate(message);
     return false;
   });
 
@@ -650,10 +950,24 @@ async function init() {
     const panel = $('modelsPanel');
     panel.hidden = !panel.hidden;
   });
-  $('analysisToggle').addEventListener('click', () => {
-    const drawer = $('analysisDrawer');
-    drawer.classList.toggle('visible');
-    if (drawer.classList.contains('visible')) drawer.open = true;
+  $('analysisToggle').addEventListener('click', () => toggleDrawer('analysisDrawer'));
+  $('libraryToggle').addEventListener('click', () => toggleDrawer('libraryDrawer'));
+  $('debateToggle').addEventListener('click', () => {
+    buildDebateTeam();
+    toggleDrawer('debateDrawer');
+  });
+  $('debateStart').addEventListener('click', (event) => {
+    event.preventDefault();
+    startDebate();
+  });
+  $('debateStop').addEventListener('click', (event) => {
+    event.preventDefault();
+    stopDebate();
+  });
+  $('debateCopy').addEventListener('click', async (event) => {
+    event.preventDefault();
+    await navigator.clipboard.writeText($('debateOutput').textContent || '');
+    setStatus('Relatório do debate copiado.', 'ok');
   });
   $('accountButton').addEventListener('click', () => chrome.runtime.openOptionsPage());
   $('runTabs').addEventListener('click', () => runComparison('tabs'));

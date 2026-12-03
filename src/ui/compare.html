@@ -32,7 +32,9 @@
         <input id="prompt" type="text" placeholder="Digite sua pergunta…" />
         <button id="refreshPanels" type="button" class="bar-icon" title="Recarregar plataformas" aria-label="Recarregar">⟳</button>
         <button id="analysisToggle" type="button" class="bar-icon" title="Análise" aria-label="Abrir análise">∑</button>
-        <button id="accountButton" type="button" class="bar-avatar" title="Conta" aria-label="Conta">AR</button>
+        <button id="libraryToggle" type="button" class="bar-icon" title="Biblioteca de prompts" aria-label="Abrir biblioteca de prompts">❖</button>
+        <button id="debateToggle" type="button" class="bar-icon" title="Debate e consenso entre as IAs" aria-label="Abrir debate e consenso">⚖</button>
+        <button id="accountButton" type="button" class="bar-avatar" title="Conta" aria-label="Conta">AC</button>
         <button id="run" type="submit" class="bar-run">Comparar</button>
       </form>
 
@@ -51,6 +53,42 @@
           Configure a chave do modelo em Configurações. Sem chave, a comparação funciona e a análise fica desligada.
         </p>
         <pre id="analysisOutput" class="output" tabindex="0" aria-live="polite"></pre>
+      </details>
+
+      <details class="analysis drawer" id="debateDrawer">
+        <summary class="analysis-head">
+          <h2 id="debateTitle">Debate e consenso</h2>
+          <div class="analysis-controls">
+            <label for="debateMode" class="sr-only">Modo</label>
+            <select id="debateMode"></select>
+            <label for="debateRounds" class="sr-only">Rodadas</label>
+            <select id="debateRounds">
+              <option value="1">1 rodada</option>
+              <option value="2" selected>2 rodadas</option>
+              <option value="3">3 rodadas</option>
+            </select>
+            <button id="debateStart" type="button" class="primary">Iniciar</button>
+            <button id="debateStop" type="button" class="danger" hidden>Parar</button>
+            <button id="debateCopy" type="button" class="ghost" disabled>Copiar</button>
+          </div>
+        </summary>
+        <p class="hint">
+          As IAs dos painéis debatem entre si pela sessão em que você já está logado: propostas independentes,
+          crítica cega (respostas anônimas), réplica, síntese e votação. Quem escreve a síntese não vota.
+          Painel que não responde interrompe o debate — nenhum voto é inventado.
+        </p>
+        <div id="debateTeam" class="debate-team" role="group" aria-label="Papéis dos participantes"></div>
+        <label class="debate-reuse"><input id="debateReuse" type="checkbox" checked /> Usar as respostas já capturadas como propostas da 1ª rodada</label>
+        <ol id="debateLog" class="debate-log" aria-live="polite"></ol>
+        <pre id="debateOutput" class="output" tabindex="0"></pre>
+      </details>
+
+      <details class="analysis drawer" id="libraryDrawer">
+        <summary class="analysis-head">
+          <h2 id="libraryTitle">Biblioteca de prompts</h2>
+        </summary>
+        <p class="hint">Modos de raciocínio entram antes da sua pergunta; modelos substituem o campo. Nada é enviado até você clicar em Comparar.</p>
+        <div id="libraryList" class="library-list"></div>
       </details>
     </main>
 

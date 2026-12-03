@@ -1,0 +1,196 @@
+/**
+ * Cola entre o motor de debate (src/plus/core) e os painéis web do comparador.
+ *
+ * Puro e testável em Node: o envio real (RUN_ALL para um painel) e a espera pela
+ * captura (JOB_UPDATE) são injetados por quem usa. Aqui ficam a extração do JSON
+ * que as IAs web embrulham em blocos de código, o timeout, o reaproveitamento das
+ * respostas já capturadas e a exportação em Markdown.
+ */
+import { createDebate, record, DEBATE_LIMITS, DEBATE_MODES, MODE_RULES } from '../plus/core/debate.js';
+import { ROLES } from '../plus/core/consensus.js';
+
+export const MODE_LABELS = Object.freeze({
+  consensus: 'Consenso',
+  best: 'Melhor resposta',
+  fusion: 'Fusão',
+  debate: 'Debate adversarial',
+  devil: 'Advogado do diabo',
+  audit: 'Auditoria técnica',
+  brainstorm: 'Brainstorm',
+  experts: 'Especialistas',
+  competition: 'Competição',
+  super: 'Super Consenso (100%)'
+});
+
+export const STATUS_LABELS = Object.freeze({
+  RUNNING: 'Em andamento',
+  CONSENSUS: 'Consenso',
+  PARTIAL: 'Consenso parcial',
+  DEADLOCK: 'Impasse',
+  BUDGET_EXCEEDED: 'Orçamento esgotado',
+  ABORTED: 'Interrompido'
+});
+
+export const STAGE_LABELS = Object.freeze({
+  proposal: 'Propostas',
+  critique: 'Crítica cega',
+  rebuttal: 'Réplica',
+  synthesis: 'Síntese',
+  vote: 'Votação'
+});
+
+export const WEB_DEBATE_TIMEOUT_MS = 240_000;
+
+/** Papéis sugeridos por posição (o usuário troca na tela). */
+const DEFAULT_ROLE_ORDER = [
+  'Orquestrador',
+  'Arquiteto de Software',
+  'Code Reviewer',
+  'Security Engineer',
+  'Produto & Requisitos',
+  'QA Engineer',
+  'Dados & Analytics',
+  'Tech Lead'
+];
+
+export function modeOptions() {
+  return DEBATE_MODES.map((id) => ({ id, label: MODE_LABELS[id] || id, votes: Boolean(MODE_RULES[id]?.vote) }));
+}
+
+export function roleOptions() {
+  return [...ROLES];
+}
+
+export function defaultRoles(providerIds) {
+  return providerIds.map((id, index) => ({ id, role: DEFAULT_ROLE_ORDER[index % DEFAULT_ROLE_ORDER.length] }));
+}
+
+/**
+ * As IAs web devolvem o JSON pedido dentro de bloco de código, com rótulo
+ * ("json", "Copiar código") em volta. Devolve o primeiro objeto JSON válido do
+ * texto; se nenhum for válido, devolve o texto original para o motor rejeitar
+ * e pedir correção.
+ */
+export function extractJsonBlock(text) {
+  const raw = String(text || '');
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidates = [];
+  if (fenced) candidates.push(fenced[1]);
+  const start = raw.indexOf('{');
+  if (start >= 0) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < raw.length; i += 1) {
+      const ch = raw[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          candidates.push(raw.slice(start, i + 1));
+          break;
+        }
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    try {
+      JSON.parse(candidate.trim());
+      return candidate.trim();
+    } catch {
+      /* tenta o próximo */
+    }
+  }
+  return raw;
+}
+
+/** Ajusta o texto capturado ao que o motor aceita. */
+export function normalizeAnswer(stage, text) {
+  const value = ['critique', 'rebuttal', 'vote'].includes(stage) ? extractJsonBlock(text) : String(text || '');
+  return value.trim().slice(0, DEBATE_LIMITS.answer);
+}
+
+/**
+ * Transporte para `runDebate`: manda o prompt ao painel do participante e espera
+ * a captura. `send(providerId, prompt)` devolve o id do job; `waitFor(jobId,
+ * providerId, timeoutMs)` resolve com o texto capturado ou rejeita.
+ */
+export function createWebTransport({ send, waitFor, timeoutMs = WEB_DEBATE_TIMEOUT_MS, onSend = () => {} }) {
+  if (typeof send !== 'function' || typeof waitFor !== 'function') throw new Error('send e waitFor são obrigatórios.');
+  return async function transport(request) {
+    onSend(request);
+    const jobId = await send(request.agentId, request.prompt);
+    const text = await waitFor(jobId, request.agentId, timeoutMs);
+    const answer = normalizeAnswer(request.stage, text);
+    if (!answer) throw new Error(`${request.agentId}: resposta vazia`);
+    return answer;
+  };
+}
+
+/**
+ * Cria o debate e, quando o objetivo é a mesma pergunta já comparada, grava as
+ * respostas capturadas como propostas da rodada 1 (o orquestrador pula quem já
+ * respondeu). Só entram painéis com texto útil.
+ */
+export function prepareDebate({ goal, team, mode, maxRounds, captured = [] }) {
+  let debate = createDebate(goal, team, { mode, maxRounds });
+  const ids = new Set(team.map((member) => member.id));
+  let reused = 0;
+  for (const item of captured) {
+    if (!ids.has(item.providerId)) continue;
+    const text = String(item.text || '').trim();
+    if (text.length < 20) continue;
+    debate = record(debate, item.providerId, text.slice(0, DEBATE_LIMITS.answer), { source: 'web' });
+    reused += 1;
+  }
+  return { debate, reused };
+}
+
+function line(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Relatório em Markdown com toda a trilha: auditoria da decisão final. */
+export function debateToMarkdown(debate, names = {}) {
+  const who = (id) => names[id] || id;
+  const out = [
+    `# ${MODE_LABELS[debate.mode] || debate.mode}`,
+    '',
+    `**Objetivo:** ${line(debate.goal)}`,
+    '',
+    `**Resultado:** ${STATUS_LABELS[debate.status] || debate.status}` +
+      (Number.isFinite(debate.agreement) ? ` · concordância ${debate.agreement}%` : '') +
+      ` · rodada ${debate.round}/${debate.maxRounds}`,
+    '',
+    '## Participantes',
+    ...debate.team.map((member) => `- ${debate.labels[member.id]} · ${who(member.id)} — ${member.role}`),
+    ''
+  ];
+  if (debate.synthesis) out.push('## Síntese', '', debate.synthesis, '');
+  const open = (debate.objections || []).filter((item) => item.status === 'open');
+  if (open.length) {
+    out.push('## Objeções em aberto', '');
+    for (const item of open) out.push(`- [${item.severity}] ${who(item.author)} → ${item.target}: ${line(item.claim)}`);
+    out.push('');
+  }
+  if (Array.isArray(debate.votes) && debate.votes.length) {
+    out.push('## Votos', '');
+    for (const vote of debate.votes) {
+      const blocking = vote.blocking?.length ? ` · bloqueios: ${vote.blocking.map(line).join('; ')}` : '';
+      out.push(`- ${who(vote.agent)}: ${vote.approve ? 'aprova' : 'reprova'} — ${line(vote.reason)}${blocking}`);
+    }
+    out.push('');
+  }
+  out.push('## Trilha', '');
+  for (const item of debate.records) {
+    out.push(`### R${item.round} · ${STAGE_LABELS[item.stage] || item.stage} · ${who(item.agent)}`, '', item.text, '');
+  }
+  return out.join('\n');
+}

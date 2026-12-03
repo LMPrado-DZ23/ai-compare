@@ -13,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createRelay } from '../relay/server.js';
 import { PROVIDERS } from '../src/core/catalog.js';
+import { BRAND } from '../src/core/brand.js';
+import { PROMPT_PACKS, TEMPLATES as PROMPT_LIBRARY } from '../src/plus/data/templates.js';
+import { DEBATE_MODES } from '../src/plus/core/debate.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -68,7 +71,7 @@ async function main() {
     await home.setViewportSize({ width: 1440, height: 1000 });
     await home.goto(`chrome-extension://${id}/ui/home.html`, { waitUntil: 'domcontentloaded' });
     await home.waitForSelector('#models .tile', { timeout: 10000 });
-    assert.equal(await home.title(), 'Arena', 'titulo da home deveria ser Arena');
+    assert.equal(await home.title(), BRAND.name, `titulo da home deveria ser ${BRAND.name}`);
 
     const models = await home.locator('#models .tile[data-id]').count();
     assert.equal(models, PROVIDERS.length, `esperava ${PROVIDERS.length} modelos, veio ${models}`);
@@ -179,6 +182,43 @@ async function main() {
     await page.waitForTimeout(400);
     assert.match(String(await favorite.textContent()), /Favoritado|Favoritar/);
     pass('favoritar execucao pelo comparador');
+
+    /* ------------------------------------------- biblioteca (vinda do ai-compare) */
+    await page.click('#libraryToggle');
+    await page.waitForSelector('#libraryDrawer.visible', { timeout: 5000 });
+    assert.equal(await page.locator('#analysisDrawer.visible').count(), 0, 'abrir a biblioteca deveria fechar a analise');
+    const libraryItems = await page.locator('#libraryList .library-item').count();
+    assert.equal(libraryItems, PROMPT_PACKS.length + PROMPT_LIBRARY.length, `itens da biblioteca: ${libraryItems}`);
+    await page.fill('#prompt', 'Pergunta base');
+    await page.locator('#libraryList .library-item button').first().click();
+    const withPack = await page.inputValue('#prompt');
+    assert.ok(withPack.startsWith(PROMPT_PACKS[0].prompt) && withPack.endsWith('Pergunta base'), 'modo de raciocinio deveria entrar antes da pergunta');
+    pass('biblioteca de prompts', `${libraryItems} itens, aplica antes da pergunta`);
+
+    /* -------------------------------------- debate e consenso (vindo do ai-compare) */
+    await page.click('#debateToggle');
+    await page.waitForSelector('#debateDrawer.visible', { timeout: 5000 });
+    const modes = await page.locator('#debateMode option').count();
+    assert.equal(modes, DEBATE_MODES.length, `modos de debate: ${modes}`);
+    const panelCount = await page.locator('#panels .panel').count();
+    const roleSelects = await page.locator('#debateTeam select').count();
+    assert.equal(roleSelects, panelCount, `um papel por painel: ${roleSelects} vs ${panelCount}`);
+    pass('gaveta de debate', `${modes} modos, ${roleSelects} participantes`);
+
+    await page.fill('#prompt', 'Qual banco de dados usar para um SaaS pequeno?');
+    await page.click('#debateStart');
+    await page.waitForFunction(() => document.querySelectorAll('#debateLog li').length >= 2, null, { timeout: 10000 });
+    assert.equal(await page.locator('#debateStop').isVisible(), true, 'botao Parar deveria aparecer durante o debate');
+    assert.equal(await page.locator('#run').isDisabled(), true, 'Comparar deveria travar durante o debate');
+    const debateLogText = String(await page.locator('#debateLog').textContent());
+    assert.match(debateLogText, /Propostas →/, `log sem envio de proposta: ${debateLogText.slice(0, 200)}`);
+    pass('debate envia a etapa de propostas aos paineis', debateLogText.slice(0, 80));
+    await page.screenshot({ path: join(shots, 'debate.png') });
+    await page.click('#debateStop');
+    await page.waitForSelector('#debateStart:not([hidden])', { timeout: 15000 });
+    assert.match(String(await page.locator('#debateLog').textContent()), /interrompido|Parando/i);
+    assert.equal(await page.locator('#run').isDisabled(), false, 'Comparar deveria destravar ao parar');
+    pass('parar debate devolve o controle sem inventar resultado');
 
     // A liberacao de enquadramento tem que existir e ser estreita.
     // Cada aba do comparador registra seu proprio conjunto de regras; o

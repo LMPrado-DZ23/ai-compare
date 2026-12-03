@@ -420,3 +420,19 @@ body.app-compare .edge-btn { z-index: 9; }
   body.app-compare #panels { grid-template-columns: 1fr; grid-auto-rows: minmax(260px, 1fr); overflow-y: auto; }
   body.app-compare .float-status { bottom: 62px; font-size: 11px; }
 }
+/* --------------------------------------------------- debate e biblioteca */
+body.app-compare #debateDrawer, body.app-compare #libraryDrawer { width: min(620px, calc(100% - 240px)); }
+.debate-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 10px; margin: 8px 0; }
+.debate-member { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.debate-member span { flex: 0 0 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.debate-member select { flex: 1; min-width: 0; }
+.debate-reuse { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); margin: 4px 0 6px; }
+.debate-log { margin: 6px 0 0; padding-left: 20px; font-size: 12.5px; max-height: 160px; overflow: auto; }
+.debate-log li { margin: 2px 0; }
+.debate-log li[data-tone="error"] { color: var(--err); }
+.debate-log li[data-tone="ok"] { color: var(--ok, #1a7f37); font-weight: 600; }
+.library-list { display: grid; gap: 10px; }
+.library-group h3 { margin: 4px 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.library-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.library-item p { margin: 0; font-size: 13px; }
+.library-item small { display: block; color: var(--muted); font-size: 12px; }
