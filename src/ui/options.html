@@ -102,13 +102,14 @@
 
           <div class="actions">
             <button id="testApi" class="btn" type="button">Testar conexão</button>
+            <button id="clearApiKey" class="btn danger" type="button">Apagar chave</button>
             <span id="protocol" class="hint"></span>
           </div>
         </section>
 
         <section class="card" aria-labelledby="profilesTitle">
           <h2 class="section-title" id="profilesTitle">Participantes por API (debate)</h2>
-          <p class="hint">Cada perfil vira um participante marcável na gaveta de debate, ao lado das IAs web. A chave fica só neste navegador, nunca volta para a tela e nunca entra no export. Para Ollama local, use http://localhost:11434/v1 sem chave.</p>
+          <p class="hint">Cada perfil vira um participante marcável na gaveta de debate, ao lado das IAs web. A chave fica só neste navegador, nunca volta para a tela e nunca entra no export. Para Ollama, use http://localhost:11434/v1 (ou o IP da máquina na rede) sem chave; com chave, só https ou localhost.</p>
           <div class="list" id="profileList"></div>
           <p class="hint" id="profileEmpty">Nenhum perfil ainda.</p>
           <div class="fields">

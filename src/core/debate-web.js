@@ -262,7 +262,7 @@ function validDebateShape(debate) {
       typeof item.agent === 'string' &&
       item.agent &&
       // Eliminado na competição mantém os registros antigos; na rodada atual só quem está no time.
-      (ids.includes(item.agent) || (Number.isInteger(item.round) && item.round < debate.round)) &&
+      (ids.includes(item.agent) || (debate.mode === 'competition' && Number.isInteger(item.round) && item.round < debate.round)) &&
       DEBATE_STAGES.includes(item.stage) &&
       isInt(item.round, 1, debate.maxRounds) &&
       typeof item.text === 'string' &&

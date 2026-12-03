@@ -66,8 +66,11 @@ test('registro de quem não está no time só vale em rodada anterior (sem inje�
   const { debate } = prepareDebate({ goal: 'X', team, mode: 'consensus', maxRounds: 2 });
   const injected = { ...debate, records: [{ agent: 'intruso', stage: 'proposal', round: 1, text: 'x' }] };
   assert.equal(readDebateCheckpoint(debateCheckpoint(injected)), null);
-  const past = { ...debate, round: 2, records: [{ agent: 'eliminado', stage: 'proposal', round: 1, text: 'x' }] };
-  assert.ok(readDebateCheckpoint(debateCheckpoint(past)));
+  // Fora da competição ninguém sai do time: registro alheio é recusado mesmo em rodada antiga.
+  const pastConsensus = { ...debate, round: 2, records: [{ agent: 'eliminado', stage: 'proposal', round: 1, text: 'x' }] };
+  assert.equal(readDebateCheckpoint(debateCheckpoint(pastConsensus)), null);
+  const pastCompetition = { ...pastConsensus, mode: 'competition' };
+  assert.ok(readDebateCheckpoint(debateCheckpoint(pastCompetition)));
 });
 
 test('ponto salvo de versão anterior é descartado', () => {

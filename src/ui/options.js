@@ -239,8 +239,13 @@ async function renderProfiles() {
 async function addProfile() {
   const baseUrl = $('profileBase').value.trim();
   const model = $('profileModel').value.trim();
-  if (!isSafeBaseUrl(baseUrl) || !model) {
-    setStatus('Perfil inválido: precisa de URL https (ou http só em localhost) e modelo.', 'error');
+  const typedKey = $('profileKey').value.trim();
+  if (!isHttpUrl(baseUrl) || hasUrlCredential(baseUrl) || !model) {
+    setStatus('Perfil inválido: precisa de URL http(s) sem credencial embutida e de um modelo.', 'error');
+    return;
+  }
+  if (typedKey && !isSafeBaseUrl(baseUrl)) {
+    setStatus('Com chave, use https (ou http só em localhost): a chave não pode ir em texto puro.', 'error');
     return;
   }
   // Permissão da origem pedida ainda dentro do clique (o Chrome exige gesto do usuário).
@@ -511,6 +516,12 @@ async function init() {
   fillForm();
   $('apiBase').addEventListener('input', updateProtocolLabel);
   $('testApi').addEventListener('click', testConnection);
+  $('clearApiKey').addEventListener('click', async () => {
+    await saveApiKey('');
+    $('apiKey').value = '';
+    $('apiKey').placeholder = 'sk-…';
+    setStatus('Chave da análise apagada deste navegador.', 'ok');
+  });
   $('save').addEventListener('click', save);
   $('exportData').addEventListener('click', exportData);
   $('importData').addEventListener('click', () => $('importFile').click());

@@ -82,7 +82,9 @@ export function sanitizeApiProfiles(list) {
     const baseUrl = cleanText(item.baseUrl, 300);
     const model = cleanText(item.model, 120);
     const name = cleanText(item.name, 60) || model;
-    if (!id || seen.has(id) || !isSafeBaseUrl(baseUrl) || !model) continue;
+    // Formato: http(s) sem credencial embutida. A regra "chave só por https/localhost"
+    // é aplicada no cadastro (com chave) e em toda chamada (callModel recusa).
+    if (!id || seen.has(id) || !isHttpUrl(baseUrl) || hasUrlCredential(baseUrl) || !model) continue;
     seen.add(id);
     out.push({ id, name, baseUrl, model, protocol: detectProtocol(baseUrl) });
     if (out.length >= MAX_API_PROFILES) break;

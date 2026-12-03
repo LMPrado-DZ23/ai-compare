@@ -26,7 +26,10 @@ test('chave nunca vai por http para host remoto', () => {
   assert.equal(isSafeBaseUrl('http://127.0.0.1:11434/v1'), true);
   assert.equal(isSafeBaseUrl('https://openrouter.ai/api/v1'), true);
   assert.equal(isSafeBaseUrl('javascript:alert(1)'), false);
-  assert.deepEqual(sanitizeApiProfiles([{ id: 'x', baseUrl: 'http://api.exemplo.com/v1', model: 'm' }]), []);
+  // Perfil http sem chave (Ollama em outra máquina) é aceito no formato; a chave é barrada no
+  // cadastro e em toda chamada (ver model-call.test: "com chave, http para host remoto é recusado").
+  assert.equal(sanitizeApiProfiles([{ id: 'x', baseUrl: 'http://192.168.0.5:11434/v1', model: 'm' }]).length, 1);
+  assert.deepEqual(sanitizeApiProfiles([{ id: 'y', baseUrl: 'http://u:p@api.exemplo.com/v1', model: 'm' }]), []);
 });
 
 test('entradas inválidas, duplicadas e excesso são descartados', () => {
