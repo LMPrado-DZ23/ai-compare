@@ -10,6 +10,11 @@ import {
   roleOptions,
   defaultRoles,
   createWebTransport,
+  createApiTransport,
+  createRoutedTransport,
+  parseOllamaModels,
+  EXTRA_PARTICIPANTS,
+  OLLAMA_DEFAULT,
   prepareDebate,
   debateToMarkdown,
   STAGE_LABELS,
@@ -49,7 +54,7 @@ const state = {
   ready: new Set(),
   tabMode: new Set(),
   remote: null,
-  debate: { running: false, signal: { aborted: false }, waiters: new Map(), roles: new Map(), result: null }
+  debate: { running: false, signal: { aborted: false }, waiters: new Map(), roles: new Map(), result: null, ollamaModels: [] }
 };
 
 
@@ -619,19 +624,104 @@ function fillDebateModes() {
   }
 }
 
+/** Participantes do debate: painéis web selecionados + API/Ollama marcados. */
+function debateParticipants() {
+  const list = selectedProviders().map((provider) => ({ id: provider.id, name: displayName(provider), modality: 'web' }));
+  if ($('debateUseApi').checked && apiConfigured()) {
+    list.push({ id: EXTRA_PARTICIPANTS.API, name: `API · ${state.settings.api.model}`, modality: 'api' });
+  }
+  if ($('debateUseOllama').checked && $('ollamaModel').value) {
+    list.push({ id: EXTRA_PARTICIPANTS.OLLAMA, name: `Ollama · ${$('ollamaModel').value}`, modality: 'local' });
+  }
+  return list;
+}
+
+function apiConfigured() {
+  const api = state.settings.api || {};
+  return Boolean(api.baseUrl && api.model);
+}
+
+function refreshApiOption() {
+  const ok = apiConfigured();
+  $('debateUseApi').disabled = !ok || state.debate.running;
+  if (!ok) $('debateUseApi').checked = false;
+  $('debateApiLabel').textContent = ok ? `Minha API (Configurações) · ${state.settings.api.model}` : 'Minha API — configure URL, modelo e chave em Configurações';
+}
+
+/** Pede a permissão de localhost (precisa de gesto do usuário) e lista os modelos do Ollama. */
+async function enableOllama() {
+  const hint = $('debateExtrasHint');
+  const granted = await chrome.permissions.request({ origins: ['http://localhost/*'] }).catch(() => false);
+  if (!granted) {
+    $('debateUseOllama').checked = false;
+    hint.textContent = 'Sem permissão para falar com o Ollama em localhost.';
+    return;
+  }
+  hint.textContent = 'Procurando modelos no Ollama…';
+  try {
+    const response = await fetch('http://localhost:11434/api/tags');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const models = parseOllamaModels(await response.json());
+    if (!models.length) throw new Error('nenhum modelo de chat instalado (ollama pull <modelo>)');
+    state.debate.ollamaModels = models;
+    const select = $('ollamaModel');
+    select.replaceChildren();
+    for (const name of models) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      select.append(option);
+    }
+    select.disabled = false;
+    hint.textContent = `${plural(models.length, 'modelo local', 'modelos locais')} encontrado${models.length > 1 ? 's' : ''}.`;
+  } catch (error) {
+    $('debateUseOllama').checked = false;
+    $('ollamaModel').disabled = true;
+    hint.textContent = `Ollama indisponível em localhost:11434 (${String(error?.message || error)}).`;
+  }
+  buildDebateTeam();
+}
+
+/** Uma chamada não-streaming pelo service worker (mesmo caminho da análise). */
+function callModel({ protocol, baseUrl, model, apiKey, prompt, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const port = chrome.runtime.connect({ name: 'analyze' });
+    const stop = () => {
+      try {
+        port.disconnect();
+      } catch {
+        /* já desconectado */
+      }
+    };
+    port.onMessage.addListener((message) => {
+      if (message.type === 'done') {
+        stop();
+        resolve(String(message.text || ''));
+      } else if (message.type === 'error') {
+        stop();
+        reject(new Error(message.message || 'falha na chamada'));
+      }
+    });
+    port.postMessage({
+      type: 'start',
+      request: { protocol, baseUrl, model, apiKey, messages: [{ role: 'user', content: prompt }], stream: false, timeoutMs }
+    });
+  });
+}
+
 function buildDebateTeam() {
   const host = $('debateTeam');
   host.replaceChildren();
-  const providers = selectedProviders();
+  const providers = debateParticipants();
   const defaults = new Map(defaultRoles(providers.map((provider) => provider.id)).map((item) => [item.id, item.role]));
   for (const provider of providers) {
     const row = document.createElement('label');
     row.className = 'debate-member';
     const name = document.createElement('span');
-    name.textContent = displayName(provider);
-    name.title = displayName(provider);
+    name.textContent = provider.name;
+    name.title = provider.name;
     const select = document.createElement('select');
-    select.setAttribute('aria-label', `Papel de ${displayName(provider)}`);
+    select.setAttribute('aria-label', `Papel de ${provider.name}`);
     for (const role of roleOptions()) {
       const option = document.createElement('option');
       option.value = role;
@@ -647,7 +737,7 @@ function buildDebateTeam() {
   if (providers.length < 2) {
     const hint = document.createElement('p');
     hint.className = 'hint';
-    hint.textContent = 'Selecione pelo menos 2 plataformas em Modelos para debater.';
+    hint.textContent = 'O debate precisa de pelo menos 2 participantes (plataformas em Modelos, API ou Ollama).';
     host.append(hint);
   }
 }
@@ -703,6 +793,10 @@ function setDebateRunning(running) {
   $('debateStart').hidden = running;
   $('debateStop').hidden = !running;
   $('debateMode').disabled = running;
+  $('debateUseOllama').disabled = running;
+  $('ollamaModel').disabled = running || !state.debate.ollamaModels.length;
+  if (running) $('debateUseApi').disabled = true;
+  else refreshApiOption();
   $('debateRounds').disabled = running;
   $('debateReuse').disabled = running;
   $('run').disabled = running;
@@ -711,6 +805,7 @@ function setDebateRunning(running) {
 
 function stopDebate() {
   state.debate.signal.aborted = true;
+  state.debate.onStop?.();
   for (const [jobId, waiter] of state.debate.waiters) {
     clearTimeout(waiter.timer);
     waiter.reject(new Error('interrompido por você'));
@@ -727,15 +822,15 @@ async function startDebate() {
     $('prompt').focus();
     return;
   }
-  const providers = selectedProviders();
+  const providers = debateParticipants();
   if (providers.length < 2) {
-    setStatus('O debate precisa de pelo menos 2 plataformas.', 'error');
+    setStatus('O debate precisa de pelo menos 2 participantes.', 'error');
     return;
   }
-  const team = providers.map((provider) => ({
+  const team = providers.map((provider, index) => ({
     id: provider.id,
-    role: state.debate.roles.get(provider.id) || defaultRoles([provider.id])[0].role,
-    modality: 'web'
+    role: state.debate.roles.get(provider.id) || defaultRoles(providers.map((item) => item.id))[index].role,
+    modality: provider.modality
   }));
   const mode = $('debateMode').value;
   const maxRounds = Number($('debateRounds').value) || 2;
@@ -762,13 +857,42 @@ async function startDebate() {
   if (prepared.reused) debateLog(`${plural(prepared.reused, 'resposta capturada reaproveitada', 'respostas capturadas reaproveitadas')} como proposta.`);
   setStatus('Debate em andamento. Os painéis recebem cada etapa em sequência.');
 
-  const names = Object.fromEntries(providers.map((provider) => [provider.id, displayName(provider)]));
-  const transport = createWebTransport({
+  const names = Object.fromEntries(providers.map((provider) => [provider.id, provider.name]));
+  const logSend = (request) =>
+    debateLog(`R${request.round} · ${STAGE_LABELS[request.stage] || request.stage} → ${names[request.agentId]}${request.correction ? ' (pedido de correção do JSON)' : ''}`);
+  // "Parar" corta também a chamada de API/Ollama em andamento, não só a espera dos painéis.
+  const stopped = new Promise((_, reject) => {
+    state.debate.onStop = () => reject(new Error('interrompido por você'));
+  });
+  stopped.catch(() => {});
+  const routes = {};
+  if (team.some((member) => member.id === EXTRA_PARTICIPANTS.API)) {
+    const api = state.settings.api;
+    const apiKey = await getApiKey();
+    const call = createApiTransport((prompt) =>
+      callModel({ protocol: api.protocol, baseUrl: api.baseUrl, model: api.model, apiKey, prompt, timeoutMs: 120000 })
+    );
+    routes[EXTRA_PARTICIPANTS.API] = (request) => {
+      logSend(request);
+      return Promise.race([call(request), stopped]);
+    };
+  }
+  if (team.some((member) => member.id === EXTRA_PARTICIPANTS.OLLAMA)) {
+    const model = $('ollamaModel').value;
+    const call = createApiTransport((prompt) =>
+      callModel({ protocol: OLLAMA_DEFAULT.protocol, baseUrl: OLLAMA_DEFAULT.baseUrl, model, apiKey: '', prompt, timeoutMs: 300000 })
+    );
+    routes[EXTRA_PARTICIPANTS.OLLAMA] = (request) => {
+      logSend(request);
+      return Promise.race([call(request), stopped]);
+    };
+  }
+  const webTransport = createWebTransport({
     send: sendToPanel,
     waitFor: waitForPanel,
-    onSend: (request) =>
-      debateLog(`R${request.round} · ${STAGE_LABELS[request.stage] || request.stage} → ${names[request.agentId]}${request.correction ? ' (pedido de correção do JSON)' : ''}`)
+    onSend: logSend
   });
+  const transport = createRoutedTransport(routes, webTransport);
 
   let result = null;
   try {
@@ -830,7 +954,7 @@ async function persistDebate(goal, result, markdown) {
       prompt: goal,
       templateId: $('template').value,
       agentIds: [],
-      panels: result.team.map((member) => ({ providerId: member.id, name: panelName(member.id), status: 'done', text: '', error: '' })),
+      panels: result.team.map((member) => ({ providerId: member.id, name: member.id, status: 'done', text: '', error: '' })),
       analysis: '',
       debate: summary
     };
@@ -952,7 +1076,17 @@ async function init() {
   });
   $('analysisToggle').addEventListener('click', () => toggleDrawer('analysisDrawer'));
   $('libraryToggle').addEventListener('click', () => toggleDrawer('libraryDrawer'));
+  $('debateUseApi').addEventListener('change', buildDebateTeam);
+  $('debateUseOllama').addEventListener('change', () => {
+    if ($('debateUseOllama').checked) enableOllama();
+    else {
+      $('ollamaModel').disabled = true;
+      buildDebateTeam();
+    }
+  });
+  $('ollamaModel').addEventListener('change', buildDebateTeam);
   $('debateToggle').addEventListener('click', () => {
+    refreshApiOption();
     buildDebateTeam();
     toggleDrawer('debateDrawer');
   });

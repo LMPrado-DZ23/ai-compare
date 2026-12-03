@@ -77,6 +77,15 @@
           crítica cega (respostas anônimas), réplica, síntese e votação. Quem escreve a síntese não vota.
           Painel que não responde interrompe o debate — nenhum voto é inventado.
         </p>
+        <fieldset class="debate-extras">
+          <legend>Participantes fora do navegador</legend>
+          <label><input id="debateUseApi" type="checkbox" /> <span id="debateApiLabel">Minha API (Configurações)</span></label>
+          <label>
+            <input id="debateUseOllama" type="checkbox" /> Ollama local
+            <select id="ollamaModel" aria-label="Modelo do Ollama" disabled><option value="">—</option></select>
+          </label>
+          <span id="debateExtrasHint" class="hint"></span>
+        </fieldset>
         <div id="debateTeam" class="debate-team" role="group" aria-label="Papéis dos participantes"></div>
         <label class="debate-reuse"><input id="debateReuse" type="checkbox" checked /> Usar as respostas já capturadas como propostas da 1ª rodada</label>
         <ol id="debateLog" class="debate-log" aria-live="polite"></ol>

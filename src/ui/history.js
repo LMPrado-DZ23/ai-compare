@@ -40,7 +40,11 @@ async function render() {
     sub.className = 'sub';
     const answers = (run.panels || []).filter((panel) => panel.status === 'done').length;
     const when = new Date(run.createdAt).toLocaleString('pt-BR');
-    sub.textContent = `${when} · ${plural(answers, 'resposta', 'respostas')} · ${plural((run.panels || []).length, 'modelo', 'modelos')}`;
+    const debateLabels = { CONSENSUS: 'consenso', PARTIAL: 'consenso parcial', DEADLOCK: 'impasse', ABORTED: 'debate interrompido', BUDGET_EXCEEDED: 'orçamento esgotado' };
+    const debate = run.debate
+      ? ` · debate: ${debateLabels[run.debate.status] || run.debate.status}${Number.isFinite(run.debate.agreement) ? ` (${run.debate.agreement}%)` : ''}`
+      : '';
+    sub.textContent = `${when} · ${plural(answers, 'resposta', 'respostas')} · ${plural((run.panels || []).length, 'modelo', 'modelos')}${debate}`;
     meta.append(query, sub);
 
     const open = document.createElement('button');
@@ -62,7 +66,7 @@ async function render() {
     copy.className = 'btn';
     copy.textContent = 'Copiar';
     copy.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(run.analysis || (run.panels || []).map((panel) => `## ${panel.name}\n${panel.text}`).join('\n\n'));
+      await navigator.clipboard.writeText(run.debate?.markdown || run.analysis || (run.panels || []).map((panel) => `## ${panel.name}\n${panel.text}`).join('\n\n'));
       toast('Copiado.');
     });
 
@@ -86,7 +90,7 @@ async function exportAll() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `arena-historico-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = `ai-compare-historico-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   URL.revokeObjectURL(url);
   toast(`${plural(runs.length, 'execução exportada', 'execuções exportadas')}.`);

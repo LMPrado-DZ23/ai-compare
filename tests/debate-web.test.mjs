@@ -131,3 +131,45 @@ test('todo modo do motor tem rótulo na tela', () => {
   assert.equal(modeOptions().length, DEBATE_MODES.length);
   for (const mode of DEBATE_MODES) assert.ok(MODE_LABELS[mode], mode);
 });
+
+import {
+  createApiTransport,
+  createRoutedTransport,
+  parseOllamaModels,
+  EXTRA_PARTICIPANTS
+} from '../src/core/debate-web.js';
+
+test('lista modelos do Ollama sem os de embedding', () => {
+  const models = parseOllamaModels({ models: [{ name: 'qwen3:8b' }, { name: 'nomic-embed-text:latest' }, {}] });
+  assert.deepEqual(models, ['qwen3:8b']);
+  assert.deepEqual(parseOllamaModels(null), []);
+});
+
+test('roteia web, API e local no mesmo debate', async () => {
+  const calls = [];
+  const transport = createRoutedTransport(
+    {
+      [EXTRA_PARTICIPANTS.OLLAMA]: createApiTransport(async (prompt) => {
+        calls.push(['ollama', prompt]);
+        return '<think>raciocínio</think>\n```json\n{"approve":false,"blocking":["sem backup"],"reason":"falta backup"}\n```';
+      })
+    },
+    async (request) => {
+      calls.push(['web', request.agentId]);
+      return 'web';
+    }
+  );
+  const local = await transport({ agentId: EXTRA_PARTICIPANTS.OLLAMA, prompt: 'P', stage: 'vote' });
+  assert.equal(JSON.parse(local).approve, false);
+  assert.equal(await transport({ agentId: 'chatgpt', prompt: 'P', stage: 'proposal' }), 'web');
+  assert.deepEqual(calls, [['ollama', 'P'], ['web', 'chatgpt']]);
+});
+
+test('participante de API sem resposta falha em vez de virar aprovação', async () => {
+  const transport = createApiTransport(async () => '   ');
+  await assert.rejects(transport({ agentId: EXTRA_PARTICIPANTS.API, prompt: 'P', stage: 'vote' }), /resposta vazia/);
+});
+
+test('remove o bloco <think> de modelos de raciocínio', () => {
+  assert.equal(normalizeAnswer('proposal', '<think>pensando {x}</think>\nUse PostgreSQL.'), 'Use PostgreSQL.');
+});

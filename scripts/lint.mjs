@@ -68,6 +68,10 @@ async function main() {
     for (const rule of RULES) {
       if (rule.pattern.test(code)) issues.push(`${rel}: ${rule.message}`);
     }
+    // Service worker MV3 nao aceita import() dinamico: falha so em runtime, no Chrome.
+    if (/^src[\\/]background\.js$/.test(rel) && /\bimport\s*\(/.test(code)) {
+      issues.push(`${rel}: import() dinamico nao funciona em service worker`);
+    }
   }
 
   const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));

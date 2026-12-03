@@ -13,6 +13,8 @@
 
 import { PROVIDERS, getProvider } from './core/catalog.js';
 import { getTasks, isDue, markTaskRun } from './core/scheduler.js';
+// Import estatico de proposito: o Chrome proibe import dinamico em service worker.
+import { buildRequest, readSse, extractFullText, describeError } from './core/analyze.js';
 
 const JOB_TTL_MS = 15 * 60 * 1000;
 const SESSION = chrome.storage.session;
@@ -221,7 +223,6 @@ async function openProviderTabs(prompt, providerIds) {
  * @param {any} request
  */
 async function runAnalysis(port, request) {
-  const { buildRequest, readSse, extractFullText, describeError } = await import('./core/analyze.js');
   let built;
   try {
     built = buildRequest({
@@ -239,7 +240,9 @@ async function runAnalysis(port, request) {
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000);
+  // Padrão 90 s; o debate com modelo local pede mais (até 5 min).
+  const timeoutMs = Math.min(Math.max(Number(request.timeoutMs) || 90000, 10000), 300000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(built.url, { ...built.init, signal: controller.signal });
     if (!response.ok) {
@@ -259,7 +262,7 @@ async function runAnalysis(port, request) {
   } catch (error) {
     port.postMessage({
       type: 'error',
-      message: error?.name === 'AbortError' ? 'Analise excedeu 90s' : String(error?.message || error)
+      message: error?.name === 'AbortError' ? `Chamada excedeu ${Math.round(timeoutMs / 1000)}s` : String(error?.message || error)
     });
   } finally {
     clearTimeout(timer);

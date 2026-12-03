@@ -106,7 +106,7 @@ async function init() {
     toast('Markdown copiado.');
   });
   $('exportMarkdown').addEventListener('click', () => {
-    const name = `arena-${new Date(run.createdAt).toISOString().slice(0, 10)}.md`;
+    const name = `ai-compare-${new Date(run.createdAt).toISOString().slice(0, 10)}.md`;
     download(markdown(), name);
     toast('Arquivo exportado.');
   });

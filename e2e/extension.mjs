@@ -120,7 +120,9 @@ async function main() {
     page.on('console', (message) => {
       if (message.type() !== 'error') return;
       const url = message.location()?.url || '';
-      if (url.startsWith('chrome-extension://')) consoleErrors.push(`${url}: ${message.text()}`);
+      // Só erros da NOSSA extensão. "chrome-extension://invalid/" é sonda de extensões
+      // feita por site de terceiro dentro do painel, não defeito nosso.
+      if (url.startsWith(`chrome-extension://${id}/`)) consoleErrors.push(`${url}: ${message.text()}`);
     });
 
     await page.goto(`chrome-extension://${id}/ui/compare.html`, { waitUntil: 'domcontentloaded' });

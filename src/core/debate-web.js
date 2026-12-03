@@ -113,7 +113,9 @@ export function extractJsonBlock(text) {
 
 /** Ajusta o texto capturado ao que o motor aceita. */
 export function normalizeAnswer(stage, text) {
-  const value = ['critique', 'rebuttal', 'vote'].includes(stage) ? extractJsonBlock(text) : String(text || '');
+  // Modelos de raciocínio (deepseek-r1, qwen3) prefixam o pensamento: não é resposta.
+  const visible = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+  const value = ['critique', 'rebuttal', 'vote'].includes(stage) ? extractJsonBlock(visible) : visible;
   return value.trim().slice(0, DEBATE_LIMITS.answer);
 }
 
@@ -131,6 +133,43 @@ export function createWebTransport({ send, waitFor, timeoutMs = WEB_DEBATE_TIMEO
     const answer = normalizeAnswer(request.stage, text);
     if (!answer) throw new Error(`${request.agentId}: resposta vazia`);
     return answer;
+  };
+}
+
+/** Participantes fora dos painéis web: a API das Configurações e o Ollama local. */
+export const EXTRA_PARTICIPANTS = Object.freeze({
+  API: 'api:byok',
+  OLLAMA: 'local:ollama'
+});
+
+export const OLLAMA_DEFAULT = Object.freeze({ baseUrl: 'http://localhost:11434/v1', model: 'llama3.2', protocol: 'openai' });
+
+/** Lista de modelos do Ollama (`/api/tags`), sem embeddings. */
+export function parseOllamaModels(payload) {
+  const models = Array.isArray(payload?.models) ? payload.models : [];
+  return models
+    .map((item) => String(item?.name || '').trim())
+    .filter((name) => name && !/embed/i.test(name));
+}
+
+/** Transporte por chamada direta (API ou modelo local): `call(prompt)` devolve texto. */
+export function createApiTransport(call) {
+  if (typeof call !== 'function') throw new Error('call é obrigatório.');
+  return async function transport(request) {
+    const text = await call(request.prompt, request);
+    const answer = normalizeAnswer(request.stage, text);
+    if (!answer) throw new Error(`${request.agentId}: resposta vazia`);
+    return answer;
+  };
+}
+
+/** Encaminha cada participante para o seu transporte; o resto vai para `fallback` (painéis web). */
+export function createRoutedTransport(routes, fallback) {
+  return async function transport(request) {
+    const route = routes?.[request.agentId];
+    if (route) return route(request);
+    if (!fallback) throw new Error(`${request.agentId}: sem transporte`);
+    return fallback(request);
   };
 }
 
@@ -173,6 +212,12 @@ export function debateToMarkdown(debate, names = {}) {
     ...debate.team.map((member) => `- ${debate.labels[member.id]} · ${who(member.id)} — ${member.role}`),
     ''
   ];
+  if (debate.selfReviewDiscarded) {
+    out.push(`> ${debate.selfReviewDiscarded} nota(s)/objeção(ões) sobre a própria proposta foram descartadas (revisão cega).`, '');
+  }
+  if (debate.rebuttalIgnored) {
+    out.push(`> ${debate.rebuttalIgnored} resposta(s) de réplica citaram objeção inexistente e foram ignoradas (a objeção segue aberta).`, '');
+  }
   if (debate.synthesis) out.push('## Síntese', '', debate.synthesis, '');
   const open = (debate.objections || []).filter((item) => item.status === 'open');
   if (open.length) {

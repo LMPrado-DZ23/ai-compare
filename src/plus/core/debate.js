@@ -210,13 +210,35 @@ export function parseCritique(raw) {
 }
 
 /** Réplica: cada autor responde às objeções contra si. */
+/** O prompt é em português: aceita o veredito em pt-BR ou em inglês, nada além disso. */
+const VERDICT_SYNONYMS = Object.freeze({
+  concede: 'concede',
+  concedo: 'concede',
+  conceder: 'concede',
+  concedida: 'concede',
+  aceito: 'concede',
+  defend: 'defend',
+  defendo: 'defend',
+  defender: 'defend',
+  mantenho: 'defend',
+  partial: 'partial',
+  parcial: 'partial',
+  parcialmente: 'partial',
+});
+
+function normalizeVerdict(value) {
+  if (typeof value !== 'string') return null;
+  const key = value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return VERDICT_SYNONYMS[key] ?? null;
+}
+
 export function parseRebuttal(raw) {
   const value = parseJson(raw);
   if (!isRecord(value) || !Array.isArray(value.responses)) fail('Réplica inválida.');
   const responses = [];
   for (const item of value.responses.slice(0, 40)) {
     if (!isRecord(item)) continue;
-    const verdict = ['concede', 'defend', 'partial'].includes(item.verdict) ? item.verdict : null;
+    const verdict = normalizeVerdict(item.verdict);
     if (!verdict) fail('Réplica inválida: veredito deve ser concede, defend ou partial.');
     const objection = typeof item.objection === 'string' ? item.objection.trim().slice(0, 60) : '';
     if (!objection) fail('Réplica inválida: objeção ausente.');
@@ -291,7 +313,7 @@ export function promptFor(debate, agentId) {
     const mine = debate.objections.filter((item) => item.target === own && item.status === 'open');
     lines.push(
       'Responda SÓ as objeções contra você, em JSON:',
-      '{"responses":[{"objection":"o1","verdict":"concede|defend|partial","argument":"...","evidence":"...","revised_text":"..."}]}',
+      '{"responses":[{"objection":"<id exato da objeção, como aparece antes do colchete>","verdict":"concede|defend|partial","argument":"...","evidence":"...","revised_text":"..."}]}',
       truncateAll(mine.map((item) => `${item.id} [${item.severity}/${item.type}] ${item.claim} (evidência: ${item.evidence || 'nenhuma'})`), DEBATE_LIMITS.promptChars),
     );
   } else if (debate.stage === 'synthesis') {
@@ -449,28 +471,60 @@ export function advance(debate, options = {}) {
   }
 
   if (debate.stage === 'critique') {
+    // Nota ou objeção sobre a própria proposta não vale (a revisão é cega): é
+    // descartada e contada, em vez de derrubar o debate inteiro por um deslize
+    // de formato de um participante.
+    let discarded = 0;
     const critiques = roundRecords
       .filter((item) => item.stage === 'critique')
-      .map((item) => ({ agent: item.agent, label: labelOf(debate, item.agent), ...parseCritique(item.text) }));
+      .map((item) => {
+        const label = labelOf(debate, item.agent);
+        const parsed = parseCritique(item.text);
+        const scores = { ...parsed.scores };
+        if (scores[label]) {
+          delete scores[label];
+          discarded += 1;
+        }
+        const kept = parsed.objections.filter((objection) => objection.target !== label);
+        discarded += parsed.objections.length - kept.length;
+        return { agent: item.agent, label, scores, objections: kept };
+      });
     const objections = [];
     for (const critique of critiques) {
       for (const objection of critique.objections) {
-        if (objection.target === critique.label) fail('Crítica não pode apontar para a própria proposta.');
         objections.push({ ...objection, id: `${debate.round}-${critique.agent}-${objection.id}`, author: critique.agent, round: debate.round, status: 'open' });
       }
     }
-    next = { ...next, critiques, objections: [...debate.objections, ...objections] };
+    next = {
+      ...next,
+      critiques,
+      objections: [...debate.objections, ...objections],
+      selfReviewDiscarded: (debate.selfReviewDiscarded ?? 0) + discarded
+    };
     next.scores = scoreProposals({ ...next, critiques });
     return { ...next, stage: 'rebuttal', updatedAt: now };
   }
 
   if (debate.stage === 'rebuttal') {
     const objections = debate.objections.map((item) => ({ ...item }));
+    let ignored = 0;
     for (const entry of roundRecords.filter((item) => item.stage === 'rebuttal')) {
       const own = labelOf(debate, entry.agent);
+      // Mesmo conjunto que o prompt de réplica mostra: objeções contra mim (de qualquer rodada).
+      const mine = objections.filter((item) => item.target === own);
       for (const response of parseRebuttal(entry.text)) {
-        const target = objections.find((item) => item.id === response.objection && item.target === own);
-        if (!target) fail('Réplica aponta para objeção inexistente ou de outro autor.');
+        // Aceita o id completo ("1-agente-o1") ou o curto ("o1") quando é único
+        // entre as objeções contra este participante. Resposta que não casa com
+        // nenhuma é ignorada: a objeção segue aberta, nada é concedido por engano.
+        let target = mine.find((item) => item.id === response.objection);
+        if (!target) {
+          const bySuffix = mine.filter((item) => item.id.endsWith(`-${response.objection}`));
+          target = bySuffix.length === 1 ? bySuffix[0] : null;
+        }
+        if (!target) {
+          ignored += 1;
+          continue;
+        }
         // Só concessão fecha a objeção; defesa/parcial mantêm aberta para a votação.
         target.status = response.verdict === 'concede' ? 'conceded' : 'open';
         target.verdict = response.verdict;
@@ -478,7 +532,14 @@ export function advance(debate, options = {}) {
       }
     }
     const stillOpen = objections.filter((item) => item.status === 'open');
-    return { ...next, objections, stage: 'synthesis', openBlocking: stillOpen.filter((i) => i.severity === 'blocking').length, updatedAt: now };
+    return {
+      ...next,
+      objections,
+      stage: 'synthesis',
+      openBlocking: stillOpen.filter((i) => i.severity === 'blocking').length,
+      rebuttalIgnored: (debate.rebuttalIgnored ?? 0) + ignored,
+      updatedAt: now,
+    };
   }
 
   if (debate.stage === 'synthesis') {
