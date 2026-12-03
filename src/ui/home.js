@@ -52,10 +52,8 @@ function buildModels() {
     button.setAttribute('aria-pressed', String(state.providers.has(provider.id)));
     button.title = `${provider.name} · ${provider.region}`;
 
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.checked = state.providers.has(provider.id);
-    box.tabIndex = -1;
+    const box = document.createElement('span');
+    box.className = 'check';
     box.setAttribute('aria-hidden', 'true');
 
     const label = document.createElement('span');
@@ -88,10 +86,8 @@ function buildAgents() {
     button.setAttribute('aria-pressed', String(state.agents.has(agent.id)));
     button.title = agent.description;
 
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.checked = state.agents.has(agent.id);
-    box.tabIndex = -1;
+    const box = document.createElement('span');
+    box.className = 'check';
     box.setAttribute('aria-hidden', 'true');
 
     const label = document.createElement('span');
@@ -107,9 +103,8 @@ function buildAgents() {
 function syncTile(id, pressed) {
   const tile = document.querySelector(`.tile[data-id="${id}"]`);
   if (!tile) return;
+  // O desenho da caixa segue o aria-pressed pelo CSS.
   tile.setAttribute('aria-pressed', String(pressed));
-  const box = tile.querySelector('input');
-  if (box) box.checked = pressed;
 }
 
 async function toggleProvider(id) {

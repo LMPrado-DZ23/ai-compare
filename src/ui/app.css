@@ -8,8 +8,8 @@
   --line: #e8e8e6;
   --line-strong: #d9d9d6;
   --text: #171717;
-  --muted: #8b8b88;
-  --muted-2: #a8a8a4;
+  --muted: #66665f;
+  --muted-2: #74746d;
   --accent: #111111;
   --accent-ink: #ffffff;
   --ok: #2f8f4e;
@@ -496,4 +496,16 @@ html, body {
   border: 1px solid #ececec;
   border-radius: 10px;
   padding: 8px 10px;
+}
+
+/* Caixa de seleção desenhada (o card inteiro é o botão com aria-pressed). */
+.tile .check {
+  width: 15px; height: 15px; flex: none;
+  border: 1.5px solid #8f8f88; border-radius: 3px; background: #fff;
+  display: grid; place-items: center;
+}
+.tile[aria-pressed="true"] .check { background: #111; border-color: #111; }
+.tile[aria-pressed="true"] .check::after {
+  content: ""; width: 8px; height: 4px; margin-top: -2px;
+  border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg);
 }
