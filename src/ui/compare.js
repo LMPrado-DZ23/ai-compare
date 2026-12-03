@@ -28,6 +28,7 @@ import {
 } from '../core/debate-web.js';
 import { runDebate } from '../plus/core/orchestrator.js';
 import { callModel } from '../core/model-call.js';
+import { participantId, profileIdFromParticipant, profileLabel } from '../core/api-profiles.js';
 import { SELFTEST_PROMPT, VERDICT_HINTS, verdictFor, summarize, chunk } from '../core/selftest.js';
 
 const SELFTEST_BATCH = 4;
@@ -39,6 +40,9 @@ import {
   getSettings,
   saveSettings,
   getApiKey,
+  getApiProfiles,
+  profileKeyStatus,
+  getProfileSecret,
   saveRun,
   listRuns,
   deleteRun,
@@ -67,7 +71,7 @@ const state = {
   forceFrame: false,
   tabMode: new Set(),
   remote: null,
-  debate: { running: false, signal: { aborted: false }, roles: new Map(), result: null, ollamaModels: [] }
+  debate: { running: false, signal: { aborted: false }, roles: new Map(), result: null, ollamaModels: [], profiles: [], chosenProfiles: new Set() }
 };
 
 /** Esperas dos jobs de painel do debate (inclui resultado que chega antes da espera). */
@@ -654,6 +658,11 @@ function debateParticipants() {
   if ($('debateUseApi').checked && apiConfigured()) {
     list.push({ id: EXTRA_PARTICIPANTS.API, name: `API · ${state.settings.api.model}`, modality: 'api' });
   }
+  for (const profile of state.debate.profiles) {
+    if (state.debate.chosenProfiles.has(profile.id)) {
+      list.push({ id: participantId(profile.id), name: `${profile.name} · ${profile.model}`, modality: 'api' });
+    }
+  }
   if ($('debateUseOllama').checked && $('ollamaModel').value) {
     list.push({ id: EXTRA_PARTICIPANTS.OLLAMA, name: `Ollama · ${$('ollamaModel').value}`, modality: 'local' });
   }
@@ -663,6 +672,28 @@ function debateParticipants() {
 function apiConfigured() {
   const api = state.settings.api || {};
   return Boolean(api.baseUrl && api.model);
+}
+
+async function renderProfileOptions() {
+  const [profiles, keys] = await Promise.all([getApiProfiles().catch(() => []), profileKeyStatus().catch(() => ({}))]);
+  state.debate.profiles = profiles;
+  const host = $('debateProfiles');
+  host.replaceChildren();
+  for (const profile of profiles) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = state.debate.chosenProfiles.has(profile.id);
+    box.disabled = state.debate.running;
+    box.addEventListener('change', () => {
+      if (box.checked) state.debate.chosenProfiles.add(profile.id);
+      else state.debate.chosenProfiles.delete(profile.id);
+      buildDebateTeam();
+    });
+    label.append(box, ` ${profileLabel(profile, keys[profile.id])}`);
+    host.append(label);
+  }
+  host.hidden = profiles.length === 0;
 }
 
 function refreshApiOption() {
@@ -912,6 +943,31 @@ async function startDebate(resume = null) {
       callModel({ protocol: OLLAMA_DEFAULT.protocol, baseUrl: OLLAMA_DEFAULT.baseUrl, model, apiKey: '', prompt, timeoutMs: 300000, signal: controller.signal })
     );
     routes[EXTRA_PARTICIPANTS.OLLAMA] = (request) => {
+      logSend(request);
+      return Promise.race([call(request), stopped]);
+    };
+  }
+  for (const member of team) {
+    const profileId = profileIdFromParticipant(member.id);
+    if (!profileId) continue;
+    const profile = (state.debate.profiles.length ? state.debate.profiles : await getApiProfiles()).find((item) => item.id === profileId);
+    if (!profile) {
+      debateLog(`Perfil de API "${profileId}" não existe mais; o debate não pode seguir com ele.`, 'error');
+      setDebateRunning(false);
+      return;
+    }
+    const call = createApiTransport(async (prompt) =>
+      callModel({
+        protocol: profile.protocol,
+        baseUrl: profile.baseUrl,
+        model: profile.model,
+        apiKey: await getProfileSecret(profile.id),
+        prompt,
+        timeoutMs: 180000,
+        signal: controller.signal
+      })
+    );
+    routes[member.id] = (request) => {
       logSend(request);
       return Promise.race([call(request), stopped]);
     };
@@ -1258,6 +1314,7 @@ async function init() {
   });
   $('debateToggle').addEventListener('click', () => {
     refreshResumeBox();
+    renderProfileOptions().then(buildDebateTeam);
     refreshApiOption();
     buildDebateTeam();
     toggleDrawer('debateDrawer');

@@ -108,7 +108,8 @@ export function isTemplateEcho(json) {
     return false;
   }
   if (!value || typeof value !== 'object') return false;
-  const placeholder = (text) => ['...', '…'].includes(String(text ?? '').trim());
+  // "...", "…", "....", "……", ". . ." — só pontos/reticências e espaços.
+  const placeholder = (text) => /^[.…\s]+$/.test(String(text ?? '')) && /[.…]/.test(String(text ?? ''));
   if ('approve' in value && placeholder(value.reason)) return true;
   if (Array.isArray(value.objections) && value.objections.some((item) => placeholder(item?.claim))) return true;
   if (Array.isArray(value.responses) && value.responses.some((item) => placeholder(item?.argument))) return true;

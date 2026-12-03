@@ -26,8 +26,11 @@ A v5 junta duas linhas que existiam separadas:
 | Automação | content script: espera, escreve, dispara eventos, envia (botão/Enter/form) e observa até estabilizar |
 | Fallback | site que recusa iframe abre em aba real e roda o mesmo plano |
 | **Debate e consenso** | gaveta ⚖ no comparador: 10 modos, papel por participante, 1–3 rodadas, relatório em Markdown com a trilha |
-| **Participantes mistos** | painéis web + "Minha API" (OpenAI-compat, Anthropic, Gemini) + Ollama local no mesmo debate |
-| **Biblioteca** | gaveta ❖: 8 modos de raciocínio e 8 modelos prontos |
+| **Participantes mistos** | painéis web + "Minha API" + **perfis de API** (até 8, cada um com sua chave) + Ollama local no mesmo debate |
+| **Retomar debate** | se a aba fechar ou você parar, a gaveta oferece retomar de onde parou, sem reenviar o que já foi respondido |
+| **Batalha cega** | duas respostas anônimas da mesma pergunta; você vota e só então vê quem é quem; ranking Elo |
+| **Autoteste de iframe** | Modelos → "Testar todas (iframe)": abre as 40 embutidas, envia "ok", registra quem funciona e baixa o relatório |
+| **Biblioteca** | gaveta ❖: 8 modos de raciocínio e 9 modelos prontos, inclusive "Gerar prompt completo" |
 | Análise | 4 modelos de prompt + 8 agentes, com a sua chave (BYOK) |
 | GEO | menção de marca, posição, tom, citações, taxa com intervalo de Wilson |
 | Histórico e favoritos | IndexedDB; o resultado do debate fica junto da execução; export/import sem a chave |
@@ -63,6 +66,8 @@ npm test                    # unidade (node:test), sem dependências
 npm run lint                # sintaxe + portões de segurança + padrões do manifest
 npm run build               # dist/ determinístico + digest
 npm run e2e                 # carrega a extensão no Chromium e exercita todas as telas
+$env:E2E_CHANNEL='msedge'; npm run e2e   # o mesmo no Microsoft Edge instalado
+npm run a11y                # axe-core (WCAG 2.x A/AA) em todas as telas
 node e2e/debate-local.mjs   # debate real entre dois modelos do Ollama, pela extensão
 npm run check               # lint + test + build
 ```

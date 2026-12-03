@@ -106,6 +106,38 @@
           </div>
         </section>
 
+        <section class="card" aria-labelledby="profilesTitle">
+          <h2 class="section-title" id="profilesTitle">Participantes por API (debate)</h2>
+          <p class="hint">Cada perfil vira um participante marcável na gaveta de debate, ao lado das IAs web. A chave fica só neste navegador, nunca volta para a tela e nunca entra no export. Para Ollama local, use http://localhost:11434/v1 sem chave.</p>
+          <div class="list" id="profileList"></div>
+          <p class="hint" id="profileEmpty">Nenhum perfil ainda.</p>
+          <div class="fields">
+            <div class="field">
+              <label for="profilePreset">Preset</label>
+              <select class="select" id="profilePreset"></select>
+            </div>
+            <div class="field">
+              <label for="profileName">Nome</label>
+              <input class="input" id="profileName" type="text" placeholder="Ex.: Claude API" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="profileBase">URL base</label>
+              <input class="input" id="profileBase" type="url" placeholder="https://api.anthropic.com" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="profileModel">Modelo</label>
+              <input class="input" id="profileModel" type="text" placeholder="claude-sonnet-4-5" autocomplete="off" />
+            </div>
+            <div class="field span-2">
+              <label for="profileKey">Chave (opcional para Ollama)</label>
+              <input class="input" id="profileKey" type="password" placeholder="sk-…" autocomplete="off" />
+            </div>
+          </div>
+          <div class="actions">
+            <button id="addProfile" class="btn" type="button">Adicionar perfil</button>
+          </div>
+        </section>
+
         <section class="card" aria-labelledby="runTitle">
           <h2 class="section-title" id="runTitle">Comparação</h2>
           <div class="fields">

@@ -490,3 +490,6 @@ body.app-compare #composer input:focus-visible { outline: 2px solid #111; outlin
 .debate-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border: 1px solid #e3d9b8; background: #fffbea; border-radius: 8px; font-size: 13px; }
 .debate-resume[hidden] { display: none; }
 .debate-resume span { flex: 1 1 260px; }
+
+.debate-profiles { display: flex; flex-wrap: wrap; gap: 6px 16px; flex-basis: 100%; }
+.debate-profiles[hidden] { display: none; }

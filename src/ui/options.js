@@ -14,8 +14,14 @@ import {
   mergeRuns,
   getFavorites,
   setFavorites,
-  mergeFavorites
+  mergeFavorites,
+  getApiProfiles,
+  saveApiProfiles,
+  profileKeyStatus,
+  getProfileSecret,
+  setProfileSecret
 } from '../core/store.js';
+import { newProfileId, profileLabel, isSafeBaseUrl, MAX_API_PROFILES } from '../core/api-profiles.js';
 import {
   login,
   logout,
@@ -102,7 +108,7 @@ function updateProtocolLabel() {
 async function testConnection() {
   const baseUrl = $('apiBase').value.trim();
   const model = $('apiModel').value.trim();
-  const apiKey = $('apiKey').value.trim();
+  const apiKey = $('apiKey').value.trim() || (await getApiKey());
   if (!isHttpUrl(baseUrl) || !model) {
     setStatus('Preencha URL e modelo antes de testar.', 'error');
     return;
@@ -150,8 +156,127 @@ async function save() {
       system: $('apiSystem').value.trim()
     }
   });
-  await saveApiKey($('apiKey').value.trim());
+  // Campo vazio mantém a chave salva; só troca quando o usuário digita outra.
+  const typedKey = $('apiKey').value.trim();
+  if (typedKey) await saveApiKey(typedKey);
+  $('apiKey').value = '';
+  $('apiKey').placeholder = typedKey || (await getApiKey()) ? 'chave salva — deixe em branco para manter' : 'sk-…';
   setStatus('Salvo.', 'ok');
+}
+
+/* ------------------------------------------------- perfis de API (debate) */
+
+function renderProfilePresets() {
+  const select = $('profilePreset');
+  select.replaceChildren();
+  const empty = document.createElement('option');
+  empty.value = '';
+  empty.textContent = '— escolher —';
+  select.append(empty);
+  for (const preset of PRESETS) {
+    const option = document.createElement('option');
+    option.value = preset.id;
+    option.textContent = `${preset.name} (${preset.model})`;
+    select.append(option);
+  }
+  select.addEventListener('change', () => {
+    const preset = PRESETS.find((item) => item.id === select.value);
+    if (!preset) return;
+    $('profileName').value = preset.name;
+    $('profileBase').value = preset.baseUrl;
+    $('profileModel').value = preset.model;
+  });
+}
+
+async function renderProfiles() {
+  const [profiles, keys] = await Promise.all([getApiProfiles(), profileKeyStatus()]);
+  const host = $('profileList');
+  host.replaceChildren();
+  for (const profile of profiles) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.profile = profile.id;
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const title = document.createElement('div');
+    title.className = 'q';
+    title.textContent = profileLabel(profile, keys[profile.id]);
+    const sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = `${profile.baseUrl} · protocolo ${profile.protocol}`;
+    meta.append(title, sub);
+    const testButton = document.createElement('button');
+    testButton.type = 'button';
+    testButton.className = 'btn';
+    testButton.textContent = 'Testar';
+    testButton.addEventListener('click', () => testProfile(profile));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn danger';
+    remove.textContent = 'Remover';
+    remove.addEventListener('click', async () => {
+      await saveApiProfiles(profiles.filter((item) => item.id !== profile.id));
+      await renderProfiles();
+      setStatus(`Perfil "${profile.name}" removido (a chave dele também).`, 'ok');
+    });
+    row.append(meta, testButton, remove);
+    host.append(row);
+  }
+  $('profileEmpty').hidden = profiles.length > 0;
+  $('addProfile').disabled = profiles.length >= MAX_API_PROFILES;
+}
+
+async function addProfile() {
+  const baseUrl = $('profileBase').value.trim();
+  const model = $('profileModel').value.trim();
+  if (!isSafeBaseUrl(baseUrl) || !model) {
+    setStatus('Perfil inválido: precisa de URL https (ou http só em localhost) e modelo.', 'error');
+    return;
+  }
+  // Permissão da origem pedida ainda dentro do clique (o Chrome exige gesto do usuário).
+  const origin = `${new URL(baseUrl).origin}/*`;
+  const granted = await chrome.permissions.request({ origins: [origin] }).catch(() => false);
+  if (!granted) {
+    setStatus(`Sem permissão para ${new URL(baseUrl).host}: o perfil não foi salvo.`, 'error');
+    return;
+  }
+  const profiles = await getApiProfiles();
+  const id = newProfileId(profiles);
+  const saved = await saveApiProfiles([...profiles, { id, name: $('profileName').value.trim(), baseUrl, model }]);
+  if (!saved.some((item) => item.id === id)) {
+    setStatus('Perfil não salvo (limite atingido ou dados inválidos).', 'error');
+    return;
+  }
+  await setProfileSecret(id, $('profileKey').value.trim());
+  for (const field of ['profileName', 'profileBase', 'profileModel', 'profileKey']) $(field).value = '';
+  $('profilePreset').value = '';
+  await renderProfiles();
+  setStatus('Perfil adicionado. Ele aparece como participante na gaveta de debate.', 'ok');
+}
+
+function testProfile(profile) {
+  setStatus(`Testando ${profile.name}…`);
+  getProfileSecret(profile.id).then((apiKey) => {
+    const port = chrome.runtime.connect({ name: 'analyze' });
+    const timer = setTimeout(() => setStatus(`${profile.name}: sem resposta em 30s.`, 'error'), 30000);
+    port.onMessage.addListener((message) => {
+      clearTimeout(timer);
+      if (message.type === 'done') setStatus(`${profile.name}: conexão ok — "${String(message.text).slice(0, 60)}"`, 'ok');
+      else if (message.type === 'error') setStatus(`${profile.name}: ${message.message}`, 'error');
+    });
+    port.postMessage({
+      type: 'start',
+      request: {
+        protocol: profile.protocol,
+        baseUrl: profile.baseUrl,
+        model: profile.model,
+        apiKey,
+        messages: [{ role: 'user', content: 'Responda apenas: ok' }],
+        stream: false,
+        maxTokens: 16
+      }
+    });
+  });
 }
 
 async function exportData() {
@@ -366,8 +491,12 @@ async function testServer() {
 
 async function init() {
   settings = await getSettings();
-  const key = await getApiKey();
-  $('apiKey').value = key;
+  // A chave salva NUNCA volta para o campo (ficaria legível no DOM): só avisamos que existe.
+  const hasKey = Boolean(await getApiKey());
+  $('apiKey').placeholder = hasKey ? 'chave salva — deixe em branco para manter' : 'sk-…';
+  await renderProfiles();
+  renderProfilePresets();
+  $('addProfile').addEventListener('click', addProfile);
   renderPresets();
   fillForm();
   $('apiBase').addEventListener('input', updateProtocolLabel);

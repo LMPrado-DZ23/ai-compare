@@ -1,0 +1,49 @@
+{
+  "checkedAt": "2026-12-03T01:47:19.170Z",
+  "report": [
+    {
+      "page": "home",
+      "violations": []
+    },
+    {
+      "page": "compare",
+      "violations": []
+    },
+    {
+      "page": "options",
+      "violations": []
+    },
+    {
+      "page": "history",
+      "violations": []
+    },
+    {
+      "page": "battle",
+      "violations": []
+    },
+    {
+      "page": "catalog",
+      "violations": []
+    },
+    {
+      "page": "tasks",
+      "violations": []
+    },
+    {
+      "page": "timeline",
+      "violations": []
+    },
+    {
+      "page": "report",
+      "violations": []
+    },
+    {
+      "page": "remote",
+      "violations": []
+    },
+    {
+      "page": "popup",
+      "violations": []
+    }
+  ]
+}

@@ -1,27 +1,24 @@
 {
-  "checkedAt": "2026-12-03T00:44:00.144Z",
+  "checkedAt": "2026-12-03T01:48:36.246Z",
   "apiModel": "qwen2.5-coder:7b",
   "ollamaModel": "qwen3:8b",
-  "elapsedMs": 283441,
+  "elapsedMs": 195061,
   "team": [
-    "API · qwen2.5-coder:7b",
+    "Perfil API · qwen2.5-coder:7b",
     "Ollama · qwen3:8b"
   ],
   "log": [
     "Consenso · 2 participantes · até 1 rodada.",
-    "R1 · Propostas → API · qwen2.5-coder:7b",
+    "R1 · Propostas → Perfil API · qwen2.5-coder:7b",
     "R1 · Propostas → Ollama · qwen3:8b",
     "Etapa: Crítica cega (rodada 1)",
-    "R1 · Crítica cega → API · qwen2.5-coder:7b",
+    "R1 · Crítica cega → Perfil API · qwen2.5-coder:7b",
     "R1 · Crítica cega → Ollama · qwen3:8b",
     "Etapa: Réplica (rodada 1)",
-    "R1 · Réplica → API · qwen2.5-coder:7b",
-    "R1 · Réplica → API · qwen2.5-coder:7b (pedido de correção do JSON)",
-    "R1 · Réplica → Ollama · qwen3:8b",
+    "R1 · Réplica → Perfil API · qwen2.5-coder:7b",
     "Etapa: Síntese (rodada 1)",
-    "R1 · Síntese → API · qwen2.5-coder:7b",
+    "R1 · Síntese → Perfil API · qwen2.5-coder:7b",
     "Etapa: Votação (rodada 1)",
-    "R1 · Votação → API · qwen2.5-coder:7b",
     "R1 · Votação → Ollama · qwen3:8b",
     "Resultado: Consenso · 100% de concordância"
   ],
@@ -30,6 +27,6 @@
     "agreement": 100,
     "rounds": 1
   },
-  "markdownChars": 11512,
-  "markdownHead": "# Consenso\n\n**Objetivo:** Para um SaaS pequeno com 1 desenvolvedor, PostgreSQL ou SQLite em produção? Responda em até 6 linhas.\n\n**Resultado:** Consenso · concordância 100% · rodada 1/1\n\n## Participantes\n- P1 · API · qwen2.5-coder:7b — Orquestrador\n- P2 · Ollama · qwen3:8b — Arquiteto de Software\n\n## Síntese\n\n* **P1 (Orquestrador):** Consistente em usar SQLite para o SaaS com 1 desenvolvedor. Ajustado o escopo para exigências mínimas, destacando sua simplicidade e manutenção fácil, e propõe que possa escalonar para PostgreSQL no futuro conforme a demanda cresça.\n  * Validação via testes de desempenho e escalabilidade no ambiente de produção, monitorando recursos e eficiência em relação às expectativas.\n  \n* **P2:** Consiste em utilizar SQLite para o SaaS com 1 desenvolvedor e identifica dois riscos principais: limitações em escalabilidade e concorrência para cargas maiores e para múltiplas threads. Sugere uma validação inicial em ambiente staging com carga simulada, seguida por uma migração para PostgreSQL baseada em métricas reais.\n  * Abertas: problemas potenciais de escalabilidade e concorrência em SQLite, e a incerteza sobre a suavidade da migração para PostgreSQL.\n  \nNão há op"
+  "markdownChars": 9274,
+  "markdownHead": "# Consenso\n\n**Objetivo:** Para um SaaS pequeno com 1 desenvolvedor, PostgreSQL ou SQLite em produção? Responda em até 6 linhas.\n\n**Resultado:** Consenso · concordância 100% · rodada 1/1\n\n## Participantes\n- P1 · Perfil API · qwen2.5-coder:7b — Orquestrador\n- P2 · Ollama · qwen3:8b — Arquiteto de Software\n\n> 2 nota(s)/objeção(ões) sobre a própria proposta foram descartadas (revisão cega).\n\n## Síntese\n\n**Síntese:**\n\n**Proposta Independente (P1):**\n- **Concedido:** Proposta recomendada: Implementa PostgreSQL.\n- **Consequência:** Enquanto SQLite é mais fácil de usar e tem menor footprint, PostgreSQL oferece features avançadas e mais robustas para maior escalabilidade e segurança.\n- **Seguimento Aberto:** Validar a eficácia do trabalho através de benchmarks de desempenho e discussões com o desenvolvedor sobre escalabilidade.\n\n**Proposta (P2):**\n- **Concedido:** SQLite é viável inicialmente, mas planejar migração para PostgreSQL se necessário.\n- **Consequência:** Sugere testar carga de dados e monitorar性能 ao longo do tempo e planejar migração caso necessário.\n- **Seguimento Aberto:** Monitorar desempenho e escalabilidade ao longo do tempo.\n\n**Opinião Minoritária (1-local:ollama-o1):**\n- *"
 }

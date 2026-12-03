@@ -295,3 +295,45 @@ export async function toggleFavoriteRun(run) {
   await setFavorites(next);
   return { active: isFavorite(next, run?.id), list: next };
 }
+
+/* --------------------------------------------------- perfis de API */
+
+export async function getApiProfiles() {
+  if (!hasChromeStorage()) return [];
+  const { sanitizeApiProfiles, API_PROFILES_KEY } = await import('./api-profiles.js');
+  const stored = await chrome.storage.local.get(API_PROFILES_KEY);
+  return sanitizeApiProfiles(stored?.[API_PROFILES_KEY]);
+}
+
+export async function saveApiProfiles(list) {
+  const { sanitizeApiProfiles, API_PROFILES_KEY, API_PROFILE_SECRETS_KEY } = await import('./api-profiles.js');
+  const clean = sanitizeApiProfiles(list);
+  const stored = await chrome.storage.local.get(API_PROFILE_SECRETS_KEY);
+  const secrets = { ...(stored?.[API_PROFILE_SECRETS_KEY] || {}) };
+  // Chave de perfil removido não fica órfã no storage.
+  for (const id of Object.keys(secrets)) if (!clean.some((item) => item.id === id)) delete secrets[id];
+  await chrome.storage.local.set({ [API_PROFILES_KEY]: clean, [API_PROFILE_SECRETS_KEY]: secrets });
+  return clean;
+}
+
+/** Só diz SE existe chave por perfil; o valor nunca sai daqui para a tela. */
+export async function profileKeyStatus() {
+  const { API_PROFILE_SECRETS_KEY } = await import('./api-profiles.js');
+  const stored = await chrome.storage.local.get(API_PROFILE_SECRETS_KEY);
+  return Object.fromEntries(Object.entries(stored?.[API_PROFILE_SECRETS_KEY] || {}).map(([id, key]) => [id, Boolean(key)]));
+}
+
+export async function getProfileSecret(id) {
+  const { API_PROFILE_SECRETS_KEY } = await import('./api-profiles.js');
+  const stored = await chrome.storage.local.get(API_PROFILE_SECRETS_KEY);
+  return String(stored?.[API_PROFILE_SECRETS_KEY]?.[id] || '');
+}
+
+export async function setProfileSecret(id, key) {
+  const { API_PROFILE_SECRETS_KEY } = await import('./api-profiles.js');
+  const stored = await chrome.storage.local.get(API_PROFILE_SECRETS_KEY);
+  const secrets = { ...(stored?.[API_PROFILE_SECRETS_KEY] || {}) };
+  if (key) secrets[id] = String(key);
+  else delete secrets[id];
+  await chrome.storage.local.set({ [API_PROFILE_SECRETS_KEY]: secrets });
+}

@@ -34,3 +34,18 @@ test('texto comum depois de "Bearer" não é ocultado (sem sobrerredação)', ()
   assert.equal(redactSecrets('Bearer authentication failed'), 'Bearer authentication failed');
   assert.equal(redactSecrets('Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig'), 'Bearer [oculto]');
 });
+
+test('autoteste aceita "ok" formatado, mas não frase', () => {
+  for (const answer of ['`ok`', 'ok 👍', 'Okay.', 'ok,', 'ok…', 'ok。']) assert.equal(isExpectedAnswer(answer), true, answer);
+  for (const answer of ['not ok', 'ok, mas depende', 'Ok\n\nFontes: x']) assert.equal(isExpectedAnswer(answer), false, answer);
+});
+
+test('ocultação não engole aspas/chaves depois do token', () => {
+  assert.equal(redactSecrets('{"h":"Bearer abcdefghijklmnopqrstuv"}'), '{"h":"Bearer [oculto]"}');
+});
+
+test('variantes de reticências também são eco', () => {
+  for (const reason of ['....', '……', '. . .']) {
+    assert.equal(extractJsonBlock(JSON.stringify({ approve: true, blocking: [], reason })), TEMPLATE_ECHO_MARKER, reason);
+  }
+});

@@ -254,6 +254,25 @@ async function main() {
     await page.waitForSelector('#debateResumeBox[hidden]', { state: 'attached', timeout: 5000 });
     pass('retomar debate continua de onde parou e nao reenvia o que foi respondido');
 
+    // Perfis de API viram participantes marcáveis; a chave não aparece em lugar nenhum da tela.
+    await worker.evaluate(() =>
+      chrome.storage.local.set({
+        apiProfiles: [{ id: 'p1', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b' }],
+        apiProfileSecrets: { p1: 'gsk_SEGREDO_DE_TESTE_123456' },
+        apiSecret: 'sk-SEGREDO_ANALISE_987654'
+      })
+    );
+    await page.click('#debateToggle');
+    await page.click('#debateToggle');
+    await page.waitForSelector('#debateProfiles:not([hidden]) input', { timeout: 5000 });
+    assert.match(String(await page.locator('#debateProfiles').textContent()), /Groq · llama-3.3-70b/);
+    await page.locator('#debateProfiles input').check();
+    await page.waitForFunction(() => /Groq/.test(document.getElementById('debateTeam').textContent), null, { timeout: 5000 });
+    const compareHtml = await page.content();
+    assert.doesNotMatch(compareHtml, /SEGREDO/, 'chave não pode ir para o DOM do comparador');
+    await page.locator('#debateProfiles input').uncheck();
+    pass('perfil de API vira participante do debate sem expor a chave');
+
     // Side panel / janela estreita: a gaveta não pode virar uma fita de 160 px.
     for (const width of [400, 768]) {
       await page.setViewportSize({ width, height: 820 });
@@ -299,6 +318,18 @@ async function main() {
     assert.ok(await options.locator('.sidebar').isVisible(), 'opcoes sem sidebar');
     assert.match(String(await options.locator('.page-title').textContent()), /Configura/);
     pass(`${PROVIDERS.length} plataformas nas opcoes`);
+
+    // Chaves salvas (análise e perfil) nunca voltam para a tela de Configurações.
+    await options.waitForSelector('#profileList .row', { timeout: 10000 });
+    assert.match(String(await options.locator('#profileList').textContent()), /Groq · llama-3\.3-70b/);
+    assert.equal(await options.inputValue('#apiKey'), '', 'campo da chave não pode vir preenchido');
+    assert.match(String(await options.getAttribute('#apiKey', 'placeholder')), /chave salva/);
+    assert.doesNotMatch(await options.content(), /SEGREDO/, 'chave não pode ir para o DOM das opções');
+    await options.click('#save');
+    await options.waitForTimeout(400);
+    const keptKey = await worker.evaluate(async () => (await chrome.storage.local.get('apiSecret')).apiSecret);
+    assert.equal(keptKey, 'sk-SEGREDO_ANALISE_987654', 'salvar com o campo vazio mantém a chave');
+    pass('configuracoes: perfis listados, chaves fora do DOM, campo vazio mantem a chave');
 
     const presets = await options.locator('#apiPreset option').count();
     assert.ok(presets >= 6, `presets insuficientes: ${presets}`);

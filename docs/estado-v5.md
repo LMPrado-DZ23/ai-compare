@@ -1,61 +1,54 @@
-# Estado da v5 (2026-12-02)
+# Estado da v5 (2026-12-03)
 
-Ramo `v5-extensao`. Estados: `VERIFIED` (comando + saída), `NOT_TESTED`, `BLOCKED` (depende
-de você), `ENGINE_ONLY` (motor portado e testado por unidade, ainda sem tela).
+Ramo `v5-extensao`. Estados: `VERIFIED` (comando + saída), `NOT_TESTED`, `BLOCKED` (depende do
+dono), `ENGINE_ONLY` (motor portado e testado por unidade, ainda sem tela).
 
-## Executado
+Cada passo foi revisado por **Codex** e **DeepSeek** (revisores independentes, só leitura). Os
+achados entraram como correção + teste de regressão que falhava antes.
+
+## Verificado
 
 | Item | Estado | Evidência |
 |---|---|---|
-| Testes de unidade | VERIFIED | `npm test` → 283 pass, 0 fail (131 do Arena, 128 dos motores do ai-compare, 15 da ponte de debate, 4 da chamada de modelo, 5 de regressão do motor) |
-| Lint + portões de segurança | VERIFIED | `npm run lint` → ok; agora recusa padrão de host sem caminho |
-| Build | VERIFIED | `npm run build` → 40 provedores, versão 5.0.0, digest no `dist/build-report.json` |
-| E2E da extensão no Chromium | VERIFIED | `npm run e2e` → 34 PASS, 0 FAIL, duas execuções seguidas (home, comparador, biblioteca, debate abre/envia/para, DNR restrita, opções, tarefas, timeline, remote, GEO, console limpo) |
-| Debate envia a etapa de propostas aos painéis web | VERIFIED | E2E: log "R1 · Propostas → Gemini", painéis saem de ociosa; `docs/evidence/debate.png` |
-| Parar o debate devolve o controle sem inventar resultado | VERIFIED | E2E |
-| Permissão de host das 16 plataformas novas | VERIFIED (corrigido) | `chrome.permissions.contains`: antes `false` para huggingface.co e openrouter.ai, depois `true` |
-| Debate real entre dois modelos pela extensão | VERIFIED | `node e2e/debate-local.mjs qwen2.5-coder:7b qwen3:8b` → **CONSENSUS 100%** em 1 rodada, 283 s: propostas, crítica cega, réplica (1 correção de JSON atendida), síntese e votação. Trilha em `docs/evidence/debate-local.json` e `debate-local.png`. Com só 2 participantes, quem sintetiza também vota (regra do motor). |
+| Testes de unidade | VERIFIED | `npm test` → 324 pass, 0 fail |
+| Lint + portões | VERIFIED | `npm run lint`: sintaxe, eval/innerHTML, http, padrões de host do manifest, `import()` no service worker |
+| Build | VERIFIED | `npm run build` → 40 plataformas, v5.0.0, digest em `dist/build-report.json` |
+| E2E Chromium | VERIFIED | `npm run e2e` → 42 PASS |
+| E2E Microsoft Edge | VERIFIED | `E2E_CHANNEL=msedge npm run e2e` → 42 PASS (user agent `Edg/` conferido) |
+| Acessibilidade | VERIFIED | `npm run a11y` → 0 violações sérias/críticas em 11 telas (axe-core 4.14, WCAG 2.0/2.1/2.2 A+AA) |
+| Tela estreita (side panel) | VERIFIED | E2E mede gaveta em 400 e 768 px, sem rolagem horizontal; foco de teclado visível |
+| Debate real entre modelos pela extensão | VERIFIED | `node e2e/debate-local.mjs qwen2.5-coder:7b qwen3:8b` → CONSENSUS 100% (`docs/evidence/debate-local.json`) |
+| Retomar debate interrompido | VERIFIED | unidade + E2E: retoma sem reenviar o que já foi respondido |
+| Batalha cega + Elo | VERIFIED | unidade + E2E: anônima até o voto, ranking salvo |
+| Perfis de API como participantes | VERIFIED | unidade + E2E: chave nunca no DOM; campo vazio mantém a chave salva |
+| Autoteste "Testar todas (iframe)" | VERIFIED (mecanismo) | E2E: relatório honesto sem login (nenhum falso APROVADO) |
+| Paridade visual com o AI Compare original | VERIFIED | `e2e/render-reference.mjs` × `e2e/render-ours.mjs`, capturas em `docs/evidence/` |
 
-## Defeitos achados e corrigidos nesta entrega
+## Depende do dono (BLOCKED)
 
-| Defeito | Origem | Como foi achado | Correção |
-|---|---|---|---|
-| Análise BYOK e participante de API nunca funcionavam no Chrome | Arena: `import()` dinâmico no service worker, proibido pelo Chrome | debate real com Ollama falhou com "import() is disallowed on ServiceWorkerGlobalScope" | import estático + lint que recusa `import(` em `background.js` |
-| 16 plataformas sem permissão de host | Arena: padrões sem caminho ("https://site.com") | `chrome.permissions.contains` no Chromium | manifest com `/*` + lint + geradores corrigidos |
-| Debate abortava se uma IA criticasse a própria proposta | ai-compare 4.x: `advance` lançava erro | debate real: qwen2.5vl:3b fez isso | descarta e conta (`selfReviewDiscarded`), sem aceitar autoavaliação; teste de regressão |
-| "Parar" não cortava chamada de API/Ollama em andamento | nova | revisão do código | AbortController ligado ao botão |
-| Chamada longa de modelo morria com o service worker | Chrome encerra o SW quando a resposta do fetch passa de 30 s | debate real com qwen3:8b | chamada feita pela página da extensão (`core/model-call.js`) |
-| Réplica exigia JSON de quem não tinha objeção | ai-compare 4.x | debate real: qwen2.5-coder respondeu sem `responses` | só replica quem tem objeção aberta contra si |
-| Réplica com id curto ou veredito em português derrubava o debate | ai-compare 4.x (e o exemplo do prompt ensinava id errado) | debate real com qwen2.5vl:3b | id curto aceito quando único, resposta a objeção inexistente ignorada (segue aberta), veredito pt-BR aceito |
-| Debate que falhava perdia a trilha | nova | revisão | relatório parcial salvo com o motivo |
-| E2E acusava erro de site de terceiro como erro da extensão | Arena | 2 falhas intermitentes | filtro pelo ID da extensão |
-
-## Depende de você (BLOCKED)
-
-| Item | Por quê | Como desbloquear |
-|---|---|---|
-| Envio e captura reais em ChatGPT, Gemini, Claude etc. | precisa de sessão logada; o perfil de teste começa vazio | abrir o perfil com `node e2e/open-for-login.mjs`, logar uma vez, rodar `node e2e/validate-automation.mjs` |
-| Debate completo entre IAs web | mesma razão; o motor e a ponte já foram provados com modelos locais e com painéis simulados | idem, depois a gaveta ⚖ com 2+ painéis |
-| "Minha API" com provedor pago | precisa da sua chave | Configurações → chave → Testar conexão |
-
-Última evidência herdada do Arena (`docs/evidence/automation-validation.json`): ChatGPT
-`no-input`, Gemini `sent-no-answer`. É o primeiro ponto a atacar quando houver sessão.
-
-## Motores do ai-compare portados sem tela ainda (ENGINE_ONLY)
-
-Estão em `src/plus/core/` com os testes originais passando, prontos para ganhar tela:
-
-| Motor | O que faz |
+| Item | Como desbloquear |
 |---|---|
-| `battle.js` + `elo.js` | batalha cega A/B com ranking ELO |
-| `checkpoint.js` | retomar debate interrompido (passos enviados sem resposta) |
-| `budget.js` + `resilience.js` + `limiter.js` | orçamento por modelo, retry, circuit breaker, limite de concorrência |
-| `team.js` | modelos de equipe e sugestão de time pelo tipo de pedido |
-| `memory.js` + `requirements.js` + `attachments.js` | memória, requisitos e anexos de texto no objetivo |
-| `keys.js` + `keys-store.js` | cofre de chaves cifrado com senha (PBKDF2 310k + AES-GCM) |
-| `api-local.js` | chamadas diretas a 9 provedores de API e Ollama |
+| **40 plataformas em iframe, aprovadas** (envio + captura real com a sua sessão) | Carregar `repo\dist` no Chrome (remover a 4.24 antiga), logar nas IAs, Comparar → ▦ Modelos → **Testar todas (iframe)**. O relatório JSON baixado vira a matriz `docs/matriz-provedores.md`. |
+| Debate entre IAs web | Mesmo perfil logado, gaveta ⚖ com 2+ painéis |
+| Provedores de API pagos | Cadastrar o perfil com a sua chave em Configurações → Testar |
 
-## Fora desta entrega
+## Motores do ai-compare sem tela (ENGINE_ONLY)
 
-Workspaces múltiplos da 4.x (a v5 usa histórico + favoritos), gateway de servidor da 4.x
-(substituído pelo backend do Arena em `server/`), i18n (só pt-BR).
+`budget.js`, `resilience.js`, `limiter.js` (orçamento, retry, concorrência), `team.js`
+(sugestão de equipe), `memory.js`, `requirements.js`, `attachments.js`, `keys.js`/`keys-store.js`
+(cofre com senha). Testados por unidade em `tests/plus-*.test.mjs`.
+
+## Defeitos achados e corrigidos
+
+| Defeito | Origem | Como foi achado |
+|---|---|---|
+| Análise BYOK nunca funcionava no Chrome (`import()` no service worker) | Arena | debate real |
+| 16 plataformas sem permissão de host (padrão sem `/*`) | Arena | `chrome.permissions.contains` |
+| Chamada longa morria com o service worker (fetch > 30 s) | nova | debate real com 8B |
+| Debate abortava por autocrítica, id curto, veredito em pt-BR, réplica sem objeção | ai-compare 4.x | debate real |
+| Consenso falso: eco do prompt como voto, "bloqueante" virando menor, voto com bloqueio sem veto, modos sem voto como "Consenso 100%", autor votando na própria síntese | ai-compare 4.x | revisão DeepSeek/Codex |
+| Corrida RUN_ALL × JOB_UPDATE perdia resposta; comparação roubava painel no meio do debate | nova | revisão Codex |
+| Chave ecoada pelo provedor (Bearer, sk-, AIza) podia ir para log/histórico | nova | revisão DeepSeek |
+| Chave da análise voltava para o campo da tela (legível no DOM) | Arena | auditoria própria |
+| Autoteste aprovaria "not ok" | nova | revisão Codex |
+| Contraste abaixo de AA, checkbox aninhado em botão, nome acessível | Arena | axe-core |

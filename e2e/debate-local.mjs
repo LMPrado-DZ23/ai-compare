@@ -48,8 +48,9 @@ try {
   await page.goto(`chrome-extension://${id}/ui/compare.html`, { waitUntil: 'domcontentloaded' });
   await page.evaluate(
     async ({ model }) => {
+      // Participante "por API" via perfil (endpoint OpenAI-compatível do Ollama), como o usuário cadastraria.
       const store = await import('/core/store.js');
-      await store.saveSettings({ api: { baseUrl: 'http://localhost:11434/v1', model, protocol: 'openai' } });
+      await store.saveApiProfiles([{ id: 'p1', name: 'Perfil API', baseUrl: 'http://localhost:11434/v1', model }]);
     },
     { model: apiModel }
   );
@@ -67,7 +68,8 @@ try {
   await page.click('#debateToggle');
   await page.waitForSelector('#debateDrawer.visible');
   await page.selectOption('#debateRounds', '1');
-  await page.check('#debateUseApi');
+  await page.waitForSelector('#debateProfiles:not([hidden]) input', { timeout: 10000 });
+  await page.locator('#debateProfiles input').check();
   await page.check('#debateUseOllama');
   await page.waitForFunction(() => !document.getElementById('ollamaModel').disabled, null, { timeout: 20000 });
   await page.selectOption('#ollamaModel', ollamaModel);
