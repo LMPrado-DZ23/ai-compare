@@ -258,17 +258,23 @@ function validDebateShape(debate) {
   // Procedência: o roster é mantido pelo motor (não vem dos registros) e contém o time atual.
   // Integridade contra quem escreve no storage da extensão não é garantida aqui: é o mesmo
   // nível de confiança da chave de API guardada no mesmo storage.
-  if (!Array.isArray(debate.roster) || debate.roster.length > DEBATE_LIMITS.teamMax) return false;
+  // Cada substituição acrescenta um id ao roster; quem saiu por substituição mantém os registros.
+  const substitutions = debate.substitutions ?? [];
+  if (!Array.isArray(substitutions) || substitutions.length > DEBATE_LIMITS.records) return false;
+  if (!Array.isArray(debate.roster) || debate.roster.length > DEBATE_LIMITS.teamMax + substitutions.length) return false;
   const roster = new Set(debate.roster.filter((id) => typeof id === 'string' && id));
   if (roster.size !== debate.roster.length || !ids.every((id) => roster.has(id))) return false;
+  if (!substitutions.every((item) => item && typeof item.from === 'string' && roster.has(item.from))) return false;
+  const replaced = new Set(substitutions.map((item) => item.from));
   return debate.records.every(
     (item) =>
       item &&
       typeof item === 'object' &&
       typeof item.agent === 'string' &&
       item.agent &&
-      // Eliminado na competição mantém os registros antigos; na rodada atual só quem está no time.
+      // Eliminado na competição mantém os registros antigos; quem saiu por substituição também.
       (ids.includes(item.agent) ||
+        replaced.has(item.agent) ||
         (debate.mode === 'competition' && roster.has(item.agent) && Number.isInteger(item.round) && item.round < debate.round)) &&
       DEBATE_STAGES.includes(item.stage) &&
       isInt(item.round, 1, debate.maxRounds) &&

@@ -344,7 +344,7 @@ async function main() {
       if (req.url.startsWith('/sse/')) {
         // Streaming com a chave partida: um caractere por evento SSE.
         res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' });
-        for (const ch of `eco ${auth} fim `) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: ch } }] })}\n\n`);
+        for (const ch of `eco ${auth} fim ${"texto depois da chave ".repeat(6)}`) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: ch } }] })}\n\n`);
         res.end('data: [DONE]\n\n');
         return;
       }

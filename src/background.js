@@ -269,7 +269,7 @@ async function runAnalysis(port, request) {
       port.postMessage({ type: 'done', text: redact(extractFullText(request.protocol, data)) });
       return;
     }
-    // A chave pode vir partida entre pedaços: o trecho final sem espaço fica retido até
+    // A chave pode vir partida entre pedaços: os últimos caracteres ficam retidos até
     // completar (streamSafeText); só o texto acumulado e já ocultado vai para a tela.
     let shown = '';
     const text = await readSse(response.body, request.protocol, (_chunk, full) => {

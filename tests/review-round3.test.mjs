@@ -64,7 +64,8 @@ test('streaming: chave partida em pedaços nunca aparece, nem o começo dela', (
     assert.ok(shown.length >= maxShown.length || shown.startsWith(''), 'texto mostrado não regride');
     maxShown = shown;
   }
-  assert.equal(streamSafeText(full + ' ', [key]), 'eco: k=[oculto] fim do texto ');
+  // com texto suficiente depois, o trecho com a chave já aparece ocultado
+  assert.ok(streamSafeText(full + ' ' + 'x'.repeat(80), [key]).startsWith('eco: k=[oculto] fim do texto '));
   // padrão conhecido (sk-) partido também não aparece
   const sk = 'sk-ABCDEFGHIJKLMNOPQRSTUV';
   for (let i = 1; i <= sk.length; i += 1) assert.doesNotMatch(streamSafeText(`chave ${sk.slice(0, i)}`, []), /ABCD/);

@@ -281,15 +281,19 @@ export function redactSecrets(text, knownSecrets = []) {
 }
 
 /**
- * Texto seguro para mostrar DURANTE o streaming. Uma chave nunca tem espaço:
- * o último trecho sem espaço fica retido até chegar o próximo espaço (ou o fim),
- * porque ele pode ser o começo de uma chave ainda incompleta. O texto mostrado
- * é sempre o acumulado já ocultado por inteiro.
+ * Texto seguro para mostrar DURANTE o streaming. Os últimos caracteres ficam retidos
+ * até chegar mais texto (ou o fim): eles podem ser o começo de uma chave ainda
+ * incompleta. A retenção cobre a maior chave conhecida e os padrões genéricos, e
+ * não depende de espaço (chinês, japonês e código minificado continuam aparecendo).
+ * O texto mostrado é sempre o acumulado já ocultado por inteiro.
  */
+export const STREAM_HOLD = 64;
+
 export function streamSafeText(full, knownSecrets = []) {
   const redacted = redactSecrets(full, knownSecrets);
-  const match = redacted.match(/^[\s\S]*\s/);
-  return match ? match[0] : '';
+  const longest = Math.max(0, ...knownSecrets.map((item) => (typeof item === 'string' ? item.length : 0)));
+  const hold = Math.max(STREAM_HOLD, longest);
+  return redacted.length > hold ? redacted.slice(0, redacted.length - hold) : '';
 }
 
 export function describeError(status, detail = '', knownSecrets = []) {
