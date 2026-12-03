@@ -291,7 +291,11 @@ export const STREAM_HOLD = 64;
 
 export function streamSafeText(full, knownSecrets = []) {
   const redacted = redactSecrets(full, knownSecrets);
-  const longest = Math.max(0, ...knownSecrets.map((item) => (typeof item === 'string' ? item.length : 0)));
+  // A forma codificada em URL também é procurada por redactSecrets e pode ser mais longa.
+  const longest = Math.max(
+    0,
+    ...knownSecrets.flatMap((item) => (typeof item === 'string' ? [item.length, encodeURIComponent(item).length] : []))
+  );
   const hold = Math.max(STREAM_HOLD, longest);
   return redacted.length > hold ? redacted.slice(0, redacted.length - hold) : '';
 }

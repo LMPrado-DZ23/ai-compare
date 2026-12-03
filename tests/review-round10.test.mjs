@@ -66,3 +66,32 @@ test('retomada: substituído que já respondeu na rodada atual não invalida o p
     assert.equal(readDebateCheckpoint(debateCheckpoint(fakeSub)), null, `${mode} substituição de quem não está no roster`);
   }
 });
+
+test('streaming: forma codificada em URL de chave longa também fica retida', () => {
+  const key = '/+/+/+/+/+'.repeat(7); // 70 caracteres, codificada vira 210
+  const enc = encodeURIComponent(key);
+  const full = `eco ${enc} depois ` + 'z'.repeat(300);
+  for (const delta of streamDeltas(full, [key])) {
+    for (let n = 6; n <= enc.length; n += 1) assert.ok(!delta.includes(enc.slice(0, n)), `vazou ${n} caracteres codificados`);
+  }
+});
+
+test('retomada: substituição forjada ou incoerente é recusada; A→B→A real é aceita', () => {
+  const team = defaultRoles(['chatgpt', 'gemini', 'claude']);
+  const { debate } = prepareDebate({ goal: 'X', team, mode: 'competition', maxRounds: 3 });
+  const one = substituteAgent(debate, 'gemini', { id: 'grok' });
+  const back = substituteAgent(one, 'grok', { id: 'gemini' });
+  assert.ok(readDebateCheckpoint(debateCheckpoint(back)), 'A→B→A');
+  const reject = (state, why) => assert.equal(readDebateCheckpoint(debateCheckpoint(state)), null, why);
+  reject({ ...one, substitutions: [...one.substitutions, { from: 'chatgpt', to: 'grok', round: 1 }] }, 'from ainda no time');
+  reject({ ...one, substitutions: [{ ...one.substitutions[0], to: 'fantasma' }] }, 'to fora do roster');
+  reject({ ...one, mode: 'consensus', roster: [...one.roster, 'extra'] }, 'roster com id sem origem');
+  reject(
+    { ...one, roster: [...one.roster, 'intruso'], substitutions: [...one.substitutions, { from: 'intruso' }], records: [{ agent: 'intruso', stage: 'proposal', round: 1, text: 'forjada' }] },
+    'forja do Codex: substituição sem destino'
+  );
+  reject(
+    { ...one, records: [{ agent: 'gemini', stage: 'proposal', round: 2, text: 'futuro' }] },
+    'registro do substituído depois da rodada em que saiu'
+  );
+});
