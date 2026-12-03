@@ -16,6 +16,7 @@
         <div class="models-head">
           <strong>Modelos</strong>
           <button id="runTabs" type="button" class="ghost">Abrir em abas</button>
+          <button id="runSelfTest" type="button" class="ghost" title="Abre as plataformas em lotes, embutidas, envia uma pergunta-teste e registra quais funcionam">Testar todas (iframe)</button>
           <button id="openOptions" type="button" class="ghost">Configurações</button>
           <button id="openHistory" type="button" class="ghost">Histórico</button>
           <a id="openGeo" class="ghost" href="report.html" target="_blank" rel="noopener">GEO</a>
@@ -111,6 +112,20 @@
         <button id="exportHistory" type="button" class="ghost">Exportar JSON</button>
         <button id="clearHistory" type="button" class="danger">Limpar</button>
       </div>
+    </dialog>
+
+    <dialog id="selftestDialog" aria-labelledby="selftestTitle" class="selftest-dialog">
+      <div class="dialog-head">
+        <h2 id="selftestTitle">Autoteste: todas em iframe</h2>
+        <button id="closeSelftest" type="button" class="ghost">Fechar</button>
+      </div>
+      <p id="selftestSummary" role="status" aria-live="polite"></p>
+      <p class="hint">Aprovado = carregou embutido, recebeu a pergunta e a resposta "ok" foi capturada. Precisa estar logado em cada IA neste Chrome.</p>
+      <table class="selftest-table">
+        <thead><tr><th scope="col">Plataforma</th><th scope="col">Veredito</th><th scope="col">Embutiu</th><th scope="col">Campo</th><th scope="col">Captura</th></tr></thead>
+        <tbody id="selftestRows"></tbody>
+      </table>
+      <div class="dialog-foot"><button id="downloadSelftest" type="button" class="ghost">Baixar relatório JSON</button></div>
     </dialog>
 
     <script type="module" src="compare.js"></script>

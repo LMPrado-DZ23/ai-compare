@@ -7,7 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -352,6 +352,33 @@ async function main() {
 
     await geo.screenshot({ path: join(shots, 'geo.png') });
     pass('screenshot do GEO');
+
+    /* --------------------------------------------- autoteste: todas em iframe */
+    const selftest = await context.newPage();
+    selftest.on('console', (message) => {
+      if (message.type() === 'error' && (message.location()?.url || '').startsWith(`chrome-extension://${id}/`)) {
+        consoleErrors.push(`selftest: ${message.text()}`);
+      }
+    });
+    const [download] = await Promise.all([
+      selftest.waitForEvent('download', { timeout: 240000 }),
+      selftest.goto(`chrome-extension://${id}/ui/compare.html?selftest=gemini,claude`, { waitUntil: 'domcontentloaded' })
+    ]);
+    const report = JSON.parse(await readFile(await download.path(), 'utf8'));
+    assert.equal(report.format, 'ai-compare-autoteste-iframe/v1');
+    assert.deepEqual(report.results.map((item) => item.id).sort(), ['claude', 'gemini']);
+    for (const item of report.results) {
+      assert.ok(['APROVADO', 'SEM_RESPOSTA', 'SEM_CAMPO', 'NAO_EMBUTE', 'RESPOSTA_ERRADA', 'ERRO'].includes(item.verdict), item.verdict);
+      // Perfil de teste sem login: aprovar aqui seria falso positivo.
+      assert.notEqual(item.verdict, 'APROVADO', `${item.id} aprovado sem login: suspeito`);
+    }
+    const summaryText = String(await selftest.locator('#selftestSummary').textContent());
+    assert.match(summaryText, /Concluído: 0 de 2 aprovadas/);
+    const leftover = await selftest.evaluate(async () => (await import('/core/store.js')).listRuns());
+    assert.ok(!leftover.some((run) => run.prompt === report.prompt), 'autoteste não pode ir para o histórico');
+    pass('autoteste de iframe gera relatório honesto', report.results.map((item) => `${item.id}=${item.verdict}`).join(' '));
+    await selftest.screenshot({ path: join(shots, 'selftest.png') });
+    await selftest.close();
 
     /* ------------------------------------------------------- batalha cega */
     const battle = await context.newPage();

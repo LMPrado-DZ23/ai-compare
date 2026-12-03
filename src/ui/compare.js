@@ -24,6 +24,11 @@ import {
 } from '../core/debate-web.js';
 import { runDebate } from '../plus/core/orchestrator.js';
 import { callModel } from '../core/model-call.js';
+import { SELFTEST_PROMPT, VERDICT_HINTS, verdictFor, summarize, chunk } from '../core/selftest.js';
+
+const SELFTEST_BATCH = 4;
+const SELFTEST_LOAD_MS = 25000;
+const SELFTEST_ANSWER_MS = 150000;
 import { PROMPT_PACKS, TEMPLATES as PROMPT_LIBRARY } from '../plus/data/templates.js';
 import {
   SETTINGS_DEFAULTS,
@@ -54,6 +59,8 @@ const state = {
   taskId: '',
   autoRan: false,
   ready: new Set(),
+  readyInfo: new Map(),
+  forceFrame: false,
   tabMode: new Set(),
   remote: null,
   debate: { running: false, signal: { aborted: false }, roles: new Map(), result: null, ollamaModels: [] }
@@ -167,7 +174,7 @@ function buildPanels() {
     body.style.flex = '1';
     body.style.display = 'flex';
 
-    if (state.settings.iframeMode && provider.embed !== false) {
+    if (state.forceFrame || (state.settings.iframeMode && provider.embed !== false)) {
       const frame = document.createElement('iframe');
       frame.className = 'panel-frame';
       frame.src = frameSrc(provider, prompt);
@@ -180,7 +187,7 @@ function buildPanels() {
       });
       body.append(frame);
       setTimeout(() => {
-        if (state.ready.has(provider.id)) return;
+        if (state.ready.has(provider.id) || state.forceFrame) return;
         state.tabMode.add(provider.id);
         body.replaceChildren(tabFallback(provider));
         const label = body.closest('.panel')?.querySelector('.panel-state');
@@ -326,6 +333,7 @@ async function runComparison(mode = 'iframe') {
     prompt,
     providerIds: providers.map((provider) => provider.id),
     tabProviderIds: [...state.tabMode],
+    iframeOnly: state.forceFrame,
     mode
   }).catch((error) => ({ ok: false, error: String(error?.message || error) }));
 
@@ -445,7 +453,8 @@ async function sendTaskEmail() {
 }
 
 async function persistRun() {
-  if (!state.run || !state.settings.recordHistory) return;
+  // Autoteste não vai para o histórico: é medição, não conversa.
+  if (!state.run || !state.settings.recordHistory || state.selftest) return;
   try {
     await saveRun(state.run);
     const runs = await listRuns();
@@ -985,6 +994,125 @@ function buildLibrary() {
   }
 }
 
+/* ------------------------------------------- autoteste: todas em iframe */
+
+function waitUntil(check, timeoutMs, stepMs = 500) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      if (check() || Date.now() - started >= timeoutMs) return resolve(check());
+      setTimeout(tick, stepMs);
+    };
+    tick();
+  });
+}
+
+function renderSelfTest(results, done) {
+  const body = $('selftestRows');
+  body.replaceChildren();
+  for (const item of results) {
+    const tr = document.createElement('tr');
+    tr.dataset.verdict = item.verdict;
+    for (const value of [item.name, item.verdict, item.frameLoaded ? 'sim' : 'não', item.hasComposer ? 'sim' : 'não', item.preview || item.error || '—']) {
+      const td = document.createElement('td');
+      td.textContent = String(value);
+      tr.append(td);
+    }
+    tr.title = VERDICT_HINTS[item.verdict] || '';
+    body.append(tr);
+  }
+  const sum = summarize(results);
+  $('selftestSummary').textContent = `${done ? 'Concluído' : 'Em andamento'}: ${sum.approved} de ${sum.total} aprovadas em iframe.`;
+}
+
+function downloadSelfTest(report) {
+  const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `ai-compare-autoteste-iframe-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** Abre as plataformas em lotes, sempre embutidas, envia a pergunta-teste e registra a prova. */
+async function runSelfTest(providerIds = null) {
+  if (state.debate.running || state.selftest) return;
+  const targets = providerIds ? PROVIDERS.filter((provider) => providerIds.includes(provider.id)) : PROVIDERS;
+  const previous = new Set(state.selected);
+  const previousPrompt = $('prompt').value;
+  const results = [];
+  state.selftest = true;
+  state.forceFrame = true;
+  $('selftestDialog').showModal();
+  renderSelfTest(results, false);
+  const batches = chunk(targets, SELFTEST_BATCH);
+  try {
+    for (const [index, batch] of batches.entries()) {
+      setStatus(`Autoteste: lote ${index + 1} de ${batches.length} — ${batch.map((provider) => provider.name).join(', ')}`);
+      state.selected = new Set(batch.map((provider) => provider.id));
+      state.ready.clear();
+      state.readyInfo.clear();
+      state.tabMode.clear();
+      state.run = null;
+      state.jobId = null;
+      $('prompt').value = '';
+      buildPanels();
+      await waitUntil(() => batch.every((provider) => state.readyInfo.has(provider.id)), SELFTEST_LOAD_MS);
+      const loaded = new Map(
+        batch.map((provider) => [provider.id, document.querySelector(`.panel[data-provider="${provider.id}"] iframe`)?.dataset.loaded === '1'])
+      );
+      const started = Date.now();
+      $('prompt').value = SELFTEST_PROMPT;
+      await runComparison('iframe');
+      await waitUntil(
+        () => Boolean(state.run) && state.run.panels.every((panel) => panel.status === 'done' || panel.status === 'error'),
+        SELFTEST_ANSWER_MS
+      );
+      for (const provider of batch) {
+        const entry = state.run?.panels.find((panel) => panel.providerId === provider.id) || {};
+        const ready = state.readyInfo.get(provider.id) || null;
+        const probe = { frameLoaded: loaded.get(provider.id), ready, status: entry.status || 'pending', text: entry.text || '', error: entry.error || '' };
+        results.push({
+          id: provider.id,
+          name: provider.name,
+          url: provider.url,
+          verdict: verdictFor(probe),
+          frameLoaded: probe.frameLoaded,
+          hasComposer: Boolean(ready?.hasComposer),
+          finalHref: ready?.href || '',
+          status: probe.status,
+          chars: probe.text.length,
+          preview: probe.text.slice(0, 160),
+          error: probe.error,
+          durationMs: Date.now() - started
+        });
+      }
+      renderSelfTest(results, false);
+    }
+  } finally {
+    const report = {
+      format: 'ai-compare-autoteste-iframe/v1',
+      checkedAt: new Date().toISOString(),
+      version: chrome.runtime.getManifest().version,
+      prompt: SELFTEST_PROMPT,
+      summary: summarize(results),
+      results
+    };
+    state.selftestReport = report;
+    renderSelfTest(results, true);
+    state.selftest = false;
+    state.forceFrame = false;
+    state.selected = previous;
+    state.run = null;
+    state.jobId = null;
+    $('prompt').value = previousPrompt;
+    buildPanels();
+    setStatus(`Autoteste concluído: ${report.summary.approved} de ${report.summary.total} aprovadas em iframe. Relatório baixado.`, report.summary.approved === report.summary.total ? 'ok' : 'error');
+    downloadSelfTest(report);
+  }
+}
+
 async function init() {
   state.settings = await getSettings();
   state.selected = new Set(state.settings.enabledProviders.slice(0, state.settings.maxPanels));
@@ -1027,6 +1155,7 @@ async function init() {
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === 'PANEL_READY') {
+      state.readyInfo.set(message.providerId, { hasComposer: Boolean(message.hasComposer), contentLen: Number(message.contentLen) || 0, href: String(message.href || '') });
       if (message.hasComposer || Number(message.contentLen) > 80) state.ready.add(message.providerId);
       return false;
     }
@@ -1090,6 +1219,9 @@ async function init() {
   });
   $('accountButton').addEventListener('click', () => chrome.runtime.openOptionsPage());
   $('runTabs').addEventListener('click', () => runComparison('tabs'));
+  $('runSelfTest').addEventListener('click', () => runSelfTest());
+  $('closeSelftest').addEventListener('click', () => $('selftestDialog').close());
+  $('downloadSelftest').addEventListener('click', () => state.selftestReport && downloadSelfTest(state.selftestReport));
   $('analyze').addEventListener('click', analyze);
   $('favorite').addEventListener('click', toggleRunFavorite);
   $('copyAnalysis').addEventListener('click', async () => {
@@ -1117,6 +1249,13 @@ async function init() {
   window.addEventListener('beforeunload', () => {
     chrome.runtime.sendMessage({ type: 'RELEASE_TAB' }).catch(() => null);
   });
+
+  // ?selftest=all ou ?selftest=chatgpt,claude: autoteste de iframe direto pela URL.
+  const selftestParam = params.get('selftest');
+  if (selftestParam) {
+    const ids = selftestParam === 'all' ? null : selftestParam.split(',').map((id) => id.trim()).filter((id) => getProvider(id));
+    setTimeout(() => runSelfTest(ids), 800);
+  }
 
   // Modo tarefa agendada e modo remoto: roda sozinho assim que os painéis carregarem.
   if (state.taskId || state.remote?.requestId) {

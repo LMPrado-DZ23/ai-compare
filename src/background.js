@@ -303,7 +303,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: true, jobId: job.id, panels: job.panels });
         const ids = Object.keys(job.panels);
         const requestedTabs = Array.isArray(message.tabProviderIds) ? message.tabProviderIds : [];
-        const tabIds = ids.filter((id) => requestedTabs.includes(id) || getProvider(id)?.embed === false);
+        // iframeOnly: autoteste de embutido. Nunca cai para aba, mesmo que o catálogo marque embed:false.
+        const tabIds = message.iframeOnly ? [] : ids.filter((id) => requestedTabs.includes(id) || getProvider(id)?.embed === false);
         const frameIds = ids.filter((id) => !tabIds.includes(id));
         if (message.mode === 'tabs') {
           await openProviderTabs(job.prompt, ids);
@@ -326,7 +327,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             type: 'PANEL_READY',
             providerId: readyProvider.id,
             hasComposer: Boolean(message.hasComposer),
-            contentLen: Number(message.contentLen) || 0
+            contentLen: Number(message.contentLen) || 0,
+            href: String(message.href || '').slice(0, 300)
           });
         }
         sendResponse({ ok: Boolean(readyProvider) });
