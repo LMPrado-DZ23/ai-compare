@@ -47,7 +47,7 @@
       "userMessage": ["user-query"],
       "streamingDone": ["button[aria-label*=\"Send\"]"],
       "dismiss": ["button[aria-label*=\"Fechar\"]"],
-      "loginMarker": ["a[href*=\"accounts.google.com\"]"],
+      "loginMarker": [],
       "limitMarker": []
     },
     "kimi.com": {
@@ -90,6 +90,18 @@
       "strategy": "textarea",
       "input": ["textarea", "div[contenteditable=\"true\"]", "[role=\"textbox\"]"],
       "send": ["button[type=\"submit\"]", "button[aria-label*=\"Send\"]", "button[aria-label*=\"Enviar\"]"],
+      "stop": [],
+      "response": ["article", "[class*=\"markdown\"]", "[class*=\"message\"]"],
+      "userMessage": [],
+      "streamingDone": [],
+      "dismiss": [],
+      "loginMarker": [],
+      "limitMarker": []
+    },
+    "chat.qwen.ai": {
+      "strategy": "textarea",
+      "input": ["textarea", "[role=\"textbox\"]", "div[contenteditable=\"true\"]"],
+      "send": ["button[type=\"submit\"]", "button[aria-label*=\"Enviar\"]", "button[aria-label*=\"Send\"]"],
       "stop": [],
       "response": ["article", "[class*=\"markdown\"]", "[class*=\"message\"]"],
       "userMessage": [],

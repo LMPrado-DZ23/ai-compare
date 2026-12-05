@@ -217,24 +217,45 @@ test('adaptadores resolvem host normalizado (F4) e cobrem os quatro iniciais', (
   assert.ok(Object.keys(ADAPTERS).length >= 7);
 });
 
-test('página compare tem fluxo de duas páginas e lote', () => {
-  assert.match(compareHtml, /id="prompt"/);
-  assert.match(compareHtml, /id="grid"/);
-  assert.match(compareHtml, /id="queue"/);
-  assert.match(compareJs, /URLSearchParams/);
-  assert.match(compareJs, /sites/);
+test('página compare antiga redireciona para o Intelligence Center único', () => {
+  assert.match(compareHtml, /app\.html#\/workspace/);
+  assert.doesNotMatch(compareHtml, /id="grid"|id="queue"|Abrir em abas|Executar fila/);
   assert.match(compareJs, /DZ23_ASK/);
   assert.match(compareJs, /DZ23_STORE_ANSWER/);
   assert.ok(!/eval\s*\(|new Function/.test(compareJs));
 });
 
-test('content script só age em iframe e valida origem', async () => {
+test('content script valida origem no iframe e oferece transporte explícito por aba', async () => {
   const source = await readFile(join(root, 'extension-src', 'content.ts'), 'utf8');
   assert.match(source, /window\.top === window\.self/);
+  assert.match(source, /installTabBridge/);
+  assert.match(source, /DZ23_TAB_ASK/);
+  assert.match(source, /DZ23_TAB_PING/);
   assert.match(source, /event\.origin !== PARENT_ORIGIN/);
   assert.match(source, /event\.source !== window\.parent/);
   assert.match(source, /chrome\.runtime\.id/);
   assert.ok(!/eval\s*\(|new Function/.test(source));
+});
+
+test('binding de aba é validado no service worker e é durável por missão', async () => {
+  const source = await readFile(join(root, 'extension-src', 'background.ts'), 'utf8');
+  assert.match(source, /DZ23_BIND_TAB/);
+  assert.match(source, /DZ23_ASK_BOUND_TAB/);
+  assert.match(source, /DZ23_UNBIND_MISSION/);
+  assert.match(source, /TAB_BINDINGS_KEY/);
+  assert.match(source, /chrome\.tabs\.get/);
+  assert.match(source, /waitForTabReady/);
+  assert.match(source, /isExtensionSender/);
+  assert.match(source, /new URL\(tab\.url/);
+});
+
+test('descoberta de abas expõe apenas origem e provedor, sem cookies ou conteúdo', async () => {
+  const source = await readFile(join(root, 'extension-src', 'background.ts'), 'utf8');
+  assert.match(source, /DZ23_DISCOVER_TABS/);
+  assert.match(source, /chrome\.tabs\.query\(\{\}\)/);
+  assert.match(source, /origin, active/);
+  assert.doesNotMatch(source, /chrome\.cookies/);
+  assert.doesNotMatch(source, /tab\.title/);
 });
 
 test('service worker usa permissão e regra dinâmica para domínio personalizado', async () => {

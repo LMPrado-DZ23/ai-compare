@@ -87,6 +87,7 @@ export async function runDebate(options) {
       let correction = false;
       let raw;
       const startedAt = now();
+      onEvent({ type: 'step-sent', agentId, stage: debate.stage, round: debate.round, debate });
       try {
         raw = await transport({ agentId, prompt, stage: debate.stage, round: debate.round, debate, correction });
       } catch (error) {
@@ -121,6 +122,7 @@ export async function runDebate(options) {
       }
 
       debate = record(debate, agentId, raw, { source: 'web', elapsedMs: Math.max(0, now() - startedAt) });
+      onEvent({ type: 'step-answered', agentId, stage: debate.stage, round: debate.round, debate });
       onEvent({ type: 'recorded', agentId, stage: debate.stage, round: debate.round });
     }
 

@@ -20,6 +20,8 @@ const batchStop = document.getElementById('batch-stop');
 const state = {
   providers: [],
   panels: new Map(),
+  tabs: new Map(),
+  missionId: crypto.randomUUID(),
   pending: new Map(),
   batchRunning: false,
   stopRequested: false,
@@ -111,9 +113,43 @@ function renderPanel(provider) {
 
 function askProvider(providerId, id, text, submit = true) {
   const panel = state.panels.get(providerId);
-  if (!panel?.frame?.contentWindow) return Promise.resolve({ providerId, ok: false, reason: 'sem painel' });
   const provider = state.providers.find((item) => item.id === providerId);
   if (!provider) return Promise.resolve({ providerId, ok: false, reason: 'desconhecido' });
+  const tabId = state.tabs.get(providerId);
+  if (!panel?.frame?.contentWindow && typeof tabId !== 'number') {
+    return Promise.resolve({ providerId, ok: false, reason: 'sem painel ou aba vinculada' });
+  }
+  if (!panel?.frame?.contentWindow && typeof tabId === 'number') {
+    panelStatus(providerId, 'enviando na aba…', 'info');
+    return chrome.runtime
+      .sendMessage({
+        type: 'DZ23_ASK_BOUND_TAB',
+        missionId: state.missionId,
+        providerId,
+        id: `${id}:${providerId}`,
+        text,
+        submit,
+      })
+      .then((result) => {
+        const answer = result?.result;
+        if (result?.ok && answer?.ok && typeof answer.text === 'string') {
+          panel.answer.hidden = false;
+          panel.answer.textContent = answer.text.slice(0, 2000);
+          panel.section.classList.add('has-answer');
+          panelStatus(providerId, 'resposta capturada na aba', 'ok');
+          void chrome.runtime
+            .sendMessage({ type: 'DZ23_STORE_ANSWER', providerId, text: answer.text, prompt: promptField.value.trim() })
+            .catch(() => undefined);
+          return { providerId, ok: true, text: answer.text };
+        }
+        panelStatus(providerId, `manual: ${result?.reason ?? answer?.reason ?? 'envio não confirmado'}`, 'error');
+        return { providerId, ok: false, reason: result?.reason ?? answer?.reason ?? 'envio não confirmado' };
+      })
+      .catch((error) => {
+        panelStatus(providerId, 'manual: aba indisponível', 'error');
+        return { providerId, ok: false, reason: String(error?.message ?? error) };
+      });
+  }
   const askId = `${id}:${providerId}`;
   panelStatus(providerId, 'enviando…', 'info');
   const promise = new Promise((resolve) => {
@@ -175,7 +211,7 @@ window.addEventListener('message', (event) => {
 });
 
 async function sendToAll(text) {
-  const targets = [...state.panels.keys()].filter((id) => state.panels.get(id)?.frame);
+  const targets = [...state.panels.keys()].filter((id) => state.panels.get(id)?.frame || state.tabs.has(id));
   if (!targets.length) return [];
   const id = crypto.randomUUID();
   setStatus(`Enviando para ${targets.length} painel(is)…`, 'info');
@@ -222,7 +258,22 @@ document.getElementById('send').addEventListener('click', () => {
 
 document.getElementById('tabs').addEventListener('click', async () => {
   for (const provider of state.providers) {
-    await chrome.tabs.create({ url: provider.url, active: false });
+    const tab = await chrome.tabs.create({ url: provider.url, active: false });
+    if (typeof tab.id === 'number') {
+      const binding = await chrome.runtime.sendMessage({
+        type: 'DZ23_BIND_TAB',
+        missionId: state.missionId,
+        providerId: provider.id,
+        tabId: tab.id,
+        origin: providerOrigin(provider),
+      });
+      if (binding?.ok) {
+        state.tabs.set(provider.id, tab.id);
+        panelStatus(provider.id, 'aba vinculada; aguardando carregamento', 'info');
+      } else {
+        panelStatus(provider.id, `manual: ${binding?.reason ?? 'não foi possível vincular a aba'}`, 'error');
+      }
+    }
   }
   setStatus('Abas abertas.', 'ok');
 });

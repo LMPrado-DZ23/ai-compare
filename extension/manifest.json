@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "DZ23 AI Compare",
+  "name": "AI Compare",
   "short_name": "AI Compare",
   "description": "Compare suas IAs lado a lado, com painéis embutidos, prompt único e Consensus.",
   "version": "4.23.0",
@@ -68,7 +68,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Abrir DZ23 AI Compare",
+    "default_title": "Abrir AI Compare",
     "default_popup": "popup.html"
   },
   "side_panel": {

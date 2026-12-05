@@ -35,6 +35,7 @@ export function createCheckpoint(debate, meta = {}) {
   if (typeof debate.id !== 'string' || !debate.id) fail('Debate sem id.');
   if (!Array.isArray(debate.team) || !debate.team.length) fail('Debate sem participantes.');
   const now = meta.now ?? Date.now();
+  const stepStates = meta.stepStates && typeof meta.stepStates === 'object' ? meta.stepStates : {};
   return {
     version: CHECKPOINT_VERSION,
     missionId: typeof meta.missionId === 'string' ? meta.missionId : debate.id,
@@ -45,7 +46,7 @@ export function createCheckpoint(debate, meta = {}) {
       round: debate.round,
       stage: debate.stage,
       agent,
-      state: recordExists(debate, agent) ? STEP_STATE.ANSWERED : STEP_STATE.PENDING,
+      state: recordExists(debate, agent) ? STEP_STATE.ANSWERED : stepStates[agent] ?? STEP_STATE.PENDING,
       captured: null,
     })),
   };

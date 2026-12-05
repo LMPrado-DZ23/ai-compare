@@ -44,6 +44,12 @@ test('markStep transita pending → sent → answered', () => {
   assert.equal(checkpoint.steps.find((step) => step.agent === 'b').captured, 'resposta capturada');
 });
 
+test('checkpoint preserva passo em voo como conflito', () => {
+  const checkpoint = createCheckpoint(fresh(), { now: NOW, stepStates: { b: STEP_STATE.SENT } });
+  assert.equal(checkpoint.steps.find((step) => step.agent === 'b').state, STEP_STATE.SENT);
+  assert.equal(conflicts(checkpoint).map((step) => step.agent).join(','), 'b');
+});
+
 test('conflito aceita captura, reenvio ou pulo — nunca decide sozinho', () => {
   let checkpoint = createCheckpoint(fresh(), { now: NOW });
   checkpoint = markStep(checkpoint, 'b', STEP_STATE.SENT);

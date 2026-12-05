@@ -12,13 +12,12 @@ export const IS_WEB = !IS_EXTENSION;
 /** Origem da página da extensão, usada no handshake com o content script. */
 export const EXTENSION_ORIGIN = IS_EXTENSION ? location.origin : '';
 
-/** URL da página de comparação da extensão (duas páginas, como a referência). */
+/** URL única do Intelligence Center; a antiga tela compare foi descontinuada. */
 export function comparePageUrl({ query = '', sites = [], columns = 2 } = {}) {
-  const params = new URLSearchParams();
-  if (query) params.set('q', query);
-  if (sites.length) params.set('sites', sites.join(','));
-  params.set('columns', String(Math.min(4, Math.max(1, columns))));
-  return `compare.html?${params.toString()}`;
+  void query;
+  void sites;
+  void columns;
+  return 'app.html#/workspace';
 }
 
 /** Origem https do provedor, usada como targetOrigin explícito. */

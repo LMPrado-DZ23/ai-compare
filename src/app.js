@@ -40,10 +40,9 @@ import { IS_EXTENSION, comparePageUrl, providerOrigin } from './lib/platform.js'
 import { runDebate } from './core/orchestrator.js';
 import { createCheckpoint, parseCheckpoint, conflicts, resolveConflict } from './core/checkpoint.js';
 import { serializeCustomProviders, parseCatalog, mergeCatalog } from './core/catalog.js';
-import { avatar, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
+import { avatar, closeModal, confirmDialog, isModalOpen, showModal, showPalette, toast } from './ui/components.js';
 import { providerById, providersOf } from './ui/context.js';
 import { renderWorkspace } from './ui/views/workspace.js';
-import { renderCompare } from './ui/views/compare.js';
 import { renderConsensus } from './ui/views/consensus.js';
 import { renderDirectory, renderHistory, renderLibrary, renderSettings } from './ui/views/meta.js';
 
@@ -83,9 +82,17 @@ const runtime = {
   /** @type {ReturnType<typeof createKeyStore> | null} */
   keyStore: null,
   debate: null,
+  debateError: '',
   debateRunning: false,
+  tabMissionId: null,
+  tabBindings: new Map(),
+  discoveredTabs: [],
+  discoveredTabsConfirmed: false,
+  checkpointSteps: {},
   gateway: { status: 'unknown', providers: 0 },
   rememberToken: false,
+  resultTab: 'final',
+  resultAccepted: false,
   storage: { mode: storageMode(), estimate: null },
   booted: false,
 };
@@ -300,57 +307,62 @@ function schedulePersist(delay = 450) {
  * ------------------------------------------------------------------ */
 
 const NAV = [
-  ['workspace', 'grid', 'Workspace'],
-  ['compare', 'columns', 'Comparador'],
-  ['consensus', 'sparkle', 'Consensus'],
+  ['workspace', 'plus', 'Novo Chat'],
+  ['compare', 'message', 'Chats'],
+  ['consensus', 'layers', 'Projetos'],
   ['history', 'clock', 'Histórico'],
-  ['directory', 'layers', 'Diretório'],
-  ['library', 'book', 'Biblioteca'],
-  ['settings', 'settings', 'Ajustes'],
+  ['directory', 'book', 'Catálogo'],
+  ['settings', 'settings', 'Configurações'],
 ];
+const RAIL_COLLAPSED_KEY = 'ai-compare.rail-collapsed';
 
 function mountShell() {
   setHtml(
     document.getElementById('app'),
-    html`<div class="shell">
-      <aside class="rail" id="rail" aria-label="Navegação principal">
-        <a class="brand" href="${navHref('workspace')}" data-nav="workspace" aria-label="DZ23 AI Compare — início">
-          <span class="brand-mark" aria-hidden="true">D<span class="brand-dot"></span></span>
-          <span class="brand-text">DZ23<em>AI COMPARE</em></span>
+    html`<div class="ic-shell" id="ic-shell">
+      <aside class="ic-sidebar" id="rail" aria-label="Navegação principal">
+        <a class="brand" href="${navHref('workspace')}" data-nav="workspace" aria-label="AI Compare — início">
+        <img class="brand-logo" src="assets/ai-compare-logo.png" alt="" width="40" height="40" />
+          <span class="brand-text"><em>AI COMPARE</em></span>
         </a>
-        <nav class="rail-nav">
+        <nav class="ic-nav">
           ${NAV.map(
-            ([view, iconName, label]) => html`<a class="rail-link" href="${navHref(view)}" data-nav="${view}" data-route="${view}" title="${label}">
+            ([view, iconName, label]) => html`<a class="ic-nav-link" href="${navHref(view)}" data-nav="${view}" data-route="${view}" title="${label}">
               ${icon(iconName, 20)}<span>${label}</span>
             </a>`,
           )}
         </nav>
-        <div class="rail-workspaces" id="rail-workspaces"></div>
-        <div class="rail-foot">
-          <button type="button" class="rail-link" data-action="open-palette" title="Comandos (Ctrl K)">
+        <div class="rail-workspaces" id="rail-workspaces" hidden></div>
+        <div class="ic-sidebar-foot">
+          <div class="ic-sidebar-status"><span class="ic-sidebar-status-dot"></span><span><b>AI COMPARE</b><small>Intelligence Center</small></span></div>
+          <button type="button" class="ic-nav-link" data-action="open-palette" title="Comandos (Ctrl K)">
             ${icon('terminal', 20)}<span>Comandos</span>
           </button>
         </div>
       </aside>
 
-      <div class="frame">
-        <header class="topbar">
-          <button type="button" class="icon-btn rail-toggle" data-action="toggle-rail" aria-label="Abrir menu" aria-expanded="false">${icon('menu', 20)}</button>
-          <div class="topbar-title">
-            <span class="topbar-crumb" id="crumb">Workspace</span>
-            <strong id="topbar-workspace"></strong>
-          </div>
-          <div class="topbar-actions">
-            <button type="button" class="icon-btn" data-action="open-palette" aria-label="Buscar comandos" title="Ctrl K">
-              ${icon('search', 18)}
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" data-action="new-session-from-topbar">${icon('plus', 15)} Nova rodada</button>
+      <div class="ic-frame">
+        <header class="ic-header">
+          <div class="ic-header-identity">
+            <img class="ic-header-logo" src="assets/ai-compare-logo.png" alt="" width="62" height="62" />
+            <div class="ic-header-copy">
+              <div class="ic-header-title">AI COMPARE <span>— INTELLIGENCE CENTER</span></div>
+              <div class="ic-header-subtitle">Orquestrador de Inteligência Coletiva · Uma única conversa · Resultado superior e consolidado</div>
+              <div class="ic-header-workspace">Meu workspace</div>
+              <span class="sr-only" id="crumb">AI COMPARE · INTELLIGENCE CENTER</span>
+              <strong class="sr-only" id="topbar-workspace">Orquestrador de Inteligência Coletiva</strong>
+              <span class="sr-only" id="workspace-context">Meu workspace</span>
+            </div>
           </div>
         </header>
-        <main id="main" class="main" tabindex="-1"></main>
+        <main id="main" class="ic-main" tabindex="-1"></main>
       </div>
     </div>`,
   );
+  if (localStorage.getItem(RAIL_COLLAPSED_KEY) === '1') {
+    document.querySelector('.ic-shell')?.classList.add('is-rail-collapsed');
+    document.querySelector('[data-action="toggle-rail"]')?.setAttribute('aria-expanded', 'false');
+  }
 }
 
 function routeFromLocation({ replace = false } = {}) {
@@ -389,6 +401,34 @@ function navigate(view, { push = true } = {}) {
   scrollTop();
 }
 
+function utilityViewContext() {
+  const state = store.getState();
+  const workspace = currentWorkspace(state);
+  return {
+    state,
+    workspace,
+    settings: state.settings,
+    runtime,
+    storage: runtime.storage,
+    allProviders: providersOf(state),
+    lastSession: workspace?.sessions.at(-1) ?? null,
+    mission: runtime.mission,
+  };
+}
+
+function openUtilityView(view) {
+  const renderers = { consensus: renderConsensus, history: renderHistory, library: renderLibrary, settings: renderSettings };
+  const renderer = renderers[view];
+  if (!renderer) return navigate('workspace');
+  const titles = {
+    consensus: 'Projetos',
+    history: 'Histórico',
+    library: 'Biblioteca de modelos',
+    settings: 'Configurações',
+  };
+  showModal({ title: titles[view], body: renderer(utilityViewContext()), size: 'lg' });
+}
+
 function renderView() {
   const state = store.getState();
   const workspace = currentWorkspace(state);
@@ -405,18 +445,12 @@ function renderView() {
     mission: runtime.mission,
   };
 
-  const roots = {
-    workspace: renderWorkspace,
-    compare: renderCompare,
-    consensus: renderConsensus,
-    history: renderHistory,
-    directory: renderDirectory,
-    library: renderLibrary,
-    settings: renderSettings,
-  };
-
   const view = ROUTES.includes(state.activeView) ? state.activeView : 'workspace';
-  setHtml(document.getElementById('main'), roots[view](ctx));
+  // Todas as rotas antigas desembocam no Intelligence Center. Os dados e
+  // funções legadas continuam preservados para a migração, mas não existe
+  // uma segunda experiência visual concorrente.
+  setHtml(document.getElementById('main'), renderWorkspace(ctx));
+  document.querySelector('.ic-shell')?.classList.add('is-intelligence-center');
   if (view === 'consensus') void hydrateMemory();
 
   if (IS_EXTENSION) {
@@ -436,10 +470,12 @@ function renderView() {
   });
 
   const crumb = document.getElementById('crumb');
-  if (crumb) crumb.textContent = ROUTE_TITLES[view];
+  if (crumb) crumb.textContent = 'AI COMPARE · INTELLIGENCE CENTER';
   const workspaceLabel = document.getElementById('topbar-workspace');
-  if (workspaceLabel) workspaceLabel.textContent = view === 'workspace' ? workspace.name : '';
-  document.title = `${ROUTE_TITLES[view]} — DZ23 AI Compare`;
+  if (workspaceLabel) workspaceLabel.textContent = 'Orquestrador de Inteligência Coletiva';
+  const workspaceContext = document.getElementById('workspace-context');
+  if (workspaceContext) workspaceContext.textContent = workspace.name;
+  document.title = 'AI COMPARE — Intelligence Center';
 
   renderRail(state);
   applyDensity();
@@ -465,7 +501,7 @@ function renderRail(state) {
         </button>`,
       )}
     </div>
-    <section class="pix-support" aria-label="Apoie o DZ23">
+    <section class="pix-support" aria-label="Apoie o projeto">
       <div class="pix-support-head">
         <strong>${PIX.title}</strong>
         <span>${PIX.description}</span>
@@ -518,6 +554,10 @@ function bindEvents() {
   delegate(document.body, 'click', '[data-action]', (event, element) => {
     const action = element.dataset.action;
     if (action === 'open-provider') return; // deixa o link seguir
+    // Checkboxes are handled by the change listener below. Intercepting their
+    // click before the browser flips `checked` makes the setting immediately
+    // render back to its previous value.
+    if (action === 'toggle-compact' || action === 'toggle-motion') return;
     event.preventDefault();
     void handleAction(action, element, event);
   });
@@ -526,7 +566,31 @@ function bindEvents() {
     const view = element.dataset.nav;
     if (!view) return;
     event.preventDefault();
-    navigate(view);
+    if (view === 'workspace') {
+      navigate('workspace');
+      if (element.dataset.route === 'workspace') {
+        const workspace = currentWorkspace(store.getState());
+        if (workspace?.draft) {
+          updateWorkspace(workspace.id, { draft: '' });
+          runtime.debate = null;
+          runtime.resultAccepted = false;
+          renderView();
+        }
+      }
+      setTimeout(() => document.getElementById('prompt-main')?.focus(), 60);
+      return;
+    }
+    if (view === 'compare') {
+      navigate('workspace');
+      setTimeout(() => document.getElementById('prompt-main')?.focus(), 60);
+      toast('Chats: escreva o objetivo no campo do Orquestrador.', 'info');
+      return;
+    }
+    if (view === 'directory') {
+      openProviderModal();
+      return;
+    }
+    openUtilityView(view);
   });
 
   delegate(document.body, 'change', '[data-action="select-session"]', (event, element) => {
@@ -651,10 +715,9 @@ function bindEvents() {
       navigate(ROUTES[Number(event.key) - 1]);
       return;
     }
-    if (event.key === 'Enter' && meta && event.target?.id === 'prompt-main') {
+    if (event.key === 'Enter' && !event.shiftKey && event.target?.id === 'prompt-main') {
       event.preventDefault();
-      if (IS_EXTENSION) askPanels();
-      else void createSession();
+      void startDebate();
     }
     if (event.key === 'Escape' && document.body.classList.contains('has-expanded')) {
       event.preventDefault();
@@ -932,6 +995,92 @@ function openComparePage(providerId = '') {
   else window.open(target, '_blank', 'noopener');
 }
 
+async function bindMissionTab(missionId, provider, tabId) {
+  const result = await chrome.runtime.sendMessage({
+    type: 'DZ23_BIND_TAB',
+    missionId,
+    providerId: provider.id,
+    tabId,
+    origin: providerOrigin(provider),
+  });
+  if (!result?.ok) throw new Error(result?.reason ?? `não foi possível vincular ${provider.name}`);
+  runtime.tabBindings.set(provider.id, tabId);
+}
+
+async function discoverOpenTabs() {
+  if (!IS_EXTENSION) {
+    toast('A descoberta de abas funciona na extensão instalada.', 'info');
+    return;
+  }
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'DZ23_DISCOVER_TABS' });
+    if (!result?.ok || !Array.isArray(result.tabs)) throw new Error(result?.reason ?? 'não foi possível consultar as abas');
+    runtime.discoveredTabs = result.tabs;
+    runtime.discoveredTabsConfirmed = false;
+    renderView();
+    toast(`${result.tabs.length} aba(s) de IA encontrada(s).`, 'info');
+  } catch (error) {
+    toast(`Não foi possível descobrir as abas: ${error instanceof Error ? error.message : String(error)}`, 'error');
+  }
+}
+
+function confirmDiscoveredTabs() {
+  if (!runtime.discoveredTabs.length) {
+    toast('Nenhuma aba compatível foi encontrada.', 'info');
+    return;
+  }
+  runtime.discoveredTabsConfirmed = true;
+  renderView();
+  toast('Abas encontradas confirmadas para o próximo debate.', 'ok');
+}
+
+async function openMissionTabs(missionId, team) {
+  if (!IS_EXTENSION || !chrome.tabs?.create) return;
+  // Reaproveita automaticamente as abas oficiais que o usuário já mantém
+  // abertas e logadas. O service worker retorna apenas tabId/origem/provedor;
+  // nenhum cookie, senha ou conteúdo da aba é lido.
+  if (!runtime.discoveredTabs.length) {
+    try {
+      const found = await chrome.runtime.sendMessage({ type: 'DZ23_DISCOVER_TABS' });
+      if (found?.ok && Array.isArray(found.tabs)) {
+        runtime.discoveredTabs = found.tabs;
+        runtime.discoveredTabsConfirmed = true;
+      }
+    } catch {
+      // Se a descoberta falhar, o fluxo segue abrindo as URLs oficiais.
+    }
+  }
+  const usedDiscoveredTabIds = new Set();
+  for (const member of team) {
+    const provider = providerById(store.getState(), member.id);
+    if (!provider) throw new Error(`provedor ${member.id} não encontrado`);
+    const discovered = runtime.discoveredTabsConfirmed
+      ? runtime.discoveredTabs.find((tab) => tab.providerId === member.id && !usedDiscoveredTabIds.has(tab.tabId))
+      : null;
+    if (discovered) {
+      if (!discovered.ready) {
+        throw new Error(`${provider.name}: ${discovered.reason ?? 'a sessão não está pronta; faça login e tente novamente'}`);
+      }
+      try {
+        await bindMissionTab(missionId, provider, discovered.tabId);
+        usedDiscoveredTabIds.add(discovered.tabId);
+        continue;
+      } catch {
+        toast(`A aba existente de ${provider.name} não está pronta; abrindo uma aba oficial.`, 'info');
+      }
+    }
+    const tab = await chrome.tabs.create({ url: provider.url, active: false });
+    if (typeof tab.id !== 'number') throw new Error(`a aba de ${provider.name} não foi criada`);
+    await bindMissionTab(missionId, provider, tab.id);
+  }
+}
+
+async function releaseMissionTabs(missionId) {
+  if (!IS_EXTENSION || !missionId) return;
+  await chrome.runtime.sendMessage({ type: 'DZ23_UNBIND_MISSION', missionId }).catch(() => undefined);
+  runtime.tabBindings.clear();
+}
+
 /* ------------------------------------------------------------------ *
  * Debate orquestrado usando os painéis reais
  * ------------------------------------------------------------------ */
@@ -939,6 +1088,19 @@ function openComparePage(providerId = '') {
 /** Envia um prompt a um painel e espera a resposta capturada. */
 function askPanel(providerId, text) {
   const provider = providerById(store.getState(), providerId);
+  const missionId = runtime.tabMissionId;
+  if (IS_EXTENSION && missionId && runtime.tabBindings.has(providerId)) {
+    const id = `debate-${globalThis.crypto.randomUUID()}`;
+    return chrome.runtime
+      .sendMessage({ type: 'DZ23_ASK_BOUND_TAB', missionId, providerId, id, text, submit: true })
+      .then((result) => {
+        if (!result?.ok) throw new Error(result?.reason ?? `falha na aba de ${provider?.name ?? providerId}`);
+        if (!result.result?.ok || typeof result.result.text !== 'string') {
+          throw new Error(result.result?.reason ?? `resposta incompleta em ${provider?.name ?? providerId}`);
+        }
+        return result.result.text;
+      });
+  }
   const frame = document.querySelector(`iframe[data-frame="${providerId}"]`);
   if (!provider || !frame?.contentWindow) return Promise.reject(new Error(`painel ${providerId} indisponível`));
   const id = `debate-${globalThis.crypto.randomUUID()}`;
@@ -971,52 +1133,84 @@ async function startDebate(goalOverride) {
   }
   const workspace = currentWorkspace(store.getState());
   const baseGoal = (typeof goalOverride === 'string' && goalOverride.trim() ? goalOverride : workspace.draft).trim();
+  const prepared = preparePrompt(baseGoal, runtime.attachments);
   const memory = await getItem(memoryKey(workspace.id)).catch(() => []);
-  const goal = composeWithMemory(baseGoal, memory);
+  const goal = composeWithMemory(prepared.goal, memory);
   if (!goal) {
     toast('Escreva o objetivo do debate no prompt.', 'error');
     return;
   }
+  const session = ensureSessionForPrompt(goal);
+  runtime.attachments = [];
+  document.getElementById('orchestrator-attachments')?.replaceChildren();
   const frames = [...document.querySelectorAll('iframe[data-frame]')];
-  if (frames.length < 2) {
-    toast('O debate precisa de ao menos 2 painéis embutidos.', 'error');
+  const providerIds = workspace.providerIds.filter((id) => providerById(store.getState(), id));
+  if (providerIds.length < 2) {
+    toast('O debate precisa de ao menos 2 IAs no workspace.', 'error');
+    return;
+  }
+  if (!IS_EXTENSION && !frames.length) {
+    toast('Para debater com chats web logados, abra o AI Compare pela extensão instalada.', 'error');
     return;
   }
   const mode = document.getElementById('debate-mode')?.value || 'consensus';
-  const team = frames.map((frame, index) => ({
-    id: frame.dataset.frame,
+  const team = providerIds.map((id, index) => ({
+    id,
     role: ROLES[Math.min(index + 1, ROLES.length - 1)],
     modality: 'web',
   }));
   runtime.debateRunning = true;
   runtime.debate = null;
-  const persist = (debate) => {
+  runtime.debateError = '';
+  runtime.abort = new AbortController();
+  runtime.tabMissionId = IS_EXTENSION ? `mission-${globalThis.crypto.randomUUID()}` : null;
+  runtime.tabBindings.clear();
+  const persist = (debate, stepStates = runtime.checkpointSteps) => {
     if (!IS_EXTENSION) return;
-    void setItem('debate-checkpoint', createCheckpoint(debate, { workspaceId: workspace.id })).catch(() => undefined);
+    runtime.checkpointSteps = { ...stepStates };
+    const next = createCheckpoint(debate, { workspaceId: workspace.id, stepStates: runtime.checkpointSteps });
+    runtime.checkpoint = next;
+    void setItem('debate-checkpoint', next).catch(() => undefined);
   };
   updateDebateUI({ type: 'start', debate: { status: 'RUNNING', stage: 'proposal', round: 1, mode, team } });
   try {
+    if (IS_EXTENSION) await openMissionTabs(runtime.tabMissionId, team);
     const result = await runDebate({
       goal,
       team,
       mode,
       transport: ({ agentId, prompt }) => askPanel(agentId, prompt),
+      signal: runtime.abort.signal,
       onEvent: (event) => {
         updateDebateUI(event);
-        if (event.debate && event.debate.status === 'RUNNING') persist(event.debate);
+        if (event.debate && event.debate.status === 'RUNNING') {
+          if (event.type === 'step-sent') runtime.checkpointSteps[event.agentId] = 'sent';
+          if (event.type === 'step-answered') delete runtime.checkpointSteps[event.agentId];
+          persist(event.debate);
+        }
       },
     });
     runtime.debate = result;
+    for (const member of team) {
+      const latest = [...(result.records ?? [])].reverse().find((record) => record.agent === member.id);
+      if (latest?.text) setResponseSilent(workspace.id, session.id, member.id, latest.text);
+    }
     updateDebateUI({ type: 'done', debate: result });
     if (result.status !== 'RUNNING') {
       runtime.checkpoint = null;
       void removeItem('debate-checkpoint').catch(() => undefined);
+      await releaseMissionTabs(runtime.tabMissionId);
+      runtime.tabMissionId = null;
     }
     toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
   } catch (error) {
-    runtime.checkpoint = runtime.debate ? createCheckpoint(runtime.debate, { workspaceId: workspace.id }) : null;
+    runtime.debateError = error instanceof Error ? error.message : String(error);
+    if (!runtime.checkpoint && runtime.debate) {
+      runtime.checkpoint = createCheckpoint(runtime.debate, { workspaceId: workspace.id, stepStates: runtime.checkpointSteps });
+    }
     toast(`Debate interrompido: ${error.message}`, 'error');
   } finally {
+    runtime.abort = null;
     runtime.debateRunning = false;
   }
 }
@@ -1068,6 +1262,16 @@ function renderMemory(entries) {
 function updateDebateUI(event) {
   const debate = event?.debate ?? runtime.debate;
   if (debate) runtime.debate = debate;
+  if (event?.type === 'transport-error') {
+    runtime.debateError = `${event.agentId ?? 'IA'}: ${event.message ?? 'falha no transporte'}`;
+  }
+  // O Intelligence Center atual não usa o painel legado `#debate-panel`.
+  // Re-renderizamos a única interface para que progresso, prévia e resultado
+  // apareçam durante o debate real, em vez de executar silenciosamente.
+  if (document.querySelector('.ic-shell.is-intelligence-center')) {
+    renderView();
+    return;
+  }
   const panel = document.getElementById('debate-panel');
   if (!panel || !debate) return;
   panel.hidden = false;
@@ -1118,9 +1322,15 @@ async function continueDebate(checkpoint) {
   if (runtime.debateRunning) return;
   runtime.debateRunning = true;
   runtime.debate = checkpoint.debate;
+  runtime.checkpointSteps = Object.fromEntries(
+    checkpoint.steps.filter((step) => step.state === 'sent').map((step) => [step.agent, step.state]),
+  );
+  runtime.tabMissionId = IS_EXTENSION ? `mission-${globalThis.crypto.randomUUID()}` : null;
+  runtime.tabBindings.clear();
   document.querySelector('.resume-banner')?.remove();
   updateDebateUI({ type: 'resume', debate: checkpoint.debate });
   try {
+    if (IS_EXTENSION) await openMissionTabs(runtime.tabMissionId, checkpoint.debate.team);
     const result = await runDebate({
       goal: checkpoint.debate.goal,
       team: checkpoint.debate.team,
@@ -1134,7 +1344,12 @@ async function continueDebate(checkpoint) {
       onEvent: (event) => {
         updateDebateUI(event);
         if (event.debate && event.debate.status === 'RUNNING' && IS_EXTENSION) {
-          const next = createCheckpoint(event.debate, { workspaceId: checkpoint.workspaceId || undefined });
+          if (event.type === 'step-sent') runtime.checkpointSteps[event.agentId] = 'sent';
+          if (event.type === 'step-answered') delete runtime.checkpointSteps[event.agentId];
+          const next = createCheckpoint(event.debate, {
+            workspaceId: checkpoint.workspaceId || undefined,
+            stepStates: runtime.checkpointSteps,
+          });
           runtime.checkpoint = next;
           void setItem('debate-checkpoint', next).catch(() => undefined);
         }
@@ -1144,6 +1359,8 @@ async function continueDebate(checkpoint) {
     updateDebateUI({ type: 'done', debate: result });
     runtime.checkpoint = null;
     void removeItem('debate-checkpoint').catch(() => undefined);
+    await releaseMissionTabs(runtime.tabMissionId);
+    runtime.tabMissionId = null;
     toast(`Debate ${result.status}${result.agreement != null ? ` (${result.agreement}% de aprovação)` : ''}.`);
   } catch (error) {
     toast(`Retomada: ${error.message}`, 'error');
@@ -1236,6 +1453,17 @@ function filterList(targetId, query) {
 function toggleRail() {
   const rail = document.getElementById('rail');
   const button = document.querySelector('[data-action="toggle-rail"]');
+  const shell = document.querySelector('.ic-shell');
+  if (window.matchMedia('(min-width: 861px)').matches) {
+    const collapsed = shell?.classList.toggle('is-rail-collapsed');
+    button?.setAttribute('aria-expanded', String(!collapsed));
+    try {
+      localStorage.setItem(RAIL_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch {
+      /* preferir a sessão atual se o armazenamento local estiver indisponível */
+    }
+    return;
+  }
   const open = rail?.classList.toggle('is-open');
   button?.setAttribute('aria-expanded', String(Boolean(open)));
   document.body.classList.toggle('has-rail-open', Boolean(open));
@@ -1278,6 +1506,10 @@ async function handleAction(action, element, event) {
       case 'new-session-from-topbar':
         navigate('workspace');
         setTimeout(() => document.getElementById('prompt-main')?.focus(), 60);
+        return;
+
+      case 'pick-attachment':
+        document.getElementById('orchestrator-files')?.click();
         return;
 
       case 'keys-unlock': {
@@ -1361,9 +1593,26 @@ async function handleAction(action, element, event) {
         openProviderModal();
         return;
 
+      case 'discover-tabs':
+        void discoverOpenTabs();
+        return;
+
+      case 'confirm-discovered-tabs':
+        confirmDiscoveredTabs();
+        return;
+
       case 'toggle-provider':
         toggleProvider(id);
         return;
+
+      case 'team-filter': {
+        const filter = element.dataset.teamFilter ?? 'all';
+        document.querySelectorAll('.ic-team-tabs button').forEach((button) => button.classList.toggle('is-active', button === element));
+        document.querySelectorAll('.ic-agent-row').forEach((row) => {
+          row.hidden = filter === 'selected' ? !row.classList.contains('is-selected') : filter === 'active';
+        });
+        return;
+      }
 
       case 'remove-provider':
         updateWorkspace(workspace.id, (current) => ({
@@ -1373,7 +1622,7 @@ async function handleAction(action, element, event) {
         return;
 
       case 'open-library':
-        navigate('library');
+        openUtilityView('library');
         return;
 
       case 'add-memory': {
@@ -1465,6 +1714,41 @@ async function handleAction(action, element, event) {
 
       case 'open-compare-page':
         openComparePage();
+        return;
+
+      case 'result-tab':
+        runtime.resultTab = ['final', 'plan', 'prompt', 'details'].includes(element.dataset.tab) ? element.dataset.tab : 'final';
+        renderView();
+        return;
+
+      case 'review-result':
+        document.getElementById('prompt-main')?.focus();
+        toast('Revise o objetivo no campo central antes de repetir.', 'info');
+        return;
+
+      case 'accept-result':
+        runtime.resultAccepted = true;
+        renderView();
+        toast('Resultado marcado como aceito nesta sessão.');
+        return;
+
+      case 'repeat-debate': {
+        const previous = workspace.sessions.at(-1);
+        if (!workspace.draft.trim() && previous?.prompt) updateWorkspace(workspace.id, { draft: previous.prompt });
+        renderView();
+        void startDebate(previous?.prompt);
+        return;
+      }
+
+      case 'copy-result': {
+        const value = resultText(workspace, runtime.resultTab);
+        await copyText(value);
+        toast(value ? 'Resultado copiado.' : 'Ainda não há resultado para copiar.', value ? 'ok' : 'info');
+        return;
+      }
+
+      case 'export-result':
+        exportResult(workspace);
         return;
 
       case 'set-layout': {
@@ -1772,6 +2056,10 @@ function updateSettings(patch) {
   store.update((state) => ({ ...state, settings: { ...state.settings, ...patch } }), 'settings');
   applyDensity();
   renderView();
+  if (isModalOpen()) {
+    closeModal();
+    openUtilityView('settings');
+  }
   // Preferência não pode se perder se a aba fechar logo após a troca.
   schedulePersist(0);
 }
@@ -1909,7 +2197,7 @@ function openProviderModal() {
   const workspace = currentWorkspace(state);
   const all = providersOf(state);
   const dialog = showModal({
-    title: 'Painéis do workspace',
+    title: 'Catálogo de IAs',
     size: 'lg',
     body: html`<p class="modal-text">Escolha até ${LIMITS.panels} IAs. Cada painel abre o site oficial em outra aba.</p>
       <div class="provider-picker">
@@ -2133,6 +2421,27 @@ function exportCompare(workspace, format) {
   toast('Comparação exportada.');
 }
 
+function resultText(workspace, tab = 'final') {
+  const debate = runtime.debate;
+  const session = workspace.sessions.at(-1);
+  if (tab === 'prompt') return workspace.draft || session?.prompt || '';
+  if (tab === 'details') {
+    return `Status: ${debate?.status ?? 'IDLE'}\nEtapa: ${debate?.stage ?? 'aguardando'}\nRodada: ${debate?.round ?? '—'}\nContribuições: ${debate?.records?.length ?? 0}\nParticipantes: ${workspace.providerIds.length}`;
+  }
+  return debate?.synthesis || (session ? `Última rodada registrada com ${Object.keys(session.responses ?? {}).length} resposta(s).` : '');
+}
+
+function exportResult(workspace) {
+  const content = resultText(workspace, runtime.resultTab);
+  if (!content) {
+    toast('Ainda não há resultado para exportar.', 'info');
+    return;
+  }
+  const stamp = new Date().toISOString().slice(0, 10);
+  downloadFile(`ai-compare-resultado-${stamp}.md`, `# Resultado Consolidado\n\n${content}\n`, 'text/markdown;charset=utf-8');
+  toast('Resultado exportado.');
+}
+
 /* ------------------------------------------------------------------ *
  * Compositor / biblioteca
  * ------------------------------------------------------------------ */
@@ -2269,7 +2578,7 @@ function openGatewayModal() {
             cada IA e registra as respostas manualmente.
           </p>
           <div class="notice notice-warn">${icon('info', 16)}<span>Para ligar a execução automática, o operador define
-            <code>DZ23_ACCESS_TOKEN</code> e a chave de pelo menos um provedor nas variáveis de ambiente da Vercel e faz um novo deploy.</span></div>
+            o token de acesso e a chave de pelo menos um provedor nas variáveis de ambiente da Vercel e faz um novo deploy.</span></div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" data-recheck>${icon('refresh', 15)} Verificar novamente</button>
           </div>`,
@@ -2294,7 +2603,7 @@ function openGatewayModal() {
           <label for="gateway-token">Token de acesso</label>
           <div class="input-row">
             <input id="gateway-token" class="input" type="password" autocomplete="off" spellcheck="false"
-              placeholder="cole o DZ23_ACCESS_TOKEN" value="${runtime.token}" />
+              placeholder="cole o token de acesso" value="${runtime.token}" />
             <button type="button" class="btn btn-ghost" data-connect>${icon('link', 15)} Conectar</button>
             ${runtime.providers.length ? html`<button type="button" class="btn btn-quiet" data-forget>Esquecer</button>` : ''}
           </div>
@@ -2351,7 +2660,7 @@ function openGatewayModal() {
       if (connected) saveToken(token, remember);
       status = connected
         ? 'Conectado.'
-        : 'Token recusado ou servidor sem provedores. Confira DZ23_ACCESS_TOKEN e as chaves.';
+        : 'Token recusado ou servidor sem provedores. Confira o token de acesso e as chaves.';
       renderBody();
       renderView();
     });
@@ -2682,6 +2991,12 @@ function openPalette() {
       hint: workspace.name,
       icon: 'grid',
       run: () => openProviderModal(),
+    },
+    {
+      title: 'Descobrir abas abertas',
+      hint: IS_EXTENSION ? 'extensão instalada' : 'disponível na extensão',
+      icon: 'search',
+      run: () => void discoverOpenTabs(),
     },
     {
       title: 'Exportar backup',

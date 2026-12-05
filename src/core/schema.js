@@ -13,9 +13,9 @@ export const LEGACY_STORAGE_KEYS = ['dz23-ai-hub-v1'];
 export const LIMITS = Object.freeze({
   workspaces: 50,
   // Limite de participantes por workspace (motor/UI). O recorte de 9 é visual.
-  panels: 24,
+  panels: 40,
   sessionsPerWorkspace: 500,
-  responsesPerSession: 24,
+  responsesPerSession: 40,
   // Guarda de armazenamento, não limite de produto: o catálogo não tem teto fixo.
   customProviders: 5000,
   library: 200,

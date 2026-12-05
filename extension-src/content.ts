@@ -14,8 +14,8 @@ import {
   dismissOverlays,
   findElement,
   hitLimit,
-  lastAnswer,
   needsLogin,
+  responseSnapshot,
   setFieldText,
   type Adapter,
 } from './adapters';
@@ -51,7 +51,7 @@ async function waitForAnswer(adapter: Adapter): Promise<string | null> {
   let stableTicks = 0;
   while (Date.now() < deadline) {
     await sleep(POLL_MS);
-    const current = lastAnswer(document, adapter);
+    const current = responseSnapshot(document, adapter).text;
     if (current && current === previous) {
       stableTicks += 1;
       if (stableTicks >= 2) return current;
@@ -61,6 +61,85 @@ async function waitForAnswer(adapter: Adapter): Promise<string | null> {
     }
   }
   return previous;
+}
+
+type TabAsk = {
+  source: 'dz23-app';
+  type: 'DZ23_TAB_ASK';
+  id: string;
+  provider: string;
+  text: string;
+  submit: boolean;
+};
+
+type TabResult = {
+  id: string;
+  ok: boolean;
+  state: 'typed' | 'sent' | 'answered' | 'failed' | 'incomplete';
+  text?: string;
+  reason?: string;
+};
+
+function parseTabAsk(value: unknown): TabAsk | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const message = value as Record<string, unknown>;
+  if (message.source !== 'dz23-app' || message.type !== 'DZ23_TAB_ASK') return null;
+  if (typeof message.id !== 'string' || message.id.length < 8 || message.id.length > 100) return null;
+  if (typeof message.provider !== 'string' || message.provider.length < 1 || message.provider.length > 64) return null;
+  if (typeof message.text !== 'string' || !message.text.trim() || message.text.length > 20000) return null;
+  return {
+    source: 'dz23-app',
+    type: 'DZ23_TAB_ASK',
+    id: message.id,
+    provider: message.provider,
+    text: message.text,
+    submit: message.submit !== false,
+  };
+}
+
+async function waitForNewTabAnswer(adapter: Adapter, baseline: { count: number; text: string | null }): Promise<string | null> {
+  const deadline = Date.now() + ANSWER_TIMEOUT_MS;
+  let previous: string | null = null;
+  let stableTicks = 0;
+  while (Date.now() < deadline) {
+    await sleep(POLL_MS);
+    const current = responseSnapshot(document, adapter);
+    const isNew = current.count > baseline.count || (current.text !== null && current.text !== baseline.text);
+    if (!isNew || !current.text) {
+      stableTicks = 0;
+      continue;
+    }
+    if (current.text === previous) {
+      stableTicks += 1;
+      if (stableTicks >= 2) return current.text;
+    } else {
+      stableTicks = 0;
+      previous = current.text;
+    }
+  }
+  return null;
+}
+
+async function handleTabAsk(ask: TabAsk): Promise<TabResult> {
+  const adapter = adapterForHost(location.host) ?? adapterFor(ask.provider);
+  dismissOverlays(adapter);
+  dismissConsent();
+  if (needsLogin(adapter)) return { id: ask.id, ok: false, state: 'failed', reason: 'precisa de login nesta IA' };
+  if (hitLimit(adapter)) return { id: ask.id, ok: false, state: 'failed', reason: 'limite de uso ou captcha' };
+  const input = await waitForInput(adapter);
+  if (!input) return { id: ask.id, ok: false, state: 'failed', reason: 'campo de mensagem não encontrado' };
+  const baseline = responseSnapshot(document, adapter);
+  if (!setFieldText(input, ask.text)) return { id: ask.id, ok: false, state: 'failed', reason: 'campo não aceitou o texto' };
+  if (!ask.submit) return { id: ask.id, ok: true, state: 'typed' };
+  const send = findElement(document, adapter.send);
+  if (!send) return { id: ask.id, ok: false, state: 'failed', reason: 'botão de enviar não encontrado' };
+  if (send.hasAttribute('disabled') || send.getAttribute('aria-disabled') === 'true') {
+    return { id: ask.id, ok: false, state: 'failed', reason: 'botão de envio indisponível' };
+  }
+  send.click();
+  const answer = await waitForNewTabAnswer(adapter, baseline);
+  if (!answer) return { id: ask.id, ok: false, state: 'incomplete', reason: 'resposta nova completa não confirmada dentro do tempo' };
+  return { id: ask.id, ok: true, state: 'answered', text: answer.slice(0, 30000) };
 }
 
 async function handleAsk(id: string, provider: string, text: string, submit: boolean, selectors?: Adapter): Promise<void> {
@@ -110,9 +189,7 @@ async function handleAsk(id: string, provider: string, text: string, submit: boo
   }
 }
 
-function main(): void {
-  if (window.top === window.self) return; // nunca na aba principal do site
-
+function installFrameBridge(): void {
   window.addEventListener('message', (event: MessageEvent) => {
     if (event.origin !== PARENT_ORIGIN) return;
     if (event.source !== window.parent) return;
@@ -137,4 +214,41 @@ function main(): void {
   }, 1800);
 }
 
-main();
+function installTabBridge(): void {
+  chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+    if (typeof message === 'object' && message !== null && (message as Record<string, unknown>).type === 'DZ23_TAB_PING') {
+      sendResponse({ ok: true, host: location.host });
+      return false;
+    }
+    if (typeof message === 'object' && message !== null && (message as Record<string, unknown>).type === 'DZ23_TAB_STATUS') {
+      const adapter = adapterForHost(location.host) ?? adapterFor('generic');
+      dismissOverlays(adapter);
+      dismissConsent();
+      if (needsLogin(adapter)) {
+        sendResponse({ ready: false, reason: 'login necessário' });
+        return false;
+      }
+      if (hitLimit(adapter)) {
+        sendResponse({ ready: false, reason: 'limite de uso ou captcha' });
+        return false;
+      }
+      if (!findElement(document, adapter.input)) {
+        sendResponse({ ready: false, reason: 'campo de mensagem ainda não carregou' });
+        return false;
+      }
+      sendResponse({ ready: true });
+      return false;
+    }
+    const ask = parseTabAsk(message);
+    if (!ask) return false;
+    void handleTabAsk(ask)
+      .then((result) => {
+        sendResponse(result);
+      })
+      .catch((error: unknown) => sendResponse({ id: ask.id, ok: false, state: 'failed', reason: String(error) } satisfies TabResult));
+    return true;
+  });
+}
+
+if (window.top === window.self) installTabBridge();
+else installFrameBridge();

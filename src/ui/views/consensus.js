@@ -98,7 +98,7 @@ function setupView(ctx) {
           <div class="field">
             <label for="mission-goal">Objetivo da missão</label>
             <textarea id="mission-goal" name="goal" rows="5" maxlength="12000" required
-              placeholder="Ex.: Definir a arquitetura do checkout do DZ23 para 10 mil pedidos por dia, com custo previsível e rollback seguro."></textarea>
+              placeholder="Ex.: Definir uma arquitetura de checkout para 10 mil pedidos por dia, com custo previsível e rollback seguro."></textarea>
             <span class="field-hint">Quanto mais específico o objetivo, melhor a qualidade das propostas.</span>
           </div>
 

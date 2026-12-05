@@ -123,12 +123,17 @@ export function setFieldText(element: HTMLElement, text: string): boolean {
 
 /** Texto da última resposta do provedor (ou null se ainda não houver). */
 export function lastAnswer(root: ParentNode, adapter: Adapter): string | null {
+  return responseSnapshot(root, adapter).text;
+}
+
+/** Snapshot mínimo para distinguir uma resposta nova de uma resposta antiga. */
+export function responseSnapshot(root: ParentNode, adapter: Adapter): { count: number; text: string | null } {
   const elements = adapter.response
     .flatMap((selector) => [...root.querySelectorAll(selector)])
     .filter((element): element is HTMLElement => element instanceof HTMLElement);
   const last = elements.at(-1);
   const text = last?.innerText?.trim() ?? '';
-  return text.length > 0 ? text : null;
+  return { count: elements.length, text: text.length > 0 ? text : null };
 }
 
 /** Fecha banners/modais conhecidos antes de procurar o campo. */
@@ -193,10 +198,16 @@ export function dismissConsent(): number {
 
 /** Sinal de que a página pede login (não tentamos autenticar). */
 export function needsLogin(adapter: Adapter): boolean {
-  return adapter.loginMarker.some((selector) => document.querySelector(selector) !== null);
+  if (adapter.loginMarker.some((selector) => document.querySelector(selector) !== null)) return true;
+  return [...document.querySelectorAll('button, a, [role="button"]')].some((node) => {
+    if (!(node instanceof HTMLElement) || node.offsetParent === null) return false;
+    const label = (node.innerText || node.getAttribute('aria-label') || '').trim().toLowerCase();
+    return /^(entrar|login|log in|sign in|fazer login|iniciar sess[aã]o|cadastre-se)$/.test(label);
+  });
 }
 
 /** Sinal de limite de uso/captcha. */
 export function hitLimit(adapter: Adapter): boolean {
-  return adapter.limitMarker.some((selector) => document.querySelector(selector) !== null);
+  if (adapter.limitMarker.some((selector) => document.querySelector(selector) !== null)) return true;
+  return /(limite (?:de uso|atingido)|limit reached|usage limit|captcha|try again later)/i.test(document.body?.innerText ?? '');
 }

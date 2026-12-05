@@ -41,6 +41,8 @@ test('orquestrador conduz até CONSENSUS e emite eventos', async () => {
   assert.equal(debate.agreement, 100);
   assert.equal(debate.scores.P1.criteria.precisao, 80);
   assert.ok(events.includes('start'));
+  assert.ok(events.includes('step-sent'));
+  assert.ok(events.includes('step-answered'));
   assert.ok(events.includes('recorded'));
   assert.ok(events.includes('stage'));
   assert.equal(events.at(-1), 'done');

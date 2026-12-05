@@ -300,7 +300,7 @@ export function renderSettings(ctx) {
 
     <section class="settings-card">
       <div class="settings-head">
-        <div class="settings-icon" aria-hidden="true">**</div>
+        <div class="settings-icon" aria-hidden="true">${icon('key', 20)}</div>
         <div>
           <h2>Chaves de API</h2>
           <p>Cifradas localmente (AES-GCM + PBKDF2). Nunca saem do navegador.</p>
@@ -428,7 +428,7 @@ export function renderSettings(ctx) {
       <p class="settings-note">${icon('info', 15)} ${
         runtime.gateway?.status === 'configured'
           ? 'O token é do operador, não do provedor. Marcando “lembrar”, ele fica no localStorage deste navegador.'
-          : 'Este deploy não tem gateway configurado. O site funciona no modo assistido; para ligar a execução automática, defina DZ23_ACCESS_TOKEN e uma chave de provedor na Vercel.'
+          : 'Este deploy não tem gateway configurado. O site funciona no modo assistido; para ligar a execução automática, defina o token de acesso e uma chave de provedor na Vercel.'
       }</p>
     </section>
 
@@ -515,7 +515,7 @@ export function renderSettings(ctx) {
     </section>
 
     <p class="about-line">
-      DZ23 AI Compare v${runtime.version} · ${number(PROVIDERS.length)} provedores no catálogo ·
+      AI Compare v${runtime.version} · ${number(PROVIDERS.length)} provedores no catálogo ·
       <a href="https://github.com/LMPrado-DZ23/ai-compare" target="_blank" rel="noopener noreferrer">código aberto (MIT)</a>
     </p>
   </section>`;

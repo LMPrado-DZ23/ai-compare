@@ -79,7 +79,7 @@ for (const host of Object.keys(adapters.hosts)) {
 
 const manifest = {
   manifest_version: 3,
-  name: 'DZ23 AI Compare',
+  name: 'AI Compare',
   short_name: 'AI Compare',
   description: 'Compare suas IAs lado a lado, com painéis embutidos, prompt único e Consensus.',
   version: pkg.version,
@@ -100,7 +100,7 @@ const manifest = {
     'http://localhost:11434/*',
   ],
   background: { service_worker: 'background.js', type: 'module' },
-  action: { default_title: 'Abrir DZ23 AI Compare', default_popup: 'popup.html' },
+  action: { default_title: 'Abrir AI Compare', default_popup: 'popup.html' },
   side_panel: { default_path: 'app.html' },
   content_scripts: [
     {
